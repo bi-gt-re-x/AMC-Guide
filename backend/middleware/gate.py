@@ -52,7 +52,7 @@ GATED_PATHS = ('/dashboard', '/calendar', '/goals', '/growth', '/analytics',
                # answers, review log or plan.
                '/problems', '/review', '/topics', '/contests', '/mock-contests', '/posts', '/study-plan', '/search',
                # The placement check: twelve of the account's own answers.
-               '/placement')
+               '/placement', '/score-plan')
 
 #: Pages with an id in the path: one per subject, settings section and space.
 GATED_PREFIXES = ('/analytics/subject/', '/settings/', '/spaces/', '/team/',

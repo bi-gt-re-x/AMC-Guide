@@ -22,6 +22,7 @@ import plan from '@/test/fixtures/amc/plan.json';
 import problem from '@/test/fixtures/amc/problem.json';
 import problems from '@/test/fixtures/amc/problems.json';
 import review from '@/test/fixtures/amc/review.json';
+import scoreplan from '@/test/fixtures/amc/scoreplan.json';
 import search from '@/test/fixtures/amc/search.json';
 import strategies from '@/test/fixtures/amc/strategies.json';
 import topic from '@/test/fixtures/amc/topic.json';
@@ -38,6 +39,7 @@ import Problems from './Problems';
 import { activePracticeSet, isActiveSetLink, writePracticeSet } from './practiceSetStore';
 import Review from './Review';
 import { writeReviewSet } from './reviewSet';
+import ScorePlan from './ScorePlan';
 import Search from './Search';
 import StudyPlan from './StudyPlan';
 import Topic from './Topic';
@@ -68,6 +70,7 @@ beforeEach(() => {
     contests: reply(contests),
     contest: reply(contest),
     mock: reply(mock),
+    scorePlan: reply(scoreplan),
     search: reply(search),
     aiStatus: reply({ success: true, available: false, provider: '', model: '', used: 0, limit: 0 }),
     startSet: vi.fn().mockImplementation((set: { problems: string[] }) =>
@@ -890,5 +893,74 @@ describe('The placement check on the dashboard', () => {
     show('/dashboard', '/dashboard', <Dashboard />);
     await settled(new RegExp(dashboard.weakest[0]!.name));
     expect(screen.queryByText('Find your level')).not.toBeInTheDocument();
+  });
+});
+
+describe('The score plan', () => {
+  it('lays out the paper by zone, what the goal takes, and each sitting against the plan', async () => {
+    show('/score-plan', '/score-plan', <ScorePlan />);
+    await settled(scoreplan.plan.headline);
+    expect(amc.scorePlan).toHaveBeenCalledWith(undefined, undefined);
+    // One cell a problem, each with its chance.
+    const strip = screen.getByRole('list', { name: 'The paper, problem by problem' });
+    expect(strip.querySelectorAll('li')).toHaveLength(25);
+    expect(strip.querySelector('li')).toHaveClass('is-bank');
+    expect(screen.getByText('Bank it')).toBeInTheDocument();
+    expect(screen.getByText('#1–12')).toBeInTheDocument();
+    // Drawn from a sitting, so it says what following it scores.
+    expect(screen.getByText('Following the plan')).toBeInTheDocument();
+    expect(screen.getByText(`≈ ${scoreplan.plan.expected}`)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What 100 takes' })).toBeInTheDocument();
+    expect(screen.getByText(/every three of them cost you one right answer/)).toBeInTheDocument();
+    expect(screen.getByText(scoreplan.sittings[0]!.review.headline)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: scoreplan.sittings[0]!.name })).toHaveAttribute('href', `/mocks/${scoreplan.sittings[0]!.id}`);
+  });
+
+  it('asks for that goal, or that contest, when one is picked', async () => {
+    show('/score-plan', '/score-plan', <ScorePlan />);
+    await settled(scoreplan.plan.headline);
+    expect(screen.getByRole('button', { name: '100 · AIME' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '120' }));
+    await waitFor(() => expect(amc.scorePlan).toHaveBeenLastCalledWith(undefined, 120));
+    fireEvent.click(screen.getByRole('button', { name: 'AIME' }));
+    await waitFor(() => expect(amc.scorePlan).toHaveBeenLastCalledWith('AIME', undefined));
+  });
+
+  it('from practice alone, shows the positions but no score', async () => {
+    const { expected: _e, chance: _c, answer_all: _a, ...rest } = scoreplan.plan;
+    vi.spyOn(amc, 'scorePlan').mockResolvedValue({
+      ...scoreplan, sittings: [], plan: { ...rest, source: 'practice', sittings: 0 },
+    } as any);
+    show('/score-plan', '/score-plan', <ScorePlan />);
+    await settled(scoreplan.plan.headline);
+    expect(screen.getByText(/Drawn at your practice level/)).toBeInTheDocument();
+    expect(screen.queryByText('Following the plan')).not.toBeInTheDocument();
+    expect(screen.getByText(/No timed AMC 10 sittings yet/)).toBeInTheDocument();
+  });
+
+  it('before there is a level, gives the arithmetic and asks for answers', async () => {
+    const p = scoreplan.plan;
+    vi.spyOn(amc, 'scorePlan').mockResolvedValue({
+      ...scoreplan, sittings: [],
+      plan: { level: p.level, goal: p.goal, max: p.max, count: p.count, arithmetic: p.arithmetic, needs: p.needs,
+              qualify: p.qualify, goals: p.goals, line: p.line, zones: p.zones, ready: false, answered: 2, needed: 5 },
+    } as any);
+    show('/score-plan', '/score-plan', <ScorePlan />);
+    expect(await screen.findByText('Answer a few problems first')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What 100 takes' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'The paper, problem by problem' })).not.toBeInTheDocument();
+  });
+
+  it('a mock report reads the sitting against the plan, problem by problem', async () => {
+    const zones = ['bank', 'bank', 'work'] as const;
+    vi.spyOn(amc, 'mock').mockResolvedValue({
+      ...mock, plan: scoreplan.sittings[0]!.review,
+      rows: mock.rows.map((r, i) => ({ ...r, plan_zone: zones[i] ?? 'skip' })),
+    } as any);
+    show(`/mocks/${mock.result.id}`, '/mocks/:mockId', <MockResult />);
+    expect(await screen.findByRole('heading', { name: 'Against your score plan' })).toBeInTheDocument();
+    expect(screen.getByText(scoreplan.sittings[0]!.review.headline)).toBeInTheDocument();
+    expect(screen.getByText('Played to the plan')).toBeInTheDocument();
+    expect(screen.getAllByText('Bank it').length).toBeGreaterThan(0);
   });
 });

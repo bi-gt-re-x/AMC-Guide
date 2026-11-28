@@ -1003,6 +1003,8 @@ export interface ContestDetail {
   /** An official paper only part brought in: the numbers of the problems that
    *  are (each can be practised; the paper is sat once all of them are in). */
   partial?: number[];
+  /** The score plan in a line, for the cover page (null before there is one). */
+  score_plan?: { level: Level; goal: number; stretches: Pick<PlanStretch, 'zone' | 'label' | 'from' | 'to' | 'minutes'>[] } | null;
 }
 
 /** A timed contest in progress, as the server keeps it (table `amc_sittings`). */
@@ -1034,6 +1036,86 @@ export interface MockRow {
   /** Why it was missed, if said; and the reasons that fit (fewer for a blank). Null when right. */
   miss_reason?: MissReasonId | null;
   reasons?: MissChoice[] | null;
+  /** Where the score plan the student had that day put this problem (null: no plan yet). */
+  plan_zone?: PlanZone | null;
+}
+
+/** Where the score plan puts a problem (backend/amc/scoreplan.py). */
+export type PlanZone = 'bank' | 'work' | 'sure' | 'later' | 'skip';
+
+export interface PlanStretch {
+  zone: PlanZone;
+  label: string;
+  means: string;
+  from: number;
+  to: number;
+  minutes: number;
+  /** The chances in the stretch, whole percents. */
+  low: number;
+  high: number;
+}
+
+export interface ScorePlan {
+  level: Level;
+  goal: number;
+  max: number;
+  count: number;
+  /** The fewest right answers the goal takes, with 0-3 wrong ones (one row on the AIME). */
+  arithmetic: { right: number; wrong: number; blank: number; score: number }[];
+  /** The level (1-12) whose best play expects the goal; null if none does. */
+  needs: number | null;
+  qualify?: number | null;
+  goals: number[];
+  line: number;
+  zones: Record<PlanZone, { label: string; means: string }>;
+  /** False until there is enough to draw it (`answered` of `needed`). */
+  ready: boolean;
+  answered?: number;
+  needed?: number;
+  /** Drawn at the level the sittings showed, or at the practice level. */
+  source?: 'sittings' | 'practice';
+  sittings?: number;
+  theta?: number;
+  practice?: number;
+  positions?: { number: number; zone: PlanZone; chance: number; minutes: number }[];
+  stretches?: PlanStretch[];
+  aim?: number;
+  banked?: number;
+  worked?: number;
+  expected_right?: number;
+  minutes?: number;
+  limit?: number;
+  pace_answers?: number;
+  /** Only from a sitting: what following the plan scores, and its chance of the goal. */
+  expected?: number;
+  chance?: number;
+  answer_all?: number;
+  headline?: string;
+}
+
+/** A timed sitting against the plan the student had that day. */
+export interface PlanReview {
+  level: Level;
+  source: 'sittings' | 'practice';
+  theta: number;
+  guesses: number[];
+  slips: { number: number; result: 'wrong' | 'blank'; chance: number }[];
+  past_line: number[];
+  left: number[];
+  lost_guessing: number;
+  lost_slips: number;
+  score: number;
+  plan_score: number;
+  banked_score: number;
+  goal: number;
+  headline: string;
+}
+
+export interface ScorePlanPayload {
+  target: Level;
+  default_goal: number;
+  plan: ScorePlan;
+  sittings: (MockBrief & { review: PlanReview })[];
 }
 
 export interface MockResult {
@@ -1045,6 +1127,8 @@ export interface MockResult {
     bands: { label: string; correct: number; total: number; lost: number }[];
   };
   attempts: MockBrief[];
+  /** The sitting against the score plan; null when there was too little before it. */
+  plan?: PlanReview | null;
 }
 
 export type SubjectStrength = 'weak' | 'ok' | 'strong';
@@ -1381,6 +1465,8 @@ export const amc = {
   unlock: (id: string, on: boolean) =>
     put<{ unlocked: boolean }>(`/api/amc/contests/${encodeURIComponent(id)}/unlock`, { on }),
   mock: (id: string) => get<MockResult>(`/api/amc/mocks/${encodeURIComponent(id)}`),
+  scorePlan: (level?: Level, goal?: number) =>
+    get<ScorePlanPayload>('/api/amc/score-plan', { ...(level ? { level } : {}), ...(goal != null ? { goal } : {}) }),
   deleteMock: (id: string) => del<object>(`/api/amc/mocks/${encodeURIComponent(id)}`),
   importContest: (id: string, problems: string, key: string, save: boolean) =>
     post<ImportPreview>(`/api/amc/contests/${encodeURIComponent(id)}/import`, { problems, key, save }),

@@ -2197,3 +2197,84 @@ a.am-take:hover { border-color: var(--am-sage); }
 /* Today's item that is the set in progress. */
 .am-today li.is-active .am-today-label::after { content: 'In progress'; margin-left: 8px; color: var(--am-sage);
                                                  font-size: 11px; font-weight: 600; }
+
+/* ------------------------------------------------------------------------
+   Score plan (pages/amc/ScorePlan.tsx, components/Amc/ScorePlan.tsx): the
+   paper by zone. One colour per zone, from the page's own palette:
+   bank good, work blue, only-if-sure warn, if-there's-time slate, blank faint.
+   ------------------------------------------------------------------------ */
+.amc-page {
+    --sp-bank: var(--am-good);       --sp-bank-soft: var(--am-good-soft);
+    --sp-work: var(--am-blue);       --sp-work-soft: color-mix(in srgb, var(--am-blue) 14%, var(--am-card));
+    --sp-sure: var(--am-warn);       --sp-sure-soft: var(--am-warn-soft);
+    --sp-later: var(--am-slate);     --sp-later-soft: var(--am-inset);
+    --sp-skip: var(--am-faint);      --sp-skip-soft: var(--am-inset);
+}
+.amc-page.is-refreshing .am-sp-lead,
+.amc-page.is-refreshing .am-sp-strip { opacity: .6; transition: opacity .15s; }
+.am-sp-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: 20px; }
+.am-sp-goals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.am-sp-goals .am-muted { margin-right: 2px; }
+.am-sp-headline { margin: 0; font-family: var(--am-serif); font-size: 20px; line-height: 1.45; color: var(--am-ink); text-wrap: pretty; }
+.am-sp-source { margin: 10px 0 0; font-size: 13px; }
+.am-sp-stats { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: 16px 0 0; }
+.am-sp-stats dt { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--am-muted); }
+.am-sp-stats dd { margin: 4px 0 0; font-family: var(--am-serif); font-size: 26px; color: var(--am-ink); font-variant-numeric: tabular-nums; }
+.am-sp-stats dd.is-bad { color: var(--am-bad); }
+
+.am-sp-strip { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 4px; }
+.am-sp-strip:has(> li:nth-child(15):last-child) { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+.am-sp-cell { display: grid; justify-items: center; gap: 2px; padding: 8px 0 6px; border-radius: 8px; border-top: 3px solid var(--sp-c); background: var(--sp-soft); min-width: 0; }
+.am-sp-num { font-size: 12px; font-weight: 700; color: var(--am-ink); font-variant-numeric: tabular-nums; }
+.am-sp-pct { font-size: 10px; color: var(--am-muted); font-variant-numeric: tabular-nums; }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-bank { --sp-c: var(--sp-bank); --sp-soft: var(--sp-bank-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-work { --sp-c: var(--sp-work); --sp-soft: var(--sp-work-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-sure { --sp-c: var(--sp-sure); --sp-soft: var(--sp-sure-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-later { --sp-c: var(--sp-later); --sp-soft: var(--sp-later-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-skip { --sp-c: var(--sp-skip); --sp-soft: var(--sp-skip-soft); }
+.am-sp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--sp-c); flex: none; }
+
+.am-sp-stretches { list-style: none; margin: 18px 0 0; padding: 0; display: grid; }
+.am-sp-stretches li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--am-line-soft); }
+.am-sp-stretches li .am-sp-dot { margin-top: 5px; }
+.am-sp-stretch-head { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--am-ink); }
+.am-sp-span { font-variant-numeric: tabular-nums; color: var(--am-body); font-size: 14px; }
+.am-sp-means { margin: 4px 0 0; font-size: 14px; line-height: 1.55; color: var(--am-body); }
+.am-sp-stretch-side { display: grid; justify-items: end; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--am-ink); }
+.am-sp-foot { margin: 6px 0 0; font-size: 13px; }
+
+.am-sp-table { margin-top: 2px; }
+.am-sp-rules { margin: 0; padding-left: 20px; display: grid; gap: 10px; font-size: 14px; line-height: 1.55; color: var(--am-body); }
+.am-sp-rules strong { color: var(--am-ink); font-weight: 600; }
+
+.am-sp-sittings { list-style: none; margin: 0; padding: 0; display: grid; }
+.am-sp-sittings li { padding: 14px 0; border-top: 1px solid var(--am-line-soft); }
+.am-sp-sittings li:first-child { border-top: 0; padding-top: 0; }
+.am-sp-sitting-head { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 14px; }
+.am-sp-sitting-nums { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 13px; color: var(--am-muted); font-variant-numeric: tabular-nums; }
+.am-sp-sitting-nums b { color: var(--am-ink); font-weight: 600; }
+.am-sp-sitting-nums .is-bad { color: var(--am-bad); }
+
+.am-sp-row-tags { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.am-sp-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--sp-c); background: var(--sp-soft); white-space: nowrap; }
+.am-sp-tag.is-skip { color: var(--am-muted); }
+
+/* The cover page's line (pages/amc/TakeMock.tsx). */
+.am-sp-cover { margin: 0 auto var(--space-8); padding: var(--space-4) var(--space-5); border: 1px solid var(--am-line); border-radius: 12px; text-align: left; max-width: 420px; }
+.am-sp-cover-head { margin: 0 0 8px; display: flex; justify-content: space-between; gap: var(--space-2); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--am-muted); }
+.am-sp-cover-head .am-link { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.am-sp-cover ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--am-body); }
+.am-sp-cover li { display: flex; align-items: center; gap: 10px; }
+.am-sp-cover-span { min-width: 56px; font-variant-numeric: tabular-nums; color: var(--am-ink); font-weight: 600; }
+
+@media (max-width: 640px) {
+    /* Twenty-five cells will not fit across a phone: two rows of thirteen. */
+    .am-sp-strip { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; }
+    .am-sp-strip:has(> li:nth-child(15):last-child) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    .am-sp-cell { padding: 6px 0 4px; border-radius: 6px; }
+    .am-sp-pct { font-size: 9px; }
+    .am-sp-headline { font-size: 18px; }
+    .am-sp-stats { gap: var(--space-2) var(--space-6); }
+    .am-sp-stats dd { font-size: 22px; }
+    .am-sp-controls { align-items: flex-start; }
+}

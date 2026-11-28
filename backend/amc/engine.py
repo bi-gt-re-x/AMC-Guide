@@ -872,6 +872,7 @@ PAGES = [
     {'name': 'Mock Contests', 'to': '/mock-contests', 'words': 'mock contests practice test exam timed sets amc 10 amc 12 aime'},
     {'name': 'Past Contests', 'to': '/contests', 'words': 'contests past papers official exam amc aime'},
     {'name': 'Study Plan', 'to': '/study-plan', 'words': 'study plan schedule weeks calendar goal'},
+    {'name': 'Score Plan', 'to': '/score-plan', 'words': 'score plan strategy guess guessing blank skip cutoff qualify points paper'},
     {'name': 'Analytics', 'to': '/analytics', 'words': 'analytics performance accuracy trend stats cutoff format prepare goal'},
     {'name': 'Settings', 'to': '/settings', 'words': 'settings account preferences theme'},
     {'name': 'Posts', 'to': '/posts', 'words': 'posts post write share problem test answer key'},

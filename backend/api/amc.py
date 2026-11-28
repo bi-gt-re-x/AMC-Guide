@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from backend.amc import catalog, coach, engine, insights, misses, mockscore, planning, practice, results, store, weak
-from backend.amc import official, placement, plan_view, reach, setreport
+from backend.amc import official, placement, plan_view, reach, scoreplan, setreport
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
 from backend.api.guard import current_username
@@ -1072,7 +1072,11 @@ def contest(contest_id: str, username: str = Depends(current_username)):
         info['imported'] = True
     else:
         info['difficulty'] = _mock_difficulty(gradable)
+    # The score plan in a line, for the cover page (backend/amc/scoreplan.py).
+    level, plan = gradable['level'], store.plan(username)
+    cover = scoreplan.brief(scoreplan.build(hist, level, _goal_for(plan, level), store.mocks(username), _today()))
     return ok(contest=info, problems=problems, history=mine, can_import=can_import(username),
+              score_plan=cover,
               unlocked=c['kind'] == 'past' and store.unlocked(username, contest_id),
               sitting=store.sitting(username, contest_id),
               results=results.paper(contest_id) if c['kind'] == 'past' else None)
@@ -1281,6 +1285,11 @@ def mock_result(mock_id: str, username: str = Depends(current_username)):
     mock = graded['mock']
     report = engine.mock_report(mock, graded)
     given = {(r['ref'], r['problem_id']): r['reason'] for r in store.miss_reasons(username)}
+    # The sitting against the score plan the student had that day.
+    attempts, mocks, plan = store.attempts(username), store.mocks(username), store.plan(username)
+    against = scoreplan.review(row, graded['rows'], attempts, mocks,
+                               reason_of=lambda g: given.get((_mock_ref(row, g), g['problem_id'])),
+                               goal=_goal_for(plan, mock['level']))
     problems = []
     for r in graded['rows']:
         p = pb.get(r['problem_id'])
@@ -1290,13 +1299,55 @@ def mock_result(mock_id: str, username: str = Depends(current_username)):
                          'choices': p['choices'], 'diagram': p.get('diagram') or '',
                          # Why it was missed, and the reasons that fit (a blank's are fewer).
                          'miss_reason': given.get((_mock_ref(row, r), r['problem_id'])) if missed else None,
-                         'reasons': misses.choices(blank=r['result'] == 'blank') if missed else None})
-    others = [m for m in store.mocks(username) if m['contest_id'] == row['contest_id'] and m['kind'] == 'mock']
+                         'reasons': misses.choices(blank=r['result'] == 'blank') if missed else None,
+                         'plan_zone': against['zones'].get(r['number']) if against else None})
+    others = [m for m in mocks if m['contest_id'] == row['contest_id'] and m['kind'] == 'mock']
     return ok(result={**_mock_brief(row), **catalog.FORMATS[mock['level']]},
               contest={'id': mock['id'], 'name': mock['name'], 'level': mock['level'],
                        'official': mock['id'] in catalog.PAST_BY_ID},
               rows=problems, report=report,
-              attempts=[_mock_brief(m) for m in others])
+              attempts=[_mock_brief(m) for m in others],
+              plan=_plan_review(against))
+
+
+# ---------------------------------------------------------------------------
+# Score plan: how to sit the paper (backend/amc/scoreplan.py)
+# ---------------------------------------------------------------------------
+def _goal_for(plan, level):
+    """The goal on `level`: the study plan's, when it is the plan's contest."""
+    return plan['goal_score'] if plan and plan['target'] == level else engine.DEFAULT_GOALS[level]
+
+
+def _plan_review(found):
+    """A sitting's review against the plan, as the pages show it."""
+    if not found:
+        return None
+    return {k: v for k, v in found.items() if k != 'zones'}
+
+
+@router.get('/api/amc/score-plan')
+def score_plan(level: str = '', goal: Optional[float] = None, username: str = Depends(current_username)):
+    plan = store.plan(username)
+    target = plan['target'] if plan else 'AMC 10'
+    level = level if level in scoreplan.GOALS else target
+    default = _goal_for(plan, level)
+    attempts, _, hist, _ = _context(username)
+    mocks = store.mocks(username)
+    built = scoreplan.build(hist, level, default if goal is None else goal, mocks, _today())
+    given = {(r['ref'], r['problem_id']): r['reason'] for r in store.miss_reasons(username)}
+    sittings = []
+    for m in sorted(mocks, key=lambda m: m['at'], reverse=True):
+        if m['kind'] != 'mock' or mockscore.contest_level(m['contest_id']) != level:
+            continue
+        graded = _graded_rows(m)
+        found = graded and scoreplan.review(
+            m, graded['rows'], attempts, mocks, goal=built['goal'],
+            reason_of=lambda g, m=m: given.get((_mock_ref(m, g), g['problem_id'])))
+        if found:
+            sittings.append({**_mock_brief(m), 'review': _plan_review(found)})
+        if len(sittings) == 5:
+            break
+    return ok(target=target, default_goal=default, plan=built, sittings=sittings)
 
 
 class LogBody(BaseModel):

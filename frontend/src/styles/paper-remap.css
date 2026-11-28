@@ -225,43 +225,6 @@ html:not([data-skin]):not([data-theme="dark"]) .rail-foot-signout:hover {
 html:not([data-skin]):not([data-theme="dark"]) .rail-foot-signout:focus-visible {
     outline: 2px solid #899886
 }
-@media (max-width: 640px) {
-    html:not([data-skin]):not([data-theme="dark"]) .rail {
-        border-right: none;
-        border-top: 1px solid #ECEBE7
-    }
-}
-@media (max-width: 640px) {
-    html:not([data-skin]):not([data-theme="dark"]) .rail-more {
-        border: 0;
-        background: none;
-        color: inherit
-    }
-}
-@media (max-width: 640px) {
-    html:not([data-skin]):not([data-theme="dark"]) .rail-sheet-scrim {
-        border: 0;
-        background: rgba(67, 77, 96, 0.28)
-    }
-}
-@media (max-width: 640px) {
-    html:not([data-skin]):not([data-theme="dark"]) .rail-sheet {
-        border: 1px solid #ECEBE7;
-        background: var(--color-surface);
-        box-shadow: var(--shadow-lg)
-    }
-}
-@media (max-width: 640px) {
-    html:not([data-skin]):not([data-theme="dark"]) .rail-sheet-link {
-        color: inherit;
-        text-decoration: none
-    }
-}
-@media (max-width: 640px) {
-    html:not([data-skin]):not([data-theme="dark"]) .rail-sheet-link.active {
-        background: rgba(137, 152, 134, 0.12)
-    }
-}
 html:not([data-skin]):not([data-theme="dark"]) .rail-folder-head .rail-folder-name {
     border: 0;
     background: none
@@ -455,6 +418,82 @@ html:not([data-skin]):not([data-theme="dark"]) .topbar-signout:hover {
 html:not([data-skin]):not([data-theme="dark"]) .topbar-signout {
     color: #995F59;
     border-top: 1px solid #F4F3EF
+}
+@media (max-width: 640px) {
+    html:not([data-skin]):not([data-theme="dark"]) .topbar-brand {
+        color: #2A2C2A;
+        text-decoration: none
+    }
+}
+@media (max-width: 640px) {
+    html:not([data-skin]):not([data-theme="dark"]) .topbar.is-phone .topbar-search-field .topbar-search-input {
+        border-color: transparent;
+        background: transparent;
+        color: transparent
+    }
+}
+@media (max-width: 640px) {
+    html:not([data-skin]):not([data-theme="dark"]) .topbar.is-phone .topbar-search-field .topbar-search-input::placeholder {
+        color: transparent
+    }
+}
+@media (max-width: 640px) {
+    html:not([data-skin]):not([data-theme="dark"]) .topbar.is-phone.is-searching .topbar-search-field .topbar-search-input {
+        border-color: #ECEBE7;
+        background: var(--color-surface);
+        color: #2A2C2A
+    }
+}
+@media (max-width: 640px) {
+    html:not([data-skin]):not([data-theme="dark"]) .topbar.is-phone.is-searching .topbar-search-field .topbar-search-input::placeholder {
+        color: #989895
+    }
+}
+@media (max-width: 640px) {
+    html:not([data-skin]):not([data-theme="dark"]) .topbar.is-searching .topbar-search-cancel {
+        border: 0;
+        background: none;
+        color: #2A2C2A
+    }
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-scrim {
+    border: 0;
+    background: rgba(67, 77, 96, 0.28)
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu {
+    border: 1px solid #ECEBE7;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg)
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-group h2 {
+    color: #90908D
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-link {
+    border: 0;
+    background: none;
+    color: #2A2C2A;
+    text-decoration: none
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-link:active {
+    background: #F8F7F3
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-link.active {
+    background: rgba(137, 152, 134, 0.14)
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-link:focus-visible {
+    outline: 2px solid #2A2C2A
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-foot {
+    border-top: 1px solid #ECEBE7
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-progress {
+    color: #747471
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-bar {
+    background: #EFEEEA
+}
+html:not([data-skin]):not([data-theme="dark"]) .phone-menu-bar i {
+    background: #899886
 }
 
 /* ---- nametag.css (every page) ---- */

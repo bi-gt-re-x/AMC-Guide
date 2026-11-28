@@ -125,6 +125,18 @@ export const TABS: Tab[] = [
     ),
   },
   {
+    to: '/score-plan',
+    label: 'Score Plan',
+    section: 'prep',
+    icon: (
+      <svg {...stroke}>
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="5" />
+        <circle cx="12" cy="12" r="1.2" />
+      </svg>
+    ),
+  },
+  {
     to: '/analytics',
     label: 'Analytics',
     section: 'prep',

@@ -1,0 +1,327 @@
+{
+  "success": true,
+  "target": "AMC 10",
+  "default_goal": 100,
+  "plan": {
+    "level": "AMC 10",
+    "goal": 100.0,
+    "max": 150,
+    "count": 25,
+    "arithmetic": [
+      {
+        "right": 14,
+        "wrong": 0,
+        "blank": 11,
+        "score": 100.5
+      },
+      {
+        "right": 15,
+        "wrong": 1,
+        "blank": 9,
+        "score": 103.5
+      },
+      {
+        "right": 15,
+        "wrong": 2,
+        "blank": 8,
+        "score": 102.0
+      },
+      {
+        "right": 15,
+        "wrong": 3,
+        "blank": 7,
+        "score": 100.5
+      }
+    ],
+    "needs": 6.0,
+    "qualify": 100,
+    "goals": [
+      75,
+      90,
+      100,
+      110,
+      120,
+      130,
+      140
+    ],
+    "line": 0.25,
+    "zones": {
+      "bank": {
+        "label": "Bank it",
+        "means": "Your points. Take the time to check each one."
+      },
+      "work": {
+        "label": "Work it",
+        "means": "Answer once you have worked it out."
+      },
+      "sure": {
+        "label": "Only if sure",
+        "means": "Answer only an answer you trust, or one you have cut to three choices."
+      },
+      "later": {
+        "label": "If there’s time",
+        "means": "Worth a try, after everything above is done."
+      },
+      "skip": {
+        "label": "Leave blank",
+        "means": "A blank’s 1.5 points beat a guess here."
+      }
+    },
+    "ready": true,
+    "source": "sittings",
+    "sittings": 1,
+    "theta": 5.7,
+    "practice": 3.9,
+    "positions": [
+      {
+        "number": 1,
+        "zone": "bank",
+        "chance": 0.95,
+        "minutes": 2.0
+      },
+      {
+        "number": 2,
+        "zone": "bank",
+        "chance": 0.95,
+        "minutes": 2.0
+      },
+      {
+        "number": 3,
+        "zone": "bank",
+        "chance": 0.93,
+        "minutes": 2.0
+      },
+      {
+        "number": 4,
+        "zone": "bank",
+        "chance": 0.93,
+        "minutes": 2.0
+      },
+      {
+        "number": 5,
+        "zone": "bank",
+        "chance": 0.9,
+        "minutes": 2.0
+      },
+      {
+        "number": 6,
+        "zone": "bank",
+        "chance": 0.9,
+        "minutes": 2.0
+      },
+      {
+        "number": 7,
+        "zone": "bank",
+        "chance": 0.9,
+        "minutes": 2.0
+      },
+      {
+        "number": 8,
+        "zone": "bank",
+        "chance": 0.86,
+        "minutes": 2.1
+      },
+      {
+        "number": 9,
+        "zone": "bank",
+        "chance": 0.86,
+        "minutes": 2.1
+      },
+      {
+        "number": 10,
+        "zone": "bank",
+        "chance": 0.8,
+        "minutes": 2.1
+      },
+      {
+        "number": 11,
+        "zone": "bank",
+        "chance": 0.8,
+        "minutes": 2.1
+      },
+      {
+        "number": 12,
+        "zone": "bank",
+        "chance": 0.8,
+        "minutes": 2.1
+      },
+      {
+        "number": 13,
+        "zone": "work",
+        "chance": 0.73,
+        "minutes": 2.1
+      },
+      {
+        "number": 14,
+        "zone": "work",
+        "chance": 0.73,
+        "minutes": 2.1
+      },
+      {
+        "number": 15,
+        "zone": "work",
+        "chance": 0.64,
+        "minutes": 2.1
+      },
+      {
+        "number": 16,
+        "zone": "work",
+        "chance": 0.64,
+        "minutes": 2.1
+      },
+      {
+        "number": 17,
+        "zone": "work",
+        "chance": 0.64,
+        "minutes": 2.1
+      },
+      {
+        "number": 18,
+        "zone": "work",
+        "chance": 0.54,
+        "minutes": 2.2
+      },
+      {
+        "number": 19,
+        "zone": "work",
+        "chance": 0.54,
+        "minutes": 2.2
+      },
+      {
+        "number": 20,
+        "zone": "sure",
+        "chance": 0.44,
+        "minutes": 2.2
+      },
+      {
+        "number": 21,
+        "zone": "sure",
+        "chance": 0.35,
+        "minutes": 2.2
+      },
+      {
+        "number": 22,
+        "zone": "sure",
+        "chance": 0.35,
+        "minutes": 2.2
+      },
+      {
+        "number": 23,
+        "zone": "sure",
+        "chance": 0.26,
+        "minutes": 2.2
+      },
+      {
+        "number": 24,
+        "zone": "skip",
+        "chance": 0.19,
+        "minutes": 0.5
+      },
+      {
+        "number": 25,
+        "zone": "skip",
+        "chance": 0.14,
+        "minutes": 0.5
+      }
+    ],
+    "stretches": [
+      {
+        "zone": "bank",
+        "label": "Bank it",
+        "means": "Your points. Take the time to check each one.",
+        "from": 1,
+        "to": 12,
+        "minutes": 25,
+        "low": 80,
+        "high": 95
+      },
+      {
+        "zone": "work",
+        "label": "Work it",
+        "means": "Answer once you have worked it out.",
+        "from": 13,
+        "to": 19,
+        "minutes": 15,
+        "low": 54,
+        "high": 73
+      },
+      {
+        "zone": "sure",
+        "label": "Only if sure",
+        "means": "Answer only an answer you trust, or one you have cut to three choices.",
+        "from": 20,
+        "to": 23,
+        "minutes": 9,
+        "low": 26,
+        "high": 44
+      },
+      {
+        "zone": "skip",
+        "label": "Leave blank",
+        "means": "A blank’s 1.5 points beat a guess here.",
+        "from": 24,
+        "to": 25,
+        "minutes": 1,
+        "low": 14,
+        "high": 19
+      }
+    ],
+    "aim": 14,
+    "banked": 12,
+    "worked": 19,
+    "expected_right": 16.4,
+    "minutes": 50,
+    "limit": 75,
+    "pace_answers": 50,
+    "expected": 101.5,
+    "chance": 0.49,
+    "answer_all": 100.5,
+    "headline": "100 takes 14 right with the other 11 blank. You bank or work 19, so 100 is in problems you can already do: it is won by care, not by the hard end."
+  },
+  "sittings": [
+    {
+      "id": "f2af097cad644bc790a92cf2ddaba259",
+      "contest_id": "mock-10-7",
+      "name": "AMC Guide Mock AMC 10 · Set 7",
+      "level": "AMC 10",
+      "kind": "mock",
+      "score": 103.5,
+      "correct": 16,
+      "wrong": 4,
+      "blank": 5,
+      "seconds": 3600,
+      "note": "",
+      "at": "2026-11-12T08:01:48",
+      "max": 150,
+      "standing": null,
+      "review": {
+        "level": "AMC 10",
+        "source": "practice",
+        "theta": 3.9,
+        "guesses": [
+          24,
+          25
+        ],
+        "slips": [
+          {
+            "number": 2,
+            "result": "wrong",
+            "chance": 0.84
+          }
+        ],
+        "past_line": [],
+        "left": [
+          19,
+          20
+        ],
+        "lost_guessing": 3.0,
+        "lost_slips": 6.0,
+        "score": 103.5,
+        "plan_score": 106.5,
+        "banked_score": 112.5,
+        "goal": 100.0,
+        "headline": "You lost 3 points guessing on #24 and #25; left blank, it was 106.5. #2 is one you bank, and cost 6. Played to the plan, it was 112.5."
+      }
+    }
+  ]
+}

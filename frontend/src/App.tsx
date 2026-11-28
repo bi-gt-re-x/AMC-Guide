@@ -52,6 +52,7 @@ const Contest = lazy(() => import('@/pages/amc/Contest'));
 const TakeMock = lazy(() => import('@/pages/amc/TakeMock'));
 const MockResult = lazy(() => import('@/pages/amc/MockResult'));
 const StudyPlan = lazy(() => import('@/pages/amc/StudyPlan'));
+const ScorePlan = lazy(() => import('@/pages/amc/ScorePlan'));
 const Analytics = lazy(() => import('@/pages/amc/Analytics'));
 const Search = lazy(() => import('@/pages/amc/Search'));
 const PlacementPage = lazy(() => import('@/pages/amc/Placement'));
@@ -66,7 +67,7 @@ const PAGE_LOADERS = [
   () => import('@/pages/amc/Review'), () => import('@/pages/amc/Problems'), () => import('@/pages/amc/Problem'),
   () => import('@/pages/amc/Topics'), () => import('@/pages/amc/Topic'), () => import('@/pages/amc/Contests'),
   () => import('@/pages/amc/MockContests'), () => import('@/pages/amc/Contest'), () => import('@/pages/amc/TakeMock'),
-  () => import('@/pages/amc/MockResult'), () => import('@/pages/amc/StudyPlan'), () => import('@/pages/amc/Analytics'),
+  () => import('@/pages/amc/MockResult'), () => import('@/pages/amc/StudyPlan'), () => import('@/pages/amc/ScorePlan'), () => import('@/pages/amc/Analytics'),
   () => import('@/pages/amc/Search'), () => import('@/pages/amc/Posts'), () => import('@/pages/Settings'),
 ];
 
@@ -326,6 +327,7 @@ export default function App() {
               <Route path="/contests/:contestId/take" element={<TakeMock />} />
               <Route path="/mocks/:mockId" element={<MockResult />} />
               <Route path="/study-plan" element={<StudyPlan />} />
+              <Route path="/score-plan" element={<ScorePlan />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/search" element={<Search />} />
               <Route path="/placement" element={<PlacementPage />} />

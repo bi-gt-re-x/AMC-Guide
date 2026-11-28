@@ -55,7 +55,10 @@ export default function MockContests() {
   return (
     <div className="amc-page">
       <PageHeader title="Mock Contests">
-        <p>Five timed sets for each contest, scored like the real thing.</p>
+        <p>
+          Seven timed sets for each contest, scored like the real thing. Your{' '}
+          <Link className="am-link" to="/score-plan">score plan</Link> says which problems to bank and where a blank beats a guess.
+        </p>
       </PageHeader>
 
       <div className="am-seg" role="group" aria-label="Contest" style={{ marginBottom: 24 }}>

@@ -27,6 +27,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useNotice, ErrorState, Loading } from '@/components';
 import { MathText } from '@/components/Amc/MathText';
 import { AnswerInput, DiagramNote, clock, useWindowActive, windowActive } from '@/components/Amc/bits';
+import { CoverPlan } from '@/components/Amc/ScorePlan';
 import { useApi, useDocumentTitle } from '@/hooks';
 import { amc, announceAmcChanged, type SittingState } from '@/services/amc';
 import '@/styles/amc.css';
@@ -310,6 +311,7 @@ export default function TakeMock() {
             <li>The clock pauses whenever you leave this window, and picks up when you come back.</li>
             <li>When time runs out, your sheet is handed in as it stands. Misses and blanks go to Review.</li>
           </ul>
+          {data.score_plan && <CoverPlan stretches={data.score_plan.stretches} goal={data.score_plan.goal} />}
           <div className="am-cover-actions">
             <button type="button" className="am-btn am-btn-primary am-cover-begin"
                     onClick={() => setSitting({ used: 0, answers: {}, flags: [] })}>

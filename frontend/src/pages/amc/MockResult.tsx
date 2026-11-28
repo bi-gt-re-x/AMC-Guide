@@ -8,8 +8,9 @@ import { ErrorState, Loading } from '@/components';
 import { MathText } from '@/components/Amc/MathText';
 import { DiagramNote, Difficulty, Meter, PageHeader, Solution, StandingNote } from '@/components/Amc/bits';
 import { MissReason } from '@/components/Amc/MissReason';
+import { ZoneTag } from '@/components/Amc/ScorePlan';
 import { useApi, useDocumentTitle, usePageSwap } from '@/hooks';
-import { amc, shortDate, type MissReasonId } from '@/services/amc';
+import { amc, shortDate, type MissReasonId, type PlanReview } from '@/services/amc';
 import { clock } from '@/components/Amc/bits';
 import '@/styles/amc.css';
 
@@ -85,6 +86,8 @@ export default function MockResult() {
         </section>
       </div>
 
+      {data.plan && <AgainstPlan plan={data.plan} aime={aime} />}
+
       <section className="am-card">
         <div className="am-card-head">
           <h2>Problem by problem</h2>
@@ -100,7 +103,10 @@ export default function MockResult() {
             <div style={{ minWidth: 0 }}>
               <div className="am-row-head" style={{ marginBottom: 6 }}>
                 <Link className="am-link" to={`/problems/${r.problem_id}`}>{r.topic_name}</Link>
-                <Difficulty value={r.difficulty} rating={r.rating} />
+                <span className="am-sp-row-tags">
+                  {r.plan_zone && <ZoneTag zone={r.plan_zone} aime={aime} />}
+                  <Difficulty value={r.difficulty} rating={r.rating} />
+                </span>
               </div>
               <MathText text={r.statement} as="p" className="am-statement" />
               {r.diagram && <DiagramNote diagram={r.diagram} />}
@@ -131,5 +137,29 @@ export default function MockResult() {
         ))}
       </section>
     </div>
+  );
+}
+
+/** The sitting against the score plan the student had that day (backend/amc/scoreplan.py). */
+function AgainstPlan({ plan, aime }: { plan: PlanReview; aime: boolean }) {
+  return (
+    <section className="am-card am-sp-review" style={{ marginBottom: 16 }}>
+      <div className="am-card-head">
+        <h2>Against your score plan</h2>
+        <Link className="am-link" style={{ fontSize: 13 }} to="/score-plan">Score Plan</Link>
+      </div>
+      <p className="am-sp-headline">{plan.headline}</p>
+      <dl className="am-sp-stats">
+        <div><dt>Scored</dt><dd>{plan.score}</dd></div>
+        {!aime && <div><dt>Lost guessing</dt><dd className={plan.lost_guessing ? 'is-bad' : ''}>−{plan.lost_guessing}</dd></div>}
+        <div><dt>Lost on banked problems</dt><dd className={plan.lost_slips ? 'is-bad' : ''}>−{plan.lost_slips}</dd></div>
+        <div><dt>Played to the plan</dt><dd>{plan.banked_score}</dd></div>
+      </dl>
+      {plan.past_line.length > 0 && (
+        <p className="am-muted" style={{ margin: '10px 0 0', fontSize: 13 }}>
+          Past your line and right: {plan.past_line.map((n) => `#${n}`).join(', ')}. Those are the next ones up for you.
+        </p>
+      )}
+    </section>
   );
 }

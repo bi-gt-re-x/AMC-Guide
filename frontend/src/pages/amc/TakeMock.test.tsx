@@ -71,6 +71,23 @@ describe('TakeMock sitting storage', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith('step-mock-10', { used: 0, answers: {}, flags: [] }));
   });
 
+  it('carries the score plan on the cover page, when there is one', async () => {
+    vi.spyOn(amc, 'contest').mockResolvedValue({
+      success: true, ...detail(),
+      score_plan: { level: 'AMC 10', goal: 100, stretches: [
+        { zone: 'bank', label: 'Bank it', from: 1, to: 12, minutes: 25 },
+        { zone: 'skip', label: 'Leave blank', from: 13, to: 25, minutes: 6 },
+      ] },
+    });
+    show();
+    expect(await screen.findByText('Your plan for 100')).toBeInTheDocument();
+    expect(screen.getByText('#1–12')).toBeInTheDocument();
+    expect(screen.getByText('~25 min')).toBeInTheDocument();
+    // A blank takes no planned time worth naming.
+    expect(screen.queryByText('~6 min')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Score Plan' })).toHaveAttribute('href', '/score-plan');
+  });
+
   it('resumes the sitting the account holds, answers and flags included', async () => {
     vi.spyOn(amc, 'contest').mockResolvedValue({
       success: true, ...detail({ used: 600, answers: { 1: 'B' }, flags: [2] }),
