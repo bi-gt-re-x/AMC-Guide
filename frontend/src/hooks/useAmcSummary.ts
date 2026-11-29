@@ -13,8 +13,16 @@ import { AMC_CHANGED, amc, type Dashboard } from '@/services/amc';
 
 let shared: Promise<Dashboard | null> | null = null;
 let latest: Dashboard | null = null;
+/** When the last forced read went out. */
+let forcedAt = 0;
+/** Forced reads closer together than this are one read: every caller hears
+ *  the same AMC_CHANGED and asks at once (the rail, the top bar, a set's
+ *  rating), and three copies of the dashboard is two too many. */
+const SAME_CHANGE_MS = 250;
 
 function load(force = false): Promise<Dashboard | null> {
+  if (force && shared && Date.now() - forcedAt < SAME_CHANGE_MS) return shared;
+  if (force) forcedAt = Date.now();
   if (!shared || force) {
     shared = amc
       .dashboard()
@@ -31,6 +39,7 @@ function load(force = false): Promise<Dashboard | null> {
 export function forgetAmcSummary(): void {
   shared = null;
   latest = null;
+  forcedAt = 0;
 }
 
 export function useAmcSummary(): Dashboard | null {

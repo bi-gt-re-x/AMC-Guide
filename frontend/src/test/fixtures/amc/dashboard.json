@@ -421,6 +421,15 @@
   "AMC 12": 61.5
  },
  "projection_min": 5,
+ "rating": {
+  "answered": 150,
+  "contest_share": 0.8,
+  "contests": 5.28,
+  "out_of": 12,
+  "sets": 6.02,
+  "sittings": 5,
+  "value": 5.4
+ },
  "stats": {
   "accuracy": 0.593,
   "attempted": 172,

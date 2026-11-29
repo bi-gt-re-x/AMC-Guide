@@ -215,6 +215,8 @@ html:not([data-skin]):not([data-theme="dark"]):has(.amc-page) .hm-ambient {
     line-height: 1;
 }
 .am-stat .am-stat-hint { margin-top: var(--space-2); color: var(--am-muted); font-size: var(--text-xs); }
+.am-stat .am-stat-value small { font-size: 15px; color: var(--am-muted); margin-left: 2px; }
+.am-stat-rating { cursor: help; }
 
 /* ---- Buttons and inputs ---------------------------------------------------- */
 .am-btn {
@@ -2050,6 +2052,12 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-kind-lines li .am-muted { grid-column: 2; font-size: 12px; }
 .am-timer.is-over { color: var(--am-bad); font-weight: 600; }
 /* A timed set's one clock: in the breadcrumb and the answer bar. */
+/* The rating out of 12 (components/Amc/bits.tsx RatingChip): the same chip in the
+   same spot on every set. */
+.am-rating-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 9px; border-radius: 999px;
+    font-size: 12px; color: var(--am-ink); background: var(--am-line); white-space: nowrap; cursor: help; }
+.am-rating-chip strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 700; }
+.am-rating-chip small { color: var(--am-muted); font-size: 11px; }
 .am-set-clock { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--am-ink); font-weight: 600; }
 .am-set-clock.is-low { color: var(--am-bad); }
 .am-pace.is-over { color: var(--am-bad); }

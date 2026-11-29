@@ -39,6 +39,7 @@ import Problems from './Problems';
 import { activePracticeSet, isActiveSetLink, writePracticeSet } from './practiceSetStore';
 import Review from './Review';
 import { writeReviewSet } from './reviewSet';
+import { forgetAmcSummary } from '@/hooks/useAmcSummary';
 import ScorePlan from './ScorePlan';
 import Search from './Search';
 import StudyPlan from './StudyPlan';
@@ -1023,5 +1024,52 @@ describe('Skipping a problem in a set', () => {
     walk('/problems/step-10-01?set=1');
     fireEvent.click(await screen.findByRole('button', { name: 'Skip →' }));
     await waitFor(() => expect(amc.skipInSet).toHaveBeenCalledWith('run-1', 'step-10-01'));
+  });
+});
+
+describe('The rating out of 12', () => {
+  // The chrome's shared dashboard read is only made for a signed-in account.
+  const SIGNED_IN_NOW = { ...SIGNED_IN, status: 'signed-in' } as AuthValue;
+
+  function open(path: string) {
+    render(
+      <AuthContext.Provider value={SIGNED_IN_NOW}>
+        <NoticesProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/problems/:problemId" element={<Problem />} />
+            </Routes>
+          </MemoryRouter>
+        </NoticesProvider>
+      </AuthContext.Provider>,
+    );
+  }
+
+  afterEach(() => forgetAmcSummary());
+
+  it('is on the dashboard, with what it is made of', async () => {
+    show('/dashboard', '/dashboard', <Dashboard />);
+    await settled(new RegExp(dashboard.weakest[0]!.name));
+    const tile = screen.getByText('Your rating').closest('div')!;
+    expect(tile).toHaveTextContent('5.4 / 12');
+    expect(tile).toHaveTextContent('80% contests, 20% sets');
+    expect(tile.getAttribute('title')).toMatch(/80% from 5 contest results \(5\.3\), 20% from sets \(6\.0\)/);
+  });
+
+  it('is in the same place on every set', async () => {
+    writePracticeSet({ ids: ['step-10-01', 'step-10-02'], topic: 'circles', mode: 'practice', title: 'Practice set',
+                       seconds: null, hideTopic: false, size: null, deadline: null });
+    open('/problems/step-10-01?set=1');
+    expect(await screen.findByLabelText('Your rating: 5.4 out of 12')).toBeInTheDocument();
+    cleanup();
+    writeReviewSet(['step-10-01', 'step-10-02'], 'run-r');
+    open('/problems/step-10-01?review=1');
+    expect(await screen.findByLabelText('Your rating: 5.4 out of 12')).toBeInTheDocument();
+  });
+
+  it('is not on a problem opened on its own', async () => {
+    open('/problems/step-10-01');
+    await settled(/What is the value of/);
+    expect(screen.queryByLabelText(/Your rating/)).not.toBeInTheDocument();
   });
 });

@@ -167,7 +167,7 @@ def history(attempts):
                             'solved': False, 'solved_at': '', 'last_correct': False, 'last_at': '',
                             'seconds': 0, 'retest': None}
         elif row.get('source') != 'reveal' and _day_gap(row['at'], h['last_at']) >= RETEST_DAYS:
-            h['retest'] = {'at': row['at'], 'correct': bool(row['correct'])}
+            h['retest'] = {'at': row['at'], 'correct': bool(row['correct']), 'source': row.get('source') or ''}
         h['attempts'] += 1
         h['solved'] = h['solved'] or bool(row['correct'])
         if row['correct']:

@@ -13,6 +13,7 @@ import { setMatchMedia } from '@/test/media';
 
 function summary(overrides: Partial<Dashboard['stats']> = {}): Dashboard {
   return {
+    rating: { value: 4.2, out_of: 12, contests: null, sets: 4.2, contest_share: 0, sittings: 0, answered: 15 },
     stats: {
       solved: 12, attempted: 15, total: 60, accuracy: 0.8, streak: 3, due: 4, in_review: 5,
       mastered: 1, minutes: 30, mocks: 1, ...overrides,

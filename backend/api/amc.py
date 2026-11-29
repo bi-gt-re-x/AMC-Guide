@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from backend.amc import catalog, coach, engine, insights, misses, mockscore, planning, practice, results, store, weak
-from backend.amc import official, placement, plan_view, reach, scoreplan, setreport
+from backend.amc import official, placement, plan_view, reach, scoreplan, setreport, smart
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
 from backend.api.guard import current_username
@@ -142,6 +142,15 @@ def _weakest_topics(relevant, tstats, n):
             for t in (tried + untried)[:n]]
 
 
+def _rating(hist, mocks, today):
+    """The rating out of 12 as the pages show it (backend/amc/smart.py `current_rating`:
+    80% contest results, 20% sets), with what it is made of."""
+    r = smart.current_rating(hist, mocks, today)
+    return {'value': round(max(0.0, min(12.0, r['theta'])), 1), 'out_of': 12,
+            'contests': r['contests'], 'sets': r['sets'], 'contest_share': r['contest_share'],
+            'sittings': r['sittings'], 'answered': len(hist)}
+
+
 @router.get('/api/amc/dashboard')
 def dashboard(username: str = Depends(current_username)):
     today = _today()
@@ -192,6 +201,7 @@ def dashboard(username: str = Depends(current_username)):
         },
         target=target,
         goal=plan['goal_score'] if plan else engine.DEFAULT_GOALS[target],
+        rating=_rating(hist, mocks, today),
         projected=projection,
         projection_min=engine.PROJECTION_MIN,
         categories=engine.category_stats(tstats),
@@ -380,7 +390,7 @@ def get_problem(problem_id: str, request: Request, topic: str = '', in_list: str
         order = [q['id'] for q in family]
     i = order.index(problem_id) if problem_id in order else -1
     # The level here, and where "Too challenging?" would hold it until.
-    theta, topic_theta = reach.levels(hist, _today())
+    theta, topic_theta = reach.levels(hist, _today(), store.mocks(username))
     # The last answer, if it was a miss: why (if the student has said) and what
     # to do next, so the page shows it again after a refresh.
     last = mine[-1] if mine else None
@@ -769,7 +779,7 @@ def review_queue(username: str = Depends(current_username)):
     # it comes back at. Closest to coming back first.
     parked = [v for v in views if v['review_status'] == 'parked']
     if parked:
-        theta, topic_theta = reach.levels(hist, today)
+        theta, topic_theta = reach.levels(hist, today, store.mocks(username))
         for v in parked:
             v['reach'] = reach.view(pb.get(v['id']), theta, topic_theta, review_by_id[v['id']].get('parked_level'))
         parked.sort(key=lambda v: ((v['reach']['returns_at'] or 0) - v['reach']['level'], v['id']))
@@ -794,7 +804,8 @@ def review_weak(mocks: int = 0, draw: int = 0, username: str = Depends(current_u
     _, _, hist, review_by_id = _context(username)
     plan = store.plan(username)
     target = plan['target'] if plan else 'AMC 10'
-    out = weak.bank(hist, review_by_id, target, bool(mocks), username, _today(), max(0, int(draw)))
+    out = weak.bank(hist, review_by_id, target, bool(mocks), username, _today(), max(0, int(draw)),
+                    sittings=store.mocks(username))
     problems = []
     for p, tid, chance in out['problems']:
         row = _summary(username, p['id'], hist, review_by_id)
@@ -825,7 +836,7 @@ def park_review(problem_id: str, username: str = Depends(current_username)):
     if not p:
         return fail('No such problem.')
     _, _, hist, review_by_id = _context(username)
-    theta, topic_theta = reach.levels(hist, _today())
+    theta, topic_theta = reach.levels(hist, _today(), store.mocks(username))
     existing = review_by_id.get(problem_id)
     if existing and existing['status'] == 'parked':
         return ok(reach=reach.view(p, theta, topic_theta, existing.get('parked_level')),

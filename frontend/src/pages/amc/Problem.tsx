@@ -27,12 +27,14 @@ import {
   Difficulty,
   ProblemRow,
   problemHref,
+  RatingChip,
   ratingText,
   Solution,
   StatusPill,
   useStopwatch,
 } from '@/components/Amc/bits';
 import { useApi, useDocumentTitle, usePageSwap } from '@/hooks';
+import { useAmcSummary } from '@/hooks/useAmcSummary';
 import {
   amc, announceAmcChanged, shortDate, type AttemptReply, type MissState, type Problem as ProblemData,
 } from '@/services/amc';
@@ -124,6 +126,8 @@ export default function Problem() {
   const setPrev = setAt > 0 ? setIds[setAt - 1] : undefined;
   const weakPrev = weakAt > 0 ? weakSet[weakAt - 1] : undefined;
   const navigate = useNavigate();
+  // The rating out of 12, shown in the same spot on every set (refreshed after each answer).
+  const rating = useAmcSummary()?.rating;
   const { data, error, loading, refreshing, reload } = useApi(() => amc.problem(problemId, walk), [problemId, walkQuery]);
   // One problem to the next: the last one dims, then this one arrives (hooks/usePageSwap).
   const swap = usePageSwap(problemId, loading || refreshing);
@@ -477,6 +481,8 @@ export default function Problem() {
           </span>
         )}
         {reviewing && reviewAt >= 0 && <span>· Review set, {reviewAt + 1} of {reviewSet.length}</span>}
+        {weak && weakAt >= 0 && <span>· Weak topics, {weakAt + 1} of {weakSet.length}</span>}
+        {walking && <span style={{ marginLeft: 'auto' }}><RatingChip rating={rating} /></span>}
       </nav>
 
       <div className="am-grid am-grid-main pg-stagger">

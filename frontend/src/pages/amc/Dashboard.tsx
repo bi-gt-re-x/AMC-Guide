@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorState, Loading, useNotice } from '@/components';
-import { CategoryDot, Empty, Meter, PageHeader } from '@/components/Amc/bits';
+import { CategoryDot, Empty, Meter, PageHeader, ratingMakeup } from '@/components/Amc/bits';
 import { RecentPerformanceCard } from '@/components/Amc/Performance';
 import { useApi, useDocumentTitle } from '@/hooks';
 import { useNametag } from '@/hooks/useNametag';
@@ -272,6 +272,15 @@ export default function Dashboard() {
       )}
 
       <dl className="am-stats">
+        {/* The rating out of 12: 80% contest results, 20% sets (backend/amc/smart.py current_rating). */}
+        <div className="am-stat am-stat-rating" title={ratingMakeup(data.rating)}>
+          <dt>Your rating</dt>
+          <dd className="am-stat-value">{data.rating.value.toFixed(1)}<small> / 12</small></dd>
+          <dd className="am-stat-hint">
+            {data.rating.contest_share > 0 && data.rating.contest_share < 1 ? '80% contests, 20% sets'
+              : data.rating.contest_share >= 1 ? 'from contests' : 'from sets so far'}
+          </dd>
+        </div>
         <div className="am-stat">
           <dt>Solved</dt>
           <dd className="am-stat-value">{stats.solved}</dd>

@@ -390,7 +390,8 @@ def analyze(attempts, hist, level, today=None, goal=None, details=None, mocks=No
     # topic put right in a spaced or accuracy set rises and one forgotten
     # falls; counted (answered, right) from first tries only.
     points = smart._first_points(hist, today)
-    theta, _ = smart.fit([(r, ok, w) for r, ok, w, _ in smart.ability_points(hist, today)])
+    # The rating every page shows: 80% contest results, 20% sets (smart.current_rating).
+    theta = smart.current_rating(hist, mocks, today)['theta']
     by_topic, firsts = {}, {}
     for rating, ok, w, p in smart.ability_points(hist, today):
         for tid in [p['topic']] + p['also']:

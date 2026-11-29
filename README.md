@@ -34,9 +34,15 @@ AMC Guide Mock answer. Everything an account does is stored in the database, nev
 browser: `tests/test_browser_storage.py` lists the few browser-storage writes
 allowed (caches and per-tab conveniences) and fails on a new one.
 
+The same rating, out of 12, leads the dashboard and sits at the top of every
+problem in a practice, review or weak-topics set; the set's report shows what
+the set moved it by.
+
 Analytics opens on **Insights** (`backend/amc/smart.py`), which needs no key:
-your level on the 1-12 scale (fitted from first tries, recent answers weighted
-more), predicted scores for all three contests with an 80% range and your
+your rating out of 12 (`smart.current_rating`: 80% your contest results, the
+recent timed sittings and logged scores each read as the rating that scores
+them, and 20% your sets, fitted from every other answer, recent ones weighted
+more; with no contest result yet, the sets alone), predicted scores for all three contests with an 80% range and your
 chance of reaching the goal or cutoff, the same prediction at your own pace
 against the clock (and the points the clock costs), how far into a paper you
 are usually right, topics ranked by the points they would add, technique

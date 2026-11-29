@@ -137,15 +137,8 @@ def needed_level(level, goal):
 
 
 def _level_for_score(level, score):
-    """The level whose expected score on a typical paper is `score`."""
-    lo, hi = -4.0, 16.0
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        if smart._expected(mid, level) >= score:
-            hi = mid
-        else:
-            lo = mid
-    return round((lo + hi) / 2, 2)
+    """The level whose expected score on a typical paper is `score` (smart.level_for_score)."""
+    return smart.level_for_score(level, score)
 
 
 # ---------------------------------------------------------------------------

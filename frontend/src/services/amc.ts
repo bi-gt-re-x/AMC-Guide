@@ -443,7 +443,30 @@ export interface PlanDay {
   past: boolean;
 }
 
+/**
+ * The rating out of 12 every page shows (backend/amc/smart.py `current_rating`):
+ * 80% contest results (recent timed sittings and logged scores, each read as
+ * the rating that scores it) and 20% sets (every other answer). With no
+ * contest result yet it is the sets' alone (`contest_share` 0).
+ */
+export interface Rating {
+  /** On the 1-12 scale, to one decimal. */
+  value: number;
+  out_of: 12;
+  /** The level the contest results say, or null with none in the last six months. */
+  contests: number | null;
+  /** The level the sets (and other answers outside a sitting) say, or null with none. */
+  sets: number | null;
+  /** How much of `value` is the contests': 0.8, or 0 / 1 when only one side has evidence. */
+  contest_share: number;
+  /** How many contest results count. */
+  sittings: number;
+  /** Problems answered so far. */
+  answered: number;
+}
+
 export interface Dashboard {
+  rating: Rating;
   stats: {
     solved: number;
     attempted: number;

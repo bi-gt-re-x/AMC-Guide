@@ -161,7 +161,8 @@ def test_a_spaced_retest_moves_the_topic_level():
     missed_only = engine.history(first + soon)
     retested = engine.history(first + later)
     assert all(h['retest'] is None for h in missed_only.values())
-    assert all(h['retest'] == {'at': '2026-10-20T10:00:00', 'correct': True} for h in retested.values())
+    assert all(h['retest'] == {'at': '2026-10-20T10:00:00', 'correct': True, 'source': 'practice'}
+               for h in retested.values())
     fit = lambda hist: smart.fit([p[:3] for p in smart.ability_points(hist, today)])[0]
     assert fit(retested) > fit(missed_only)
     assert len(smart._first_points(retested, today)) == len(pids)

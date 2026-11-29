@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CATEGORY_TONE, RATING_TOP, type CategoryId, type PaperResults, type Pill, type ProblemSummary, type Standing, type Status } from '@/services/amc';
+import { CATEGORY_TONE, RATING_TOP, type CategoryId, type PaperResults, type Pill, type ProblemSummary, type Rating, type Standing, type Status } from '@/services/amc';
 import { MathText } from './MathText';
 
 /** A rating as text: 7 → "7/12". */
@@ -37,6 +37,29 @@ const STATUS_LABEL: Record<Status, string> = {
   missed: 'Missed',
   review: 'In review',
 };
+
+/** What the rating is made of, in a sentence. */
+export function ratingMakeup(r: Rating): string {
+  const of = (n: number) => `${n} contest result${n === 1 ? '' : 's'}`;
+  if (r.contest_share >= 1) return `From ${of(r.sittings)}. Sets will count for 20% once you do some.`;
+  if (r.contest_share > 0) {
+    return `${Math.round(r.contest_share * 100)}% from ${of(r.sittings)} (${r.contests?.toFixed(1)}), `
+      + `${Math.round((1 - r.contest_share) * 100)}% from sets (${r.sets?.toFixed(1)}).`;
+  }
+  return r.answered
+    ? 'From your sets so far. Sit a timed mock or log a contest score: contests count for 80%.'
+    : 'Answer a few problems, or sit a timed mock, to set it.';
+}
+
+/** The rating out of 12, in the one place each set shows it. */
+export function RatingChip({ rating }: { rating: Rating | null | undefined }) {
+  if (!rating) return null;
+  return (
+    <span className="am-rating-chip" title={ratingMakeup(rating)} aria-label={`Your rating: ${rating.value.toFixed(1)} out of 12`}>
+      Rating <strong>{rating.value.toFixed(1)}</strong><small>/ 12</small>
+    </span>
+  );
+}
 
 export function StatusPill({ status }: { status: Status }) {
   return <span className={`am-pill am-pill-${status}`}>{STATUS_LABEL[status]}</span>;

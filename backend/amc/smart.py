@@ -21,6 +21,14 @@ evidence, but it is how a topic that has been put right shows it, and how one
 that has slipped away again shows that. `ability_points` is the list every fit
 reads; counts of answers and first-try accuracy stay on first tries.
 
+**The rating: 80% contests, 20% sets.** The one number every page shows as
+"your rating" (`current_rating`) is 80% the level the recent contest results
+say (each timed sitting or logged score read as the rating whose expected
+score on a typical paper is that score, `level_for_score`, newest weighing
+most) and 20% the level fitted from every answer given outside a sitting. A
+sitting's own answers count on the contest side only. With no contest result
+in the last six months it is the sets' level alone.
+
 **Recent answers count more.** Each first attempt is weighted by its age, with
 a half-life of `HALF_LIFE` days and a floor, so the level follows the student's
 current form instead of averaging in where they were two months ago, while old
@@ -71,7 +79,7 @@ from backend.amc.scale import SCALE_BY_NUMBER
 
 #: Bumped whenever the model or its scale changes, so a cached AI reading of
 #: the old numbers (backend/api/amc_ai.py) is not shown beside the new ones.
-MODEL_VERSION = 'summit-scale-4'
+MODEL_VERSION = 'summit-scale-5'
 #: Logistic slope per AMC Guide rating point (1.6 per AoPS point, halved).
 SLOPE = 0.8
 #: Prior on a new student: about an AMC 10 #8-10 (AoPS 2), give or take a lot.
@@ -126,12 +134,16 @@ def _weight(at, today):
     return max(MIN_WEIGHT, 0.5 ** (max(0, age) / HALF_LIFE))
 
 
-def _first_points(hist, today=None, keep=None):
-    """[(rating, first try right, weight, problem)] for every problem answered."""
+def _first_points(hist, today=None, keep=None, keep_answer=None):
+    """[(rating, first try right, weight, problem)] for every problem answered.
+    `keep` filters by problem, `keep_answer` by the answer's source ('practice',
+    'review', 'mock')."""
     today = today or date.today()
     out = []
     for pid, h in hist.items():
         p = pb.get(pid)
+        if keep_answer is not None and not keep_answer(h.get('first_source') or ''):
+            continue
         if p and (keep is None or keep(p)) and h.get('first_source') != 'reveal':
             out.append((p['rating'], h['first_correct'], _weight(h.get('first_at') or h.get('last_at'), today), p))
     return out
@@ -141,13 +153,15 @@ def _first_points(hist, today=None, keep=None):
 RETEST_WEIGHT = 0.5
 
 
-def ability_points(hist, today=None, keep=None):
+def ability_points(hist, today=None, keep=None, keep_answer=None):
     """`_first_points` and, for each problem retested after a gap, its latest
     retest at RETEST_WEIGHT: what the ability fits read."""
     today = today or date.today()
-    out = _first_points(hist, today, keep)
+    out = _first_points(hist, today, keep, keep_answer)
     for pid, h in hist.items():
         again = h.get('retest')
+        if again and keep_answer is not None and not keep_answer(again.get('source') or ''):
+            continue
         p = pb.get(pid) if again else None
         if p and (keep is None or keep(p)):
             out.append((p['rating'], again['correct'], RETEST_WEIGHT * _weight(again['at'], today), p))
@@ -160,6 +174,80 @@ def _expected(theta, level):
     if level == 'AIME':
         return sum(chance(theta, r) for r in table)
     return sum(max(6 * chance(theta, r), 1.5) for r in table)
+
+
+#: The rating's share that comes from contest results when there are any; the
+#: sets (and every other answer outside a sitting) carry the rest.
+CONTEST_SHARE = 0.8
+#: The lowest score a sitting is read at: on the AMC every blank earns 1.5, so
+#: a score at or under all-blank says only "below the first problem", and
+#: inverting it would run off the scale. Half a problem on the AIME.
+SCORE_FLOOR = {'AMC 10': 25 * 1.5 + 0.5, 'AMC 12': 25 * 1.5 + 0.5, 'AIME': 0.5}
+
+
+def level_for_score(level, score):
+    """The rating whose expected score on a typical `level` paper is `score`:
+    the same model that turns a rating into a projected score, run backwards."""
+    score = max(score, SCORE_FLOOR[level])
+    lo, hi = -4.0, 16.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if _expected(mid, level) >= score:
+            hi = mid
+        else:
+            lo = mid
+    return round((lo + hi) / 2, 2)
+
+
+def contest_level(mocks, today=None):
+    """(rating, sittings counted) from recent contest results, or (None, 0).
+
+    Each recent timed sitting and logged contest score (mockscore.sittings: the
+    last 180 days, the newest five per contest, each official paper's score
+    adjusted to a typical paper's difficulty) is read as the rating that
+    scores it, and they are averaged newest-weighing-most, as the projected
+    score weighs them."""
+    from backend.amc import mockscore
+    today = today or date.today()
+    rows = []
+    for lvl in ('AMC 10', 'AMC 12', 'AIME'):
+        rows += [(s['at'], level_for_score(lvl, s['score'])) for s in mockscore.sittings(mocks or [], lvl, today)]
+    rows.sort(reverse=True)
+    rows = rows[:mockscore.MAX_SITTINGS]
+    if not rows:
+        return None, 0
+    weights = [mockscore.DECAY ** i for i in range(len(rows))]
+    return round(sum(t * w for (_, t), w in zip(rows, weights)) / sum(weights), 2), len(rows)
+
+
+def current_rating(hist, mocks=None, today=None):
+    """The student's rating on the 1-12 scale, and what it is made of.
+
+    80% contest results, 20% sets: the level the recent sittings score at
+    (`contest_level`), and the level fitted from every answer given outside a
+    sitting (sets, and problems answered on their own). With no contest
+    result yet it is the sets' level alone; with contests and no other
+    answers, the contests' alone. With neither, every answer there is is fitted
+    as before, so an account with only old sittings is not thrown back to the prior.
+
+    {'theta', 'se', 'contests', 'sets', 'contest_share', 'sittings'}; `se` is
+    the uncertainty of the fit from every answer."""
+    today = today or date.today()
+    every = ability_points(hist, today)
+    theta_all, se = fit([pt[:3] for pt in every])
+    outside = ability_points(hist, today, keep_answer=lambda source: source != 'mock')
+    sets = fit([pt[:3] for pt in outside])[0] if outside else None
+    contests, sittings = contest_level(mocks, today)
+    if contests is not None and sets is not None:
+        theta, share = CONTEST_SHARE * contests + (1 - CONTEST_SHARE) * sets, CONTEST_SHARE
+    elif contests is not None:
+        theta, share = contests, 1.0
+    elif sets is not None:
+        theta, share = sets, 0.0
+    else:
+        theta, share = theta_all, 0.0
+    return {'theta': round(theta, 2), 'se': se, 'contests': contests, 'sets': sets,
+            'contest_share': share, 'sittings': sittings}
 
 
 def projected(hist, level, today=None):
@@ -453,7 +541,9 @@ def analyze(attempts, hist, review_by_id, mocks, plan, today=None):
     level = plan['target'] if plan else 'AMC 10'
     goal = plan['goal_score'] if plan else engine.DEFAULT_GOALS[level]
     points = _first_points(hist, today)
-    theta, se = fit([(r, ok, w) for r, ok, w, _ in ability_points(hist, today)])
+    # The rating: 80% contest results, 20% sets (`current_rating`).
+    rated = current_rating(hist, mocks, today)
+    theta, se = rated['theta'], rated['se']
     n = len(points)
     pace = pace_model(hist, theta)
 
@@ -516,7 +606,7 @@ def analyze(attempts, hist, review_by_id, mocks, plan, today=None):
     return {
         'level': level, 'goal': goal, 'answered': n,
         'confident': n >= 15,
-        'theta': theta, 'se': se,
+        'theta': theta, 'se': se, 'rating': rated,
         'band': '{:g}–{:g}'.format(max(1, round((theta - se) * 2) / 2), min(12, round((theta + se) * 2) / 2)),
         'contests': contests,
         'pace': {'timed_answers': timed_n,

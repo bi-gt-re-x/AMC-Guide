@@ -25,7 +25,7 @@ def level(monkeypatch):
     real = reach.levels
     state = {'theta': None}
 
-    def fake(hist, today):
+    def fake(hist, today, mocks=None):
         if state['theta'] is None:
             return real(hist, today)
         return state['theta'], {}
