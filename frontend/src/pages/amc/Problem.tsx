@@ -14,7 +14,7 @@
  * (its last problem, or a practice set's clock) closes the set and opens its
  * report, which says what was right and what was missed in that set.
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useNotice, ErrorState, Loading } from '@/components';
 import { AIHelp } from '@/components/Amc/AIHelp';
@@ -35,6 +35,7 @@ import {
 } from '@/components/Amc/bits';
 import { useApi, useDocumentTitle, usePageSwap } from '@/hooks';
 import { useAmcSummary } from '@/hooks/useAmcSummary';
+import { SettingsContext } from '@/context/contexts';
 import {
   amc, announceAmcChanged, shortDate, type AttemptReply, type MissState, type Problem as ProblemData,
 } from '@/services/amc';
@@ -126,8 +127,10 @@ export default function Problem() {
   const setPrev = setAt > 0 ? setIds[setAt - 1] : undefined;
   const weakPrev = weakAt > 0 ? weakSet[weakAt - 1] : undefined;
   const navigate = useNavigate();
-  // The rating out of 12, shown in the same spot on every set (refreshed after each answer).
+  // The rating out of 12, shown in the same spot on every set (refreshed after
+  // each answer), unless Settings says to practise without it.
   const rating = useAmcSummary()?.rating;
+  const showRating = useContext(SettingsContext)?.prefs.show_set_rating ?? true;
   const { data, error, loading, refreshing, reload } = useApi(() => amc.problem(problemId, walk), [problemId, walkQuery]);
   // One problem to the next: the last one dims, then this one arrives (hooks/usePageSwap).
   const swap = usePageSwap(problemId, loading || refreshing);
@@ -482,7 +485,7 @@ export default function Problem() {
         )}
         {reviewing && reviewAt >= 0 && <span>· Review set, {reviewAt + 1} of {reviewSet.length}</span>}
         {weak && weakAt >= 0 && <span>· Weak topics, {weakAt + 1} of {weakSet.length}</span>}
-        {walking && <span style={{ marginLeft: 'auto' }}><RatingChip rating={rating} /></span>}
+        {walking && showRating && <span style={{ marginLeft: 'auto' }}><RatingChip rating={rating} /></span>}
       </nav>
 
       <div className="am-grid am-grid-main pg-stagger">

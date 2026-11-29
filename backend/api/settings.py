@@ -493,6 +493,12 @@ FIELDS: Dict[str, Any] = {
     'notify_review': (True, _boolean),
     'notify_mocks': (True, _boolean),
     'notify_streak': (True, _boolean),
+    # Practice.
+    #: Whether a set shows the rating out of 12 at the top of each problem
+    #: (backend/amc/smart.py `current_rating`). Some students practise better
+    #: without a number moving beside them; the dashboard and each set's report
+    #: still show it.
+    'show_set_rating': (True, _boolean),
 }
 
 

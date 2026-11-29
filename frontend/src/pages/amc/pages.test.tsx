@@ -10,7 +10,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NoticesProvider } from '@/components';
-import { AuthContext, type AuthValue } from '@/context/contexts';
+import { AuthContext, SettingsContext, type AuthValue } from '@/context/contexts';
+import { settingsValue } from '@/test/render';
 import { amc } from '@/services/amc';
 import analytics from '@/test/fixtures/amc/analytics.json';
 import contest from '@/test/fixtures/amc/contest.json';
@@ -1065,6 +1066,27 @@ describe('The rating out of 12', () => {
     writeReviewSet(['step-10-01', 'step-10-02'], 'run-r');
     open('/problems/step-10-01?review=1');
     expect(await screen.findByLabelText('Your rating: 5.4 out of 12')).toBeInTheDocument();
+  });
+
+  it('stays off the sets when Settings says to practise without it', async () => {
+    writePracticeSet({ ids: ['step-10-01', 'step-10-02'], topic: 'circles', mode: 'practice', title: 'Practice set',
+                       seconds: null, hideTopic: false, size: null, deadline: null });
+    render(
+      <AuthContext.Provider value={SIGNED_IN_NOW}>
+        <SettingsContext.Provider value={settingsValue({ prefs: { show_set_rating: false } })}>
+          <NoticesProvider>
+            <MemoryRouter initialEntries={['/problems/step-10-01?set=1']}>
+              <Routes>
+                <Route path="/problems/:problemId" element={<Problem />} />
+              </Routes>
+            </MemoryRouter>
+          </NoticesProvider>
+        </SettingsContext.Provider>
+      </AuthContext.Provider>,
+    );
+    await settled(/What is the value of/);
+    await waitFor(() => expect(amc.dashboard).toHaveBeenCalled());
+    expect(screen.queryByLabelText(/Your rating/)).not.toBeInTheDocument();
   });
 
   it('is not on a problem opened on its own', async () => {

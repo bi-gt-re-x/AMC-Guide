@@ -115,11 +115,14 @@ function Toggle({
   onFlip,
   busy,
   label,
+  disabled = false,
 }: {
   on: boolean;
   onFlip: () => void;
   busy: boolean;
   label: string;
+  /** Off-limits for now (a channel while notifications are off). */
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -128,7 +131,7 @@ function Toggle({
       role="switch"
       aria-checked={on}
       aria-label={label}
-      disabled={busy}
+      disabled={busy || disabled}
       onClick={onFlip}
     >
       <i aria-hidden="true" />
@@ -646,6 +649,85 @@ export default function Settings() {
               />
             ),
           },
+        ],
+      },
+      {
+        id: 'practice',
+        label: 'Practice',
+        group: 'Personalization',
+        items: [
+          {
+            id: 'set-rating',
+            label: 'Show my rating during sets',
+            hint: 'Your rating out of 12 at the top of each problem in a set. The dashboard and each '
+              + "set's report still show it.",
+            control: (
+              <Toggle
+                on={prefs.show_set_rating}
+                busy={busy}
+                label="Show my rating during sets"
+                onFlip={() => void savePref({ show_set_rating: !prefs.show_set_rating }, 'Rating')}
+              />
+            ),
+          },
+        ],
+      },
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        group: 'Personalization',
+        /* The switches backend/tracking/notify.py sweeps by: a topic that is off
+           is not looked at, so it writes nothing while it is off. */
+        note: 'What the bell tells you. A topic that is off is not checked at all, so it does not '
+          + 'save up notifications for when you turn it back on.',
+        items: [
+          {
+            id: 'notify-on',
+            label: 'Notifications',
+            hint: 'The bell in the top bar. Off hides it everywhere; nothing is deleted.',
+            control: (
+              <Toggle
+                on={prefs.notifications_enabled}
+                busy={busy}
+                label="Notifications"
+                onFlip={() => void savePref({ notifications_enabled: !prefs.notifications_enabled }, 'Notifications')}
+              />
+            ),
+          },
+          {
+            id: 'notify-popups',
+            label: 'Pop-ups',
+            hint: 'A new notification also appears on screen for a moment, not only on the bell.',
+            control: (
+              <Toggle
+                on={prefs.notify_popups}
+                busy={busy}
+                disabled={!prefs.notifications_enabled}
+                label="Pop-ups"
+                onFlip={() => void savePref({ notify_popups: !prefs.notify_popups }, 'Pop-ups')}
+              />
+            ),
+          },
+          ...([
+            ['notify_plan', 'Study plan', "Today's plan, and the contest coming up: a month, two weeks, a week, "
+              + 'three days and the day before.'],
+            ['notify_review', 'Review', "When today's review set is waiting."],
+            ['notify_mocks', 'Mock contests', "This week's mock still to sit, and a new best on a mock."],
+            ['notify_streak', 'Streak milestones', 'Days in a row: 3, 7, 14, 30, 50, 100 and on from there.'],
+          ] as const).map(([key, label, hint]) => ({
+            id: key.replace('_', '-'),
+            label,
+            hint: prefs.notifications_enabled ? hint : `${hint} Turn notifications on to change this.`,
+            control: (
+              <Toggle
+                on={prefs[key]}
+                busy={busy}
+                disabled={!prefs.notifications_enabled}
+                label={label}
+                onFlip={() => void savePref({ [key]: !prefs[key] }, label)}
+              />
+            ),
+          })),
         ],
       },
       {

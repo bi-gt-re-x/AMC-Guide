@@ -236,6 +236,8 @@ export interface Prefs {
   notify_review: boolean;
   notify_mocks: boolean;
   notify_streak: boolean;
+  /** The rating out of 12 at the top of each problem in a set. */
+  show_set_rating: boolean;
 }
 
 export interface Settings extends Prefs {
@@ -336,6 +338,7 @@ export const DEFAULTS: Prefs = {
   notify_review: true,
   notify_mocks: true,
   notify_streak: true,
+  show_set_rating: true,
 };
 
 /** What the API gives an account that has never set one. */
