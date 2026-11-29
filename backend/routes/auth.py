@@ -425,8 +425,7 @@ def verify_status(request: Request):
     frontend/src/context/AuthContext.tsx is the caller that cares.
     """
     signed_in = request.session.get('username')
-    user = auth.find_user(db.users(),
-                          username=signed_in or request.session.get('pending_user'))
+    user = db.user_named(signed_in or request.session.get('pending_user'))
     if not user:
         return {"success": False, "verified": False, "signed_in": False}
     verified = auth.is_verified(user)

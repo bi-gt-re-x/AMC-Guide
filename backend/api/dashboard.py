@@ -18,7 +18,7 @@ from backend.api.guard import current_username
 from backend.api.reply import fail, ok
 from backend.database import connection as db
 from backend.tracking import xp as xp_tracking
-from backend.tracking.auth import load_user
+from backend.database.connection import user_named
 
 router = APIRouter(tags=['dashboard'])
 
@@ -50,7 +50,7 @@ def get_stats(username: str = Depends(current_username)):
     never changes the database (tests/test_get_requests_do_not_write.py).
     Writing the decay down is the POST below, which the app makes.
     """
-    users, user = load_user(username)
+    user = user_named(username)
     if not user:
         return fail('User not found')
 
@@ -68,7 +68,7 @@ def settle_stats(username: str = Depends(current_username)):
     `getStats`), so the timing is what it always was: once on arrival, and
     again after the numbers move.
     """
-    users, user = load_user(username)
+    user = user_named(username)
     if not user:
         return fail('User not found')
 

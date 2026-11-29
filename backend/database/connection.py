@@ -294,6 +294,9 @@ ADDED_INDEXES = (
     'ON xp_events (task_id, timestamp) WHERE task_id IS NOT NULL',
     # A set's report reads its answers by set. See data/sql/amc.sql.
     'CREATE INDEX IF NOT EXISTS amc_attempts_set_idx ON amc_attempts (user_id, set_id)',
+    # Every signed-in request finds its account by name, case-insensitively
+    # (`user_named`). See data/sql/users.sql.
+    'CREATE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username))',
 )
 
 # Tables added to the app after the database was first created.
@@ -2478,6 +2481,36 @@ def complete_tasks(username, account_id, task_ids, stamp, day, derive, account, 
 # --------------------------------------------------------------------------
 def users():
     return read_table('users')
+
+
+def user_named(username):
+    """One account by username, case-insensitively, or None.
+
+    The same row, in the same shape, as `find_user(users(), username=...)`
+    (NULL columns left out, first by rowid on a tie), read through the
+    `lower(username)` index instead of reading every account and scanning
+    them. Signing a request in used to do the scan, so every API call read
+    the whole users table, password hashes and all, and cost more with every
+    sign-up. Usernames are ASCII (`USERNAME_RE` in backend/tracking/auth.py),
+    so SQL's `lower` and Python's agree on what matches.
+    """
+    if not username:
+        return None
+    con = connect()
+    try:
+        columns = _schema(con, 'users')
+        if not columns:
+            return None
+        types = {name: sql_type for name, sql_type, _ in columns}
+        record = con.execute(
+            'SELECT * FROM users WHERE lower(username) = lower(?) ORDER BY rowid LIMIT 1',
+            (str(username),)).fetchone()
+        if record is None:
+            return None
+        return {name: _decode('users', name, record[name], types.get(name, ''))
+                for name in record.keys() if record[name] is not None}
+    finally:
+        con.close()
 
 
 def save_users(rows):

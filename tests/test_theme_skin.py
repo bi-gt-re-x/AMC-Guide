@@ -75,15 +75,15 @@ class TestASaveDoesNotPutBackWhatItDidNotChange:
         from backend.database import connection as db
 
         assert client.post('/api/set_theme', json={'theme': 'light'}).json()['success']
-        real = api.load_user
+        real = api.user_named
 
         def read_then_theme_changes(username):
-            users, user = real(username)
+            user = real(username)
             # The other request lands between this one's read and its write.
             client.post('/api/set_theme', json={'theme': 'dark'})
-            return users, user
+            return user
 
-        monkeypatch.setattr(api, 'load_user', read_then_theme_changes)
+        monkeypatch.setattr(api, 'user_named', read_then_theme_changes)
         body = client.post('/api/settings', json={'values': {'theme_mode': 'dark'}}).json()
         assert body['success'] is True
         stored = next(u for u in db.users() if u['username'] == 'tester')

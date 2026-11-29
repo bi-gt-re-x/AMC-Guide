@@ -172,9 +172,9 @@ def snapshot(username):
     """
     # Imported here rather than at module scope: auth awards XP through this
     # module, so a top-level import would be circular.
-    from backend.tracking.auth import created_date_for, find_user
+    from backend.tracking.auth import created_date_for
 
-    user = find_user(db.users(), username=username)
+    user = db.user_named(username)
     if not user:
         return {"success": False, "message": "User not found"}
 

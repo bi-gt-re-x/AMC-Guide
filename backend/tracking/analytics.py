@@ -47,7 +47,7 @@ from backend.database import connection as db
 from backend.tracking import focus as focus_tracking
 from backend.tracking import time_spent
 from backend.tracking import xp as xp_tracking
-from backend.tracking.auth import created_date_for, find_user
+from backend.tracking.auth import created_date_for
 from backend.config.shared import RULES
 
 METRICS = ('productivity', 'quality', 'consistency', 'efficiency', 'focus')
@@ -667,7 +667,7 @@ def ratings(username, record=True, tasks=None, events=None, focus_history=None):
     the largest account here. A caller that already holds them passes them in;
     the task rows have to carry at least SCORED_TASK_FIELDS.
     """
-    user = find_user(db.users(), username=username)
+    user = db.user_named(username)
     if not user:
         return None
 
@@ -1068,7 +1068,7 @@ def period_scores(username, period='30d', rollup=None, user=None, today=None):
     is `score_window` in every case — this function chooses windows and does no
     arithmetic of its own beyond the percentage changes.
     """
-    user = user or find_user(db.users(), username=username)
+    user = user or db.user_named(username)
     if not user:
         return None
     if period not in PERIOD_KEYS:

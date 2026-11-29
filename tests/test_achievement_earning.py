@@ -48,8 +48,8 @@ def _finish(username, subject='mathematics', xp=100, **over):
 
 
 def _user(username):
-    from backend.tracking.auth import load_user
-    return load_user(username)[1]
+    from backend.database.connection import user_named
+    return user_named(username)
 
 
 # --------------------------------------------------------------------------

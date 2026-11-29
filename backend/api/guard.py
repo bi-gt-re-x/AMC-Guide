@@ -49,7 +49,7 @@ turns a 401 into a sign-out rather than an error banner.
 from fastapi import Request
 
 from backend.api.reply import fail
-from backend.tracking.auth import find_user, signed_in_user
+from backend.tracking.auth import signed_in_user
 from backend.database import connection as db
 
 
@@ -118,4 +118,4 @@ def not_signed_in():
 
 def user_row(username):
     """The account row for a name already known to be the signed-in one."""
-    return find_user(db.users(), username=username)
+    return db.user_named(username)

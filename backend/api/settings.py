@@ -64,7 +64,7 @@ from backend.config.settings import THEME_COOKIE_MAX_AGE
 from backend.database import connection as db
 from backend.tracking import avatar as avatars
 from backend.tracking import xp as xp_tracking
-from backend.tracking.auth import load_user
+from backend.database.connection import user_named
 
 router = APIRouter(tags=['settings'])
 
@@ -606,7 +606,7 @@ def _shape(user):
 
 @router.get('/api/settings')
 def get_settings(username: str = Depends(current_username)):
-    _, user = load_user((username or '').strip())
+    user = user_named((username or '').strip())
     if not user:
         return fail('Account not found')
     return ok(settings=_shape(user))
@@ -615,7 +615,7 @@ def get_settings(username: str = Depends(current_username)):
 @router.post('/api/settings')
 def update_settings(request: Request, body: UpdateSettings,
                     username: str = Depends(current_username)):
-    users, user = load_user(username)
+    user = user_named(username)
     if not user:
         return fail('Account not found')
 
@@ -750,7 +750,7 @@ def export_data(username: str = Depends(current_username), table: str = 'all', f
     in any sense worth handing them a copy of.
     """
     name = (username or '').strip()
-    _, user = load_user(name)
+    user = user_named(name)
     if not user:
         return fail('Account not found')
 
@@ -1069,7 +1069,7 @@ class ResetRequest(BaseModel):
 @router.post('/api/settings/reset')
 def reset_data(request: Request, body: ResetRequest,
                username: str = Depends(current_username)):
-    users, user = load_user(username)
+    user = user_named(username)
     if not user:
         return fail('Account not found')
 

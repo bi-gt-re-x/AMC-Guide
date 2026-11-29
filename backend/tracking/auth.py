@@ -114,12 +114,6 @@ def email_in_use(email):
     return bool(email) and find_user(db.users(), email=email) is not None
 
 
-def load_user(username):
-    """(all users, the one named) — so a caller can mutate and save the store."""
-    users = db.users()
-    return users, find_user(users, username=username)
-
-
 def created_date_for(user):
     """When the account was made.
 
@@ -300,7 +294,7 @@ def signed_in_user(request):
     username = request.session.get('username')
     if not username:
         return None
-    user = find_user(db.users(), username=username)
+    user = db.user_named(username)
     if not user:
         request.session.pop('username', None)
         return None
@@ -527,7 +521,7 @@ def reset_user(token, now=None):
                           'AND expires_at > ?', (_token_hash(token), now)).fetchone()
     finally:
         con.close()
-    return find_user(db.users(), username=row[0]) if row else None
+    return db.user_named(row[0]) if row else None
 
 
 def consume_reset(token, password, now=None):

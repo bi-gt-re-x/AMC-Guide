@@ -92,7 +92,7 @@ from backend.config.subjects import BY_ID as SUBJECTS
 from backend.database import connection as db
 from backend.tracking import analytics as analytics_tracking
 from backend.tracking import focus as focus_tracking
-from backend.tracking.auth import load_user
+from backend.database.connection import user_named
 from backend.tracking.xp import event_day, level_for_total_xp
 
 router = APIRouter(tags=['achievements'])
@@ -991,7 +991,7 @@ def list_achievements(username: str = Depends(current_username)):
     page asks the POST below, which records anything earned first.
     """
     name = (username or '').strip()
-    _, user = load_user(name)
+    user = user_named(name)
     if not user:
         return fail('Account not found')
     return _wall(name, user, _figures(name, user))
@@ -1001,7 +1001,7 @@ def list_achievements(username: str = Depends(current_username)):
 def check_achievements(username: str = Depends(current_username)):
     """The wall, with anything newly earned written down first."""
     name = (username or '').strip()
-    _, user = load_user(name)
+    user = user_named(name)
     if not user:
         return fail('Account not found')
 

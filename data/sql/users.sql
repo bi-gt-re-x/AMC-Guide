@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE INDEX IF NOT EXISTS users_email_idx ON users (lower(email));
+CREATE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username));
 CREATE INDEX IF NOT EXISTS users_verify_token_idx ON users (verify_token)
     WHERE verify_token IS NOT NULL;
 

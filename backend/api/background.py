@@ -16,7 +16,7 @@ from backend.config import subjects as subject_catalogue
 from backend.database import connection as db
 from backend.tracking import background, journal, mood, said_did
 from backend.tracking import focus as focus_tracking
-from backend.tracking.auth import load_user
+from backend.database.connection import user_named
 
 router = APIRouter(tags=['background'])
 
@@ -109,7 +109,7 @@ def _reply(username):
 
 @router.get('/api/background')
 def read_background(username: str = Depends(current_username)):
-    _, user = load_user(username)
+    user = user_named(username)
     if not user:
         return fail('Sign in to see this.')
     return _reply(username)
@@ -118,7 +118,7 @@ def read_background(username: str = Depends(current_username)):
 @router.post('/api/background')
 def save_background(body: Answers, username: str = Depends(current_username)):
     """Keep the answers, and file the facts in them again from scratch."""
-    _, user = load_user(username)
+    user = user_named(username)
     if not user:
         return fail('Sign in to save this.')
     answers = background.clean(body.model_dump())

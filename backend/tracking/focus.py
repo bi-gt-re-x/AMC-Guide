@@ -12,7 +12,6 @@ and the sittings, one row per focus sitting with the task it was for, which
 used to live only in the browser that ran them.
 """
 from backend.database import connection as db
-from backend.tracking.auth import find_user
 
 
 def _rows_for(username):
@@ -45,7 +44,7 @@ def record_day(username, day, seconds, goal_hours):
     Never lets a stale client (an old tab with cleared localStorage, say)
     shrink a day's already-recorded total.
     """
-    if not find_user(db.users(), username=username):
+    if not db.user_named(username):
         return None
 
     # One day's row, found by its own primary key (user_id, date) rather than
@@ -81,7 +80,7 @@ def log_day(username, day, seconds, goal_hours):
     actually lived through had whatever goal it had, and backfilling time onto
     it is not a reason to rewrite the target it was measured against.
     """
-    if not find_user(db.users(), username=username):
+    if not db.user_named(username):
         return None
 
     row = db.find_row('focus_days', day, user_id=username, key='date')
@@ -104,7 +103,7 @@ def history_range(username, start='', end=''):
     Days with no record are simply absent — nothing was tracked and nothing was
     planned.
     """
-    if not find_user(db.users(), username=username):
+    if not db.user_named(username):
         return None
     return {day: rec for day, rec in history_for(username).items()
             if (not start or day >= start) and (not end or day <= end)}
@@ -120,7 +119,7 @@ def total_seconds(username):
 # --------------------------------------------------------------------------
 def day_notes(username):
     """Every saved day-focus note for a user, keyed by ISO date. None if no user."""
-    if not find_user(db.users(), username=username):
+    if not db.user_named(username):
         return None
     return {r['date']: r.get('text', '') for r in db.day_focus_notes()
             if r.get('user_id') == username and r.get('date')}
@@ -128,7 +127,7 @@ def day_notes(username):
 
 def set_day_note(username, day, text):
     """Upsert one day's focus text; empty text deletes the entry."""
-    if not find_user(db.users(), username=username):
+    if not db.user_named(username):
         return False
 
     db.delete_row('day_focus_notes', day, user_id=username, key='date')
@@ -179,7 +178,7 @@ def _as_client(row):
 def sittings_for(username):
     """The account's newest sittings, oldest first, in the browser's shape.
     None if there is no such account."""
-    if not find_user(db.users(), username=username):
+    if not db.user_named(username):
         return None
     rows = db.rows_for('focus_sittings', username)
     # Sorted here rather than in SQL: a sitting with no `at` sorts first in
@@ -197,7 +196,7 @@ def save_sittings(username, sittings):
     or `met` — which arrives after the row does and may have been given on a
     device that was offline when the row first went up.
     """
-    if not find_user(db.users(), username=username):
+    if not db.user_named(username):
         return None
     added = 0
     for sitting in sittings:

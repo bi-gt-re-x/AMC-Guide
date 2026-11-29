@@ -28,7 +28,6 @@ outside a request is possible at all.
 from starlette.requests import Request
 
 from backend.database import connection as db
-from backend.tracking.auth import find_user
 from backend.tracking.avatar import AVATARS, FALLBACK, avatar_for, avatar_path
 
 
@@ -61,7 +60,7 @@ def current_theme(request, user):
 def for_request(request):
     """The context every template renders with."""
     username = request.session.get('username', '')
-    user = find_user(db.users(), username=username) if username else None
+    user = db.user_named(username) if username else None
     avatar = avatar_for(user) if user else FALLBACK
     return {
         'request': TemplateRequest(request.scope, request.receive),
