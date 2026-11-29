@@ -1107,13 +1107,13 @@ describe('What does my rating correspond to scorewise?', () => {
     target: 'AMC 10',
     rating: { value: 5.3, out_of: 12, contests: 4.9, sets: 6.0, contest_share: 0.66, sittings: 5, answered: 600 },
     contests: [
-      { level: 'AMC 10', max: 150, curve: curve(150), you: 94,
+      { level: 'AMC 10', max: 150, curve: curve(150), you: 94, papers: ['2025 AMC 10A', '2025 AMC 10B'],
         cutoffs: [cut('mean', 'Average', 50, 60, 3.4), cut('top25', 'Top 25%', 25, 69, 3.9), cut('top10', 'Top 10%', 10, 90, 5.1),
                   cut('aime', 'AIME cutoff', null, 100, 5.6), cut('hr', 'Top 5%', 5, 105, 5.9), cut('top2_5', 'Top 2.5%', 2.5, 120, 6.9)] },
-      { level: 'AMC 12', max: 150, curve: curve(150), you: 90,
+      { level: 'AMC 12', max: 150, curve: curve(150), you: 90, papers: ['2025 AMC 12A', '2025 AMC 12B'],
         cutoffs: [cut('mean', 'Average', 50, 62, 3.6), cut('top25', 'Top 25%', 25, 72, 4.2), cut('aime', 'AIME cutoff', null, 85, 5.0),
                   cut('top10', 'Top 10%', 10, 92, 5.4), cut('hr', 'Top 5%', 5, 103.5, 6.2), cut('top2_5', 'Top 2.5%', 2.5, 120, 7.4)] },
-      { level: 'AIME', max: 15, curve: curve(15), you: 2.3,
+      { level: 'AIME', max: 15, curve: curve(15), you: 2.3, papers: ['2026 AIME I', '2026 AIME II'],
         cutoffs: [cut('mean', 'Average', 50, 5.5, 7.4), cut('top25', 'Top 25%', 25, 9, 9.3, true), cut('top10', 'Top 10%', 10, 11, 10.5, true),
                   cut('top5', 'Top 5%', 5, 11.5, 10.8), cut('top2_5', 'Top 2.5%', 2.5, 12.5, 11.6)] },
     ],
@@ -1144,6 +1144,8 @@ describe('What does my rating correspond to scorewise?', () => {
     expect(gauge.querySelectorAll('.am-rs-mark')).toHaveLength(6);
     expect(amc10).toHaveTextContent('rating 5.1');
     expect(amc10).toHaveTextContent('You · 94 · rating 5.3');
+    expect(amc10).toHaveTextContent('Cutoffs from the 2025 AMC 10A and 2025 AMC 10B');
+    expect(screen.getByRole('region', { name: 'AIME' })).toHaveTextContent('Cutoffs from the 2026 AIME I and 2026 AIME II');
     const table = screen.getByRole('table');
     const row = (name: string) => screen.getAllByRole('row').find((r) => r.querySelector('th')?.textContent === name)!;
     expect(table).toHaveTextContent('The rating each takes');

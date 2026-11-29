@@ -213,7 +213,7 @@ export function ScoreChart({ points, target, goal }: { points: ScorePoint[]; tar
           {active
             ? [
                 `${active.name} · ${fmtScore(active.score)} / ${active.max ?? max}`,
-                active.adjusted !== active.score ? `${fmtScore(active.adjusted)} on a typical paper` : '',
+                active.adjusted !== active.score ? `${fmtScore(active.adjusted)} on the latest papers` : '',
                 active.top != null ? `top ~${active.top}%` : '',
                 active.vs_floor != null ? `${active.vs_floor >= 0 ? '+' : ''}${fmtScore(active.vs_floor)} vs that year's AIME floor ${fmtScore(active.floor ?? 0)}` : '',
                 active.award,
@@ -221,7 +221,7 @@ export function ScoreChart({ points, target, goal }: { points: ScorePoint[]; tar
                 active.kind === 'mock' ? 'timed mock' : 'logged score',
               ].filter(Boolean).join(' · ')
             : adjustedAny
-              ? `${level} scores out of ${max}, adjusted for each paper's difficulty (the same result on a typical recent paper). Point at a dot for the real score.`
+              ? `${level} scores out of ${max}, adjusted for each paper's difficulty (the same result on the latest A and B papers). Point at a dot for the real score.`
               : `${level} scores out of ${max}. Point at a dot for the contest.`}
         </Readout>
       </figure>

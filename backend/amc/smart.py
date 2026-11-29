@@ -171,9 +171,11 @@ def ability_points(hist, today=None, keep=None, keep_answer=None):
     return out
 
 
-def _expected(theta, level):
-    """Expected score with the best answer-or-skip choice on each problem."""
-    table = SCALE_BY_NUMBER[level]
+def _expected(theta, level, ratings=None):
+    """Expected score with the best answer-or-skip choice on each problem, on a
+    real paper (its problems rated by number), or on the paper whose problems
+    carry `ratings`."""
+    table = SCALE_BY_NUMBER[level] if ratings is None else ratings
     if level == 'AIME':
         return sum(chance(theta, r) for r in table)
     return sum(max(6 * chance(theta, r), 1.5) for r in table)
@@ -192,14 +194,15 @@ CONTEST_CAP = 0.8
 SCORE_FLOOR = {'AMC 10': 25 * 1.5 + 0.5, 'AMC 12': 25 * 1.5 + 0.5, 'AIME': 0.5}
 
 
-def level_for_score(level, score):
-    """The rating whose expected score on a typical `level` paper is `score`:
-    the same model that turns a rating into a projected score, run backwards."""
+def level_for_score(level, score, ratings=None):
+    """The rating whose expected score on a real `level` paper (or the paper
+    whose problems carry `ratings`) is `score`: the same model that turns a
+    rating into a projected score, run backwards."""
     score = max(score, SCORE_FLOOR[level])
     lo, hi = -4.0, 16.0
     for _ in range(40):
         mid = (lo + hi) / 2
-        if _expected(mid, level) >= score:
+        if _expected(mid, level, ratings) >= score:
             hi = mid
         else:
             lo = mid
@@ -231,10 +234,12 @@ def contest_points(mocks, today=None):
                 # An official paper's problems are rated by number, the same
                 # every year, so how hard that year's paper was comes from the
                 # MAA's figures instead (results.adjusted, which `sittings`
-                # already applied to its score): every problem on it is moved
-                # by the rating that adjustment is worth. Zero on a mock set,
-                # whose problems carry their own reviewed ratings.
-                shift = level_for_score(lvl, s['score']) - level_for_score(lvl, row['score'])
+                # already applied to its score, putting it on the latest A and
+                # B papers): every problem on it is moved by the rating that
+                # adjustment is worth. Zero on a mock set, whose problems carry
+                # their own reviewed ratings, so its difficulty is already in.
+                official = s['contest_id'] in results.RESULTS
+                shift = level_for_score(lvl, s['score']) - level_for_score(lvl, row['score']) if official else 0.0
                 for g in graded['rows']:
                     p = pb.get(g['problem_id'])
                     if p:

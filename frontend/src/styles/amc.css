@@ -2055,6 +2055,7 @@ a.am-take:hover { border-color: var(--am-sage); }
 /* What a rating comes to, scorewise (pages/amc/RatingScale.tsx). */
 .am-rs-grid { display: grid; gap: var(--space-6); margin-bottom: var(--space-6); }
 .am-rs-land { margin: 0 0 var(--space-3); color: var(--am-ink); }
+.am-rs-from { margin: calc(-1 * var(--space-2)) 0 var(--space-3); font-size: var(--text-xs); }
 .am-rs-tube-edge { fill: var(--am-line); }
 .am-rs-bulb { stroke: var(--am-card); stroke-width: 1.5; }
 .am-rs-tick line { stroke: var(--am-faint); stroke-width: 1; }

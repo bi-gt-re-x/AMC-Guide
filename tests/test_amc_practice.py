@@ -3,7 +3,7 @@ shape from the goal and current scores (planning.starting_point / SHAPES), and
 the student's own subject ratings (planning.subject_lean)."""
 from datetime import date, timedelta
 
-from backend.amc import engine, pitch, planning, practice, smart
+from backend.amc import engine, pitch, planning, practice, results, smart
 from backend.amc import problems as pb
 from backend.amc.bank import PROBLEMS
 
@@ -72,14 +72,16 @@ def test_the_starting_point_comes_from_scores_and_answers():
                  'at': '2026-10-20T18:00:00'}]
     details = {'_exam': '2027-11-05'}
     both = planning.starting_point('AMC 10', 120, 90, sittings, details, TODAY)
-    # Both sittings were exactly that year's floor: 100 on a typical paper; the model says 90.
-    assert 90 < both['current'] < 100 and 'recent sittings' in both['from'] and 'your answers' in both['from']
+    # Both sittings were exactly that year's floor, each put on the 2025 papers
+    # for how hard its own was (103 and 97, newer first: 100.5); the model says 90.
+    assert [results.adjusted(s['contest_id'], s['score']) for s in sittings] == [103, 97]
+    assert 90 < both['current'] < 100.5 and 'recent sittings' in both['from'] and 'your answers' in both['from']
     assert both['gap'] == round(120 - both['current'], 1) and both['stage'] == 'far' and both['weeks'] > 40
-    # The sittings are 95% of it: the model's 90 moves 100 by half a point, not ten.
-    assert both['current'] == 99.5
+    # The sittings are 95% of it: the model's 90 moves 100.5 by half a point, not ten.
+    assert both['current'] == 100
     one = sittings[:1]
-    near = planning.starting_point('AMC 10', 105, 100, one, details, TODAY)
-    assert near['stage'] == 'near' and near['current'] == 100
+    near = planning.starting_point('AMC 10', 108, 100, one, details, TODAY)
+    assert near['stage'] == 'near' and near['current'] == 103
     there = planning.starting_point('AMC 10', 95, 100, one, details, TODAY)
     assert there['stage'] == 'there'
     # Practice alone, however good, is not a starting score.

@@ -159,11 +159,11 @@ CURVE_STEP = 0.25
 @router.get('/api/amc/rating/scale')
 def rating_scale(username: str = Depends(current_username)):
     """What a rating comes to on each contest: the expected score at every
-    rating on a typical paper (the projected score's own model,
-    smart._expected: answer where the chance beats a blank), a typical recent
-    paper's cutoffs (results.typical_cutoffs: the average, top 25%, 10%, 5%
-    and 2.5%, and the AIME cutoff) with the rating each takes, and where the
-    account's rating lands."""
+    rating on a real paper (the projected score's own model, smart._expected:
+    answer where the chance beats a blank), the latest A and B papers' cutoffs
+    (results.latest_cutoffs: the average, top 25%, 10%, 5% and 2.5%, and the
+    AIME cutoff) with the rating each takes, which papers those are, and where
+    the account's rating lands."""
     today = _today()
     _, _, hist, _ = _context(username)
     rating = _rating(hist, store.mocks(username), today)
@@ -173,8 +173,10 @@ def rating_scale(username: str = Depends(current_username)):
         steps = int(RATING_TOP / CURVE_STEP)
         curve = [[round(i * CURVE_STEP, 2), round(smart._expected(i * CURVE_STEP, lvl), 2)] for i in range(steps + 1)]
         cutoffs = [{**c, 'rating': round(smart.level_for_score(lvl, c['score']), 1)}
-                   for c in results.typical_cutoffs(lvl)]
+                   for c in results.latest_cutoffs(lvl)]
+        papers = [catalog.PAST_BY_ID[cid]['name'] for cid in results.latest_papers(lvl)]
         contests.append({'level': lvl, 'max': 15 if lvl == 'AIME' else 150, 'curve': curve, 'cutoffs': cutoffs,
+                         'papers': papers,
                          'you': round(smart._expected(rating['value'], lvl), 1)})
     return ok(rating=rating, contests=contests, target=plan['target'] if plan else 'AMC 10')
 
@@ -259,8 +261,10 @@ def _mock_brief(row):
             'blank': row['blank'], 'seconds': row['seconds'], 'note': row.get('note') or '', 'at': row['at'],
             'max': c.get('max'),
             # Read against the paper it was sat on: that year's AIME floor, about
-            # what share of the field it beat, and the same score on a typical paper.
-            'standing': results.of_row(row)}
+            # what share of the field it beat, and the same score on the latest
+            # A and B papers. `adjusted` is that score for a mock set too, read
+            # from its problems' ratings (results.on_latest).
+            'standing': results.of_row(row), 'adjusted': results.on_latest(row)}
 
 
 # ---------------------------------------------------------------------------

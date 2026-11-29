@@ -51,8 +51,8 @@ def contest_level(contest_id):
 
 def sittings(mocks, level, today):
     """The recent timed sittings and logged scores at `level`, newest first,
-    each as {'id', 'contest_id', 'kind', 'at', 'score'}, the score on a typical
-    paper's scale where the paper's statistics are known."""
+    each as {'id', 'contest_id', 'kind', 'at', 'score'}, the score put on the
+    latest A and B papers for how hard its own paper was (results.on_latest)."""
     since = (today - timedelta(days=RECENT_DAYS)).isoformat()
     out = []
     for m in sorted(mocks, key=lambda m: m['at'], reverse=True):
@@ -60,9 +60,8 @@ def sittings(mocks, level, today):
             continue
         if contest_level(m['contest_id']) != level:
             continue
-        st = results.of_row(m)
         out.append({'id': m.get('id'), 'contest_id': m['contest_id'], 'kind': m['kind'], 'at': m['at'],
-                    'score': st['adjusted'] if st else m['score']})
+                    'score': results.on_latest(m)})
         if len(out) == MAX_SITTINGS:
             break
     return out

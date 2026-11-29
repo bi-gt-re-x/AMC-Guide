@@ -52,14 +52,15 @@ def _window(attempts, start, end):
 
 
 def _mock_point(row):
-    """One score for the chart. `adjusted` is the score on a typical recent paper
-    (backend/amc/results.py), so a hard year and an easy one compare fairly;
-    a mock with no published figures keeps its score."""
+    """One score for the chart. `adjusted` is the score on the latest A and B
+    papers (results.on_latest): an official paper through the MAA's figures,
+    an AMC Guide mock through its problems' ratings, so a hard paper and an
+    easy one compare fairly."""
     c = catalog.contest(row['contest_id']) or {'name': row['contest_id'], 'level': '', 'max': None}
     standing = results.of_row(row)
     return {'id': row['id'], 'contest_id': row['contest_id'], 'name': c['name'], 'level': c.get('level', ''),
             'kind': row['kind'], 'score': row['score'], 'max': c.get('max'), 'at': row['at'],
-            'adjusted': standing['adjusted'] if standing else row['score'],
+            'adjusted': results.on_latest(row),
             'top': standing['top'] if standing else None,
             'floor': standing['floor'] if standing else None,
             'vs_floor': standing['vs_floor'] if standing else None,

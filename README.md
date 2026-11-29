@@ -37,12 +37,15 @@ allowed (caches and per-tab conveniences) and fails on a new one.
 The same rating, out of 12, leads the dashboard and sits at the top of every
 problem in a practice, review or weak-topics set; the set's report shows what
 the set moved it by. Under it, "What does my rating correspond to scorewise?"
-(`/rating`, `backend/amc/results.py` `typical_cutoffs`) draws, for the AMC 10,
-AMC 12 and AIME, the expected score at every rating on a typical recent paper
-against that paper's average, top 25%, 10%, 5% and 2.5% (the middle of what the
-MAA published for 2015-2025, each paper put on today's scale; the AIME's top 25%
-and 10% estimated, since it publishes neither) and the fixed AIME cutoff, where
-the account lands, and the rating each cutoff takes.
+(`/rating`, `backend/amc/results.py` `latest_cutoffs`) draws, for the AMC 10,
+AMC 12 and AIME, a gauge of the score the account's rating is expected to get
+against the latest A and B papers' average, top 25%, 10%, 5% and 2.5% (the
+2025 AMC 10A/10B and 12A/12B, the 2026 AIME I/II, averaged; the AIME's top 25%
+and 10% estimated, since it publishes neither) and the fixed AIME cutoff, with
+the rating each cutoff takes. Every past score is first put on those papers for
+its own paper's difficulty (`results.on_latest`): an official paper from the
+MAA's figures for the same share of students, an AMC Guide mock from its
+problems' reviewed ratings.
 
 Analytics opens on **Insights** (`backend/amc/smart.py`), which needs no key:
 your rating out of 12 (`smart.current_rating`: one fit over your sets, every

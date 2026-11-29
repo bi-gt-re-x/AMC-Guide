@@ -3,7 +3,7 @@ practice a 5% nudge, and the points timed sittings lose, by topic, go into
 Analytics' weaknesses and the study plan's priorities."""
 from datetime import date
 
-from backend.amc import catalog, mockscore
+from backend.amc import catalog, mockscore, results
 from backend.amc import problems as pb
 
 TODAY = date(2026, 11, 24)
@@ -15,16 +15,16 @@ def _logged(contest, score, at):
 
 
 def test_the_projection_is_the_sittings_with_practice_only_a_nudge():
-    mocks = [_logged('2025-amc-10b', 99, '2026-11-01')]          # that year's floor: 100 on a typical paper
+    mocks = [_logged('2025-amc-10b', 99, '2026-11-01')]          # that paper's floor: 103 on the 2025 A and B
     recent = mockscore.sittings(mocks, 'AMC 10', TODAY)
-    assert [s['score'] for s in recent] == [100]
-    assert mockscore.blend(140, recent) == 102.0                  # 0.95 x 100 + 0.05 x 140
-    assert mockscore.blend(None, recent) == 100
+    assert [s['score'] for s in recent] == [103]
+    assert mockscore.blend(140, recent) == 105.0                  # 0.95 x 103 + 0.05 x 140
+    assert mockscore.blend(None, recent) == 103
     assert mockscore.blend(140, []) is None                       # practice alone is not a projection
     # Newer sittings count more.
     two = mockscore.sittings([_logged('2025-amc-10b', 99, '2026-11-01'),
                               _logged('2024-amc-10a', 60, '2026-06-20')], 'AMC 10', TODAY)
-    assert two[0]['score'] == 100 and mockscore.blend(None, two) > (two[0]['score'] + two[1]['score']) / 2
+    assert two[0]['score'] == 103 and mockscore.blend(None, two) > (two[0]['score'] + two[1]['score']) / 2
     # Another contest's sittings do not count, nor ones long ago.
     assert mockscore.sittings(mocks, 'AMC 12', TODAY) == []
     assert mockscore.sittings([_logged('2025-amc-10b', 99, '2025-01-01')], 'AMC 10', TODAY) == []
@@ -52,8 +52,10 @@ def test_mock_mistakes_reach_analytics_and_the_plan(client):
     lost = body['mock_mistakes']
     assert lost['sittings'] == 1 and lost['topics'][0]['id'] == topic
     assert lost['topics'][0]['wrong'] == asked and lost['topics'][0]['lost'] == 6 * asked
-    # A sitting now exists: the projection is its score, give or take practice's 5%.
-    score = 150 - 6 * asked
+    # A sitting now exists: the projection is its score, give or take practice's
+    # 5%, its score read for the Step mock's being easier than a real paper.
+    score = results.mock_adjusted('step-mock-10', 150 - 6 * asked)
+    assert score < 150 - 6 * asked
     assert abs(body['performance']['projected']['AMC 10'] - score) <= 0.05 * 150
     assert body['takeaways'][-1]['value'] == lost['topics'][0]['name']
 

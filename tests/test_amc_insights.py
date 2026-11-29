@@ -3,7 +3,7 @@ are computed from answers, the contest guide is complete, and the plan of
 attack follows from the goal."""
 from datetime import date, timedelta
 
-from backend.amc import catalog, insights
+from backend.amc import catalog, insights, results
 from backend.amc.bank import BY_ID
 
 TODAY = date(2026, 11, 13)
@@ -96,7 +96,8 @@ def test_weeks_split_by_category_with_difficulty_and_test_score():
     assert sum(now['by_category'].values()) == 2 and set(now['by_category']) == set(cats)
     ratings = [insights.pb.get(p)['rating'] for p in (a, b)]
     assert now['avg_rating'] == round(sum(ratings) / 2, 1)
-    assert now['score_share'] == 0.5   # 75 of 150
+    # 75 on the mock, read for its difficulty against a real paper, of 150.
+    assert now['score_share'] == round(results.on_latest(mock) / 150, 3)
 
 
 def test_the_card_says_the_fortnight_in_one_sentence():

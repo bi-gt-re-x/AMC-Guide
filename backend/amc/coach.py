@@ -223,7 +223,7 @@ def brief(plan, details, tstats, projected, mocks, review_counts, answers, today
         review_counts['due'], review_counts['active'], review_counts['mastered']))
     if mocks:
         lines.append('- Recent contests (official papers differ in difficulty: "adjusted" is the score on a '
-                     'typical recent paper, where 100 on the AMC 10 / 85 on the AMC 12 qualifies): ' + '; '.join(
+                     'latest A and B papers; since 2026, 100 on the AMC 10 / 85 on the AMC 12 qualifies): ' + '; '.join(
             '{} {} ({}){}'.format(m['name'], m['score'], m['at'][:10], _read(m.get('standing'))) for m in mocks[:5]) + '.')
     else:
         lines.append('- No timed contests yet.')

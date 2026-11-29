@@ -246,6 +246,8 @@ export interface MockBrief {
   max?: number;
   /** Read against the paper's real results (backend/amc/results.py); null for a mock set. */
   standing?: Standing | null;
+  /** The same result on the latest A and B papers, for every paper and mock set (results.on_latest). */
+  adjusted?: number;
 }
 
 /** A score read against the official paper it was sat on. */
@@ -253,7 +255,7 @@ export interface Standing {
   score: number;
   /** Under that year's scoring (a blank was 2.5 until 2006). */
   scored_as: number;
-  /** The same result on a typical recent paper, where 100 (AMC 10) / 85 (AMC 12) qualifies. */
+  /** The same result on the latest A and B papers (I and II on the AIME). */
   adjusted: number;
   /** About what share of the real field it beat, 0-100. */
   percentile: number | null;
@@ -466,18 +468,18 @@ export interface Rating {
   answered: number;
 }
 
-/** One of a typical recent paper's cutoffs (backend/amc/results.py `typical_cutoffs`). */
+/** One of the latest A and B papers' cutoffs (backend/amc/results.py `latest_cutoffs`). */
 export interface RatingCutoff {
   /** 'mean', 'top25', 'top10', 'hr' / 'top5', 'top2_5', or 'aime' for the AIME cutoff. */
   key: string;
   label: string;
   /** Share of students above it, in %, or null for the AIME cutoff. */
   top: number | null;
-  /** On a typical recent paper. */
+  /** On the latest A and B papers, averaged. */
   score: number;
   /** The rating whose expected score that is. */
   rating: number;
-  /** How many papers' published figure it is the middle of. */
+  /** How many of the latest papers publish it (0 when estimated, or the fixed AIME cutoff). */
   papers: number;
   /** No paper publishes it (the AIME's top 25% and 10%): estimated between its neighbours. */
   estimated: boolean;
@@ -490,6 +492,8 @@ export interface RatingScaleContest {
   /** [rating, expected score] every quarter point from 0 to 12. */
   curve: [number, number][];
   cutoffs: RatingCutoff[];
+  /** The papers the cutoffs come from: the latest A and B (I and II) with published statistics. */
+  papers: string[];
   /** The expected score at the account's rating. */
   you: number;
 }
@@ -561,7 +565,7 @@ export interface ScorePoint {
   score: number;
   max: number | null;
   at: string;
-  /** The score on a typical recent paper; the score itself for a mock set. */
+  /** The score on the latest A and B papers: through the MAA's figures, or a mock set's problem ratings. */
   adjusted: number;
   top: number | null;
   floor: number | null;

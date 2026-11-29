@@ -20,12 +20,16 @@ whatever the paper (`FIXED_FLOOR`), so the 2026 papers carry those.
   students it beat (interpolated between the published cutoffs: the mean
   taken as the middle, then top 25%, 10%, the floor's share, 5%, 2.5%, 1%),
   and the award it would have earned (AIME qualifier, Honor Roll, DHR).
-* `adjusted(contest_id, score)` is the same score on today's scale: the paper's
-  mean and AIME floor mapped onto a typical recent paper's (`REFERENCE`), whose
-  floor is the fixed 100 / 85. A 99 on the 2025 AMC 10B (floor 99) and a 105
-  on the 2025 AMC 10A (floor 105) both read as about 100: the same result on
-  papers of different difficulty. Best, average, improvement and the score
-  chart use it, so an easier paper does not look like progress.
+* `adjusted(contest_id, score)` is the same score on the latest papers: the
+  newest A and B papers (I and II on the AIME) with published statistics
+  (`latest_papers`, their figures averaged by `reference`). Each figure both
+  papers publish for the same share of students (the mean, top 25%, 10%, 5%,
+  2.5%, 1%: `MATCH_KEYS`) is the same result, and a score is carried across
+  between the two either side of it. So a 120 on a hard year and a 130 on an
+  easy one can read alike. An AMC Guide mock is read by its problems' ratings
+  instead (`mock_adjusted`), and `on_latest` reads any stored result. Best,
+  average, improvement, the score chart, the projected score and the rating
+  all use it, so an easier paper does not look like progress.
 
 ## Scoring rules
 
@@ -39,15 +43,16 @@ out from its own right and blank counts under that year's rules
 #: The AIME floor since 2026, fixed whatever the paper.
 FIXED_FLOOR = {'AMC 10': 100.0, 'AMC 12': 85.0}
 
-#: A typical recent paper: what `adjusted` maps every paper onto. The means are
-#: the 2020-2025 averages; the floors are the fixed ones. The AIME's is a
-#: typical recent mean and top 5%.
-REFERENCE = {
-    'AMC 10': {'mean': 60.0, 'floor': 100.0},
-    'AMC 12': {'mean': 62.0, 'floor': 85.0},
-    'AIME': {'mean': 5.5, 'top5': 11.5},
+#: The figures one paper is read against another by: each is the score a set
+#: share of students reached (the mean the middle, then the top 25%, 10%, 5%,
+#: 2.5% and 1%), so the same figure on two papers is the same result. The AIME
+#: floor is not one of them: the share it let through changed over the years,
+#: and since 2026 it is fixed whatever the paper.
+MATCH_KEYS = {
+    'AMC 10': ('mean', 'top25', 'top10', 'hr', 'top2_5', 'dhr'),
+    'AMC 12': ('mean', 'top25', 'top10', 'hr', 'top2_5', 'dhr'),
+    'AIME': ('mean', 'top5', 'top2_5', 'top1'),
 }
-
 
 def _r(**kw):
     return kw
@@ -313,29 +318,95 @@ def percentile(contest_id, score):
     return 100.0
 
 
+_LATEST = {}
+
+
+def latest_papers(level):
+    """The newest A and B papers of `level` (I and II on the AIME) the MAA has
+    published statistics for: the papers every other is read against."""
+    if level not in _LATEST:
+        by_year = {}
+        for cid, r in RESULTS.items():
+            c = _contest(cid)
+            if c and c['level'] == level and r.get('mean') is not None:
+                by_year.setdefault(c['year'], []).append(cid)
+        _LATEST[level] = sorted(by_year[max(by_year)]) if by_year else []
+    return list(_LATEST[level])
+
+
+def reference(level):
+    """The latest papers' figures, each the average over the A and B papers:
+    {key: score} for the keys in MATCH_KEYS that one of them publishes."""
+    out = {}
+    for key in MATCH_KEYS[level]:
+        vals = [RESULTS[cid][key] for cid in latest_papers(level) if RESULTS[cid].get(key) is not None]
+        if vals:
+            out[key] = sum(vals) / len(vals)
+    return out
+
+
+def _top(level):
+    return 15.0 if level == 'AIME' else 150.0
+
+
 def adjusted(contest_id, score):
-    """`score` on a typical recent paper of the same contest, to the nearest half
-    (the score itself where the paper's figures are not known)."""
+    """`score` on the latest A and B papers of the same contest, to the nearest
+    half: what the same result would have scored there.
+
+    Every figure the paper and the latest papers both publish (MATCH_KEYS) is
+    the same result on each, so the score is carried across between the two
+    figures either side of it, from a blank paper's 0 to a perfect one. A
+    paper whose figures are not known (a 2026 AMC before the MAA publishes
+    them, an AMC Guide mock: see `mock_adjusted`) keeps its score."""
     c, r = _contest(contest_id), RESULTS.get(contest_id)
     if not c or not r:
         return score
-    level = c['level']
-    ref = REFERENCE[level]
-    if level == 'AIME':
-        top, cap, lo_key, hi_key = 15.0, 15.0, 'mean', 'top5'
-    else:
-        top, cap, lo_key, hi_key = 150.0, 150.0, 'mean', 'floor'
-    lo, hi = r.get(lo_key), r.get(hi_key)
-    score = float(score)
-    if lo is not None and hi is not None and hi - lo > 5 * (0.1 if level == 'AIME' else 1):
-        value = ref[lo_key] + (score - lo) * (ref[hi_key] - ref[lo_key]) / (hi - lo)
-    elif hi is not None:
-        value = score + ref[hi_key] - hi            # shift by the floor alone
-    elif lo is not None:
-        value = score + ref[lo_key] - lo
-    else:
+    level, top = c['level'], _top(c['level'])
+    ref = reference(level)
+    pairs = sorted((float(r[k]), float(ref[k])) for k in MATCH_KEYS[level]
+                   if r.get(k) is not None and k in ref and 0 < r[k] < top and 0 < ref[k] < top)
+    anchors = [(0.0, 0.0)]
+    for a, b in pairs:
+        if a > anchors[-1][0] and b > anchors[-1][1]:        # keep them rising on both papers
+            anchors.append((a, b))
+    if len(anchors) == 1:
         return score
-    return max(0.0, min(cap, round(value * 2) / 2))
+    anchors.append((top, top))
+    score = max(0.0, min(top, float(score)))
+    for (a0, b0), (a1, b1) in zip(anchors, anchors[1:]):
+        if score <= a1:
+            value = b0 + (score - a0) * (b1 - b0) / (a1 - a0)
+            return max(0.0, min(top, round(value * 2) / 2))
+    return top
+
+
+def mock_adjusted(contest_id, score):
+    """An AMC Guide mock's `score` on the latest papers: the rating that scores
+    it on the mock's own problems (each at its reviewed rating), and what that
+    rating is expected to score on a real paper. A mock harder than the real
+    thing reads higher, a warm-up lower. None for anything but a mock."""
+    from backend.amc import catalog, smart
+    from backend.amc import problems as pb
+    m = catalog.MOCK_BY_ID.get(contest_id)
+    if not m:
+        return None
+    ratings = [p['rating'] for p in (pb.get(pid) for pid in m['problems']) if p and p.get('rating') is not None]
+    level = m['level']
+    if len(ratings) != len(m['problems']) or float(score) <= smart.SCORE_FLOOR[level]:
+        return score
+    theta = smart.level_for_score(level, score, ratings)
+    return max(0.0, min(_top(level), round(smart._expected(theta, level) * 2) / 2))
+
+
+def on_latest(row):
+    """A stored sitting or logged score (an amc_mocks row) on the latest papers:
+    an official paper through its published figures (`of_row`), an AMC Guide
+    mock through its problems' ratings, anything else as it is."""
+    st = of_row(row)
+    if st:
+        return st['adjusted']
+    m = mock_adjusted(row.get('contest_id'), row['score'])
+    return row['score'] if m is None else m
 
 
 def floor(contest_id):
@@ -413,11 +484,11 @@ def of_row(row):
 
 
 # ---------------------------------------------------------------------------
-# A typical paper's cutoffs, for reading a rating as a score
+# The latest papers' cutoffs, for reading a rating as a score
 # ---------------------------------------------------------------------------
-#: The figures a typical paper is described by, lowest first: (key in RESULTS,
-#: label, share of students above it). The AIME's top 25% and top 10% are not
-#: published, so they are estimated (`typical_cutoffs`).
+#: The cutoffs the rating page marks, lowest first: (key in RESULTS, label,
+#: share of students above it). The AIME's top 25% and top 10% are not
+#: published, so they are estimated (`latest_cutoffs`).
 CUTOFF_KEYS = {
     'AMC 10': [('mean', 'Average', 50.0), ('top25', 'Top 25%', 25.0), ('top10', 'Top 10%', 10.0),
                ('hr', 'Top 5%', 5.0), ('top2_5', 'Top 2.5%', 2.5)],
@@ -426,29 +497,21 @@ CUTOFF_KEYS = {
     'AIME': [('mean', 'Average', 50.0), ('top25', 'Top 25%', 25.0), ('top10', 'Top 10%', 10.0),
              ('top5', 'Top 5%', 5.0), ('top2_5', 'Top 2.5%', 2.5)],
 }
-#: The papers a typical cutoff is the middle of: the recent ones, all on
-#: today's 1.5-point blank.
-TYPICAL_SINCE = 2015
+def latest_cutoffs(level):
+    """[{'key', 'label', 'top', 'score', 'papers', 'estimated'}] on the latest
+    A and B papers of `level` (`latest_papers`), lowest first, plus the AIME
+    cutoff on the AMC 10 and 12 ('aime', fixed at 100 and 85).
 
-
-def typical_cutoffs(level):
-    """[{'key', 'label', 'top', 'score', 'papers', 'estimated'}] for a typical
-    recent `level` paper, lowest first, plus the AIME cutoff on the AMC 10 and
-    12 ('aime', fixed at 100 and 85).
-
-    Each figure is the middle (median) of what the MAA published for it on the
-    papers since TYPICAL_SINCE, every one first put on today's scale by
-    `adjusted`, so a hard year and an easy one count alike. A figure no paper
-    publishes (the AIME's top 25% and 10%) is estimated between the published
-    ones on either side, by the share of students above it, and says so."""
-    import statistics
+    Each figure is the average of what the MAA published for it on those
+    papers, to the nearest half. A figure neither publishes (the AIME's top
+    25% and 10%) is estimated between the published ones on either side, by
+    the share of students above it, and says so."""
+    papers = latest_papers(level)
     out = []
     for key, label, top in CUTOFF_KEYS[level]:
-        vals = [adjusted(cid, r[key]) for cid, r in RESULTS.items()
-                if (c := _contest(cid)) and c['level'] == level and TYPICAL_SINCE <= c['year'] <= 2025
-                and r.get(key) is not None]
+        vals = [RESULTS[cid][key] for cid in papers if RESULTS[cid].get(key) is not None]
         out.append({'key': key, 'label': label, 'top': top, 'papers': len(vals), 'estimated': not vals,
-                    'score': round(statistics.median(vals) * 2) / 2 if vals else None})
+                    'score': round(sum(vals) / len(vals) * 2) / 2 if vals else None})
     known = [row for row in out if row['score'] is not None]
     for row in out:
         if row['score'] is None:

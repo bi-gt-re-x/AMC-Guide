@@ -1,7 +1,7 @@
 /**
  * What a rating comes to on each contest: one gauge per contest, a tube from
- * a blank paper to a perfect one (GET /api/amc/rating/scale), with a typical
- * recent paper's cutoffs marked along it and a knob at the score the
+ * a blank paper to a perfect one (GET /api/amc/rating/scale), with the latest
+ * A and B papers' cutoffs marked along it and a knob at the score the
  * account's rating is expected to get.
  *
  * Colour runs red to green with the score: the tube is red under the average
@@ -36,7 +36,7 @@ export function landing(score: number, cutoffs: RatingCutoff[]): string {
   return `past ${named(top)} (${fmt(top.score)}), ${fmt(Math.round((next.score - score) * 10) / 10)} short of ${named(next)} (${fmt(next.score)})`;
 }
 
-/** The rating that scores `score` on a typical paper, read off the curve. */
+/** The rating that scores `score` on a real paper, read off the curve. */
 export function ratingAt(score: number, curve: [number, number][]): number {
   const first = curve[0];
   const last = curve[curve.length - 1];
@@ -120,7 +120,7 @@ export function RatingScaleChart({ contest, rating }: { contest: RatingScaleCont
   return (
     <figure className="am-an-chart am-rs-chart" ref={ref} onMouseLeave={() => setOn(null)}>
       <svg width={width} height={H} role="img"
-           aria-label={`${level}: a gauge from 0 to ${max} with a typical paper's cutoffs marked. `
+           aria-label={`${level}: a gauge from 0 to ${max} with the latest papers' cutoffs marked. `
              + `Your rating ${rating.toFixed(1)} is expected to score ${fmt(you)}, ${landing(you, cutoffs)}.`}
            onMouseMove={(e) => point(e.clientX, e.currentTarget)}>
         <defs>
@@ -192,8 +192,8 @@ export function RatingScaleChart({ contest, rating }: { contest: RatingScaleCont
       </svg>
       <figcaption className="am-an-readout" aria-live="polite">
         {hovered
-          ? `${fmt(hovered.score)} on a typical ${level} paper takes a rating of about ${hovered.rating.toFixed(1)}: ${landing(hovered.score, cutoffs)}.`
-          : `At your rating, ${rating.toFixed(1)}: about ${fmt(you)} on a typical ${level} paper, ${landing(you, cutoffs)}. Point along the gauge for the rating any score takes.`}
+          ? `${fmt(hovered.score)} on the latest ${level} papers takes a rating of about ${hovered.rating.toFixed(1)}: ${landing(hovered.score, cutoffs)}.`
+          : `At your rating, ${rating.toFixed(1)}: about ${fmt(you)} on the latest ${level} papers, ${landing(you, cutoffs)}. Point along the gauge for the rating any score takes.`}
       </figcaption>
     </figure>
   );
@@ -215,7 +215,7 @@ export function RatingCutoffTable({ scale }: { scale: RatingScale }) {
   const mine = scale.rating.value;
   return (
     <table className="am-rs-table">
-      <caption>The rating each takes, on a typical recent paper</caption>
+      <caption>The rating each takes, on the latest A and B papers</caption>
       <thead>
         <tr>
           <th scope="col">Cutoff</th>

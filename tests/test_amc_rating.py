@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from backend.amc import catalog, engine, smart
+from backend.amc import catalog, engine, results, smart
 from backend.amc import problems as pb
 from backend.amc.bank import BY_ID
 from backend.amc.scale import SCALE_BY_NUMBER
@@ -88,7 +88,8 @@ def test_without_contest_results_the_sets_are_the_whole_rating():
 def test_without_sets_the_contests_are_the_whole_rating():
     r = smart.current_rating({}, [_logged(105)], TODAY)
     assert r['sets'] is None and r['contest_share'] == 1.0
-    assert r['theta'] == pytest.approx(smart.level_for_score('AMC 10', 105), abs=0.05)
+    assert r['theta'] == pytest.approx(smart.level_for_score('AMC 10', results.mock_adjusted('mock-10-1', 105)),
+                                       abs=0.05)
 
 
 def test_a_sitting_is_read_answer_by_answer_at_each_problems_own_rating():
@@ -110,10 +111,21 @@ def test_a_blank_is_not_a_solve_whatever_it_scores():
 
 
 def test_a_logged_score_reads_as_the_rating_that_scores_it():
+    # A 96 logged on a mock set is first read for how hard that mock is.
     points, _ = smart.contest_points([_logged(96)], TODAY)
     assert [x for x, _, _ in points] == list(SCALE_BY_NUMBER['AMC 10'])
+    on_real = results.mock_adjusted('mock-10-1', 96)
     assert smart.fit([(x, y, 1) for x, y, _ in points], sd=100)[0] == pytest.approx(
-        smart.level_for_score('AMC 10', 96), abs=0.05)
+        smart.level_for_score('AMC 10', on_real), abs=0.05)
+
+
+def test_a_graded_mock_is_not_moved_twice():
+    # Its problems' own ratings already carry how hard it is, so a sitting is
+    # read at them, whatever its score reads as on a real paper.
+    sat = _sat({n: 'right' for n in range(1, 16)})
+    assert results.on_latest(sat) != sat['score']
+    points, _ = smart.contest_points([sat], TODAY)
+    assert [x for x, _, _ in points] == [pb.get(pid)['rating'] for pid in MOCK['problems']]
 
 
 def test_a_sittings_answers_count_on_the_contest_side_only():
@@ -151,10 +163,10 @@ def test_the_dashboard_shows_the_rating_out_of_12(client):
 
 
 def test_an_official_paper_carries_how_hard_that_year_was(monkeypatch):
-    # The 2022 AMC 10B was hard (its AIME floor 94.5 against today's 100), so
-    # a 94.5 there reads as a 100 on a typical paper, and every problem on it
-    # counts as that much harder than its number alone says.
-    from backend.amc import mockscore, results
+    # The 2022 AMC 10B was hard (its top 5% 100.5 against the 2025 papers'
+    # 108.75), so a 94.5 there reads higher on the 2025 papers, and every
+    # problem on it counts as that much harder than its number alone says.
+    from backend.amc import mockscore
     ids = AMC10[:25]
     rows = [{'number': n, 'problem_id': pid, 'result': 'correct' if n <= 14 else 'blank'}
             for n, pid in enumerate(ids, start=1)]
@@ -172,20 +184,24 @@ def test_an_official_paper_carries_how_hard_that_year_was(monkeypatch):
 # ---------------------------------------------------------------------------
 # What a rating comes to, scorewise
 # ---------------------------------------------------------------------------
-def test_a_typical_papers_cutoffs_run_in_order_with_the_aime_cutoff_on_the_amc():
-    from backend.amc import results
+def test_the_latest_papers_cutoffs_run_in_order_with_the_aime_cutoff_on_the_amc():
     for level in ('AMC 10', 'AMC 12', 'AIME'):
-        cuts = results.typical_cutoffs(level)
+        cuts = results.latest_cutoffs(level)
         labels = [c['label'] for c in cuts]
         assert {'Average', 'Top 25%', 'Top 10%', 'Top 5%', 'Top 2.5%'} <= set(labels)
         assert [c['score'] for c in cuts] == sorted(c['score'] for c in cuts)
         shares = [c['top'] for c in cuts if c['top'] is not None]
         assert shares == sorted(shares, reverse=True)          # higher score, fewer above it
         assert ('AIME cutoff' in labels) == (level != 'AIME')
-    aime = {c['label']: c for c in results.typical_cutoffs('AIME')}
+    aime = {c['label']: c for c in results.latest_cutoffs('AIME')}
     assert aime['Top 25%']['estimated'] and aime['Top 10%']['estimated'] and not aime['Top 5%']['estimated']
-    assert {c['key']: c['score'] for c in results.typical_cutoffs('AMC 10')}['aime'] == 100.0
-    assert {c['key']: c['score'] for c in results.typical_cutoffs('AMC 12')}['aime'] == 85.0
+    # The 2026 AIME I and II: averages 6.27 and 6.56, top 5% 13 on both.
+    assert aime['Average']['score'] == 6.5 and aime['Top 5%']['score'] == 13
+    amc10 = {c['key']: c['score'] for c in results.latest_cutoffs('AMC 10')}
+    # The 2025 AMC 10A and 10B, averaged: top 10% 94.5 and 87, top 2.5% 124.5 and 120.
+    assert amc10['top10'] == 91 and amc10['top2_5'] == 122 and amc10['mean'] == 57
+    assert amc10['aime'] == 100.0
+    assert {c['key']: c['score'] for c in results.latest_cutoffs('AMC 12')}['aime'] == 85.0
 
 
 def test_the_scale_page_reads_each_cutoff_as_a_rating_and_places_yours(client):
@@ -193,6 +209,9 @@ def test_the_scale_page_reads_each_cutoff_as_a_rating_and_places_yours(client):
         client.post('/api/amc/problems/{}/attempt'.format(pid), json={'answer': BY_ID[pid]['answer']})
     body = client.get('/api/amc/rating/scale').json()
     assert body['success'] and [c['level'] for c in body['contests']] == ['AMC 10', 'AMC 12', 'AIME']
+    assert [c['papers'] for c in body['contests']] == [['2025 AMC 10A', '2025 AMC 10B'],
+                                                       ['2025 AMC 12A', '2025 AMC 12B'],
+                                                       ['2026 AIME I', '2026 AIME II']]
     value = body['rating']['value']
     assert value == client.get('/api/amc/dashboard').json()['rating']['value']
     for c in body['contests']:

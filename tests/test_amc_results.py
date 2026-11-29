@@ -22,16 +22,50 @@ def test_the_figures_cover_the_catalogue_and_hang_together():
     assert results.floor('2026-amc-10a') == 100 and results.floor('2026-amc-12b') == 85
 
 
+def test_every_score_is_put_on_the_latest_a_and_b_papers():
+    # The latest papers with published statistics: the 2025 AMC 10A and 10B,
+    # 12A and 12B, and the 2026 AIME I and II (the 2026 AMCs have only their
+    # fixed floor so far). Their figures, averaged, are what every paper is read on.
+    assert results.latest_papers('AMC 10') == ['2025-amc-10a', '2025-amc-10b']
+    assert results.latest_papers('AMC 12') == ['2025-amc-12a', '2025-amc-12b']
+    assert results.latest_papers('AIME') == ['2026-aime-i', '2026-aime-ii']
+    assert results.reference('AMC 10')['top10'] == (94.5 + 87) / 2
+
+
 def test_the_same_result_reads_the_same_on_papers_of_different_difficulty():
-    # Both are exactly that year's AIME floor: an easier paper's 105, a harder one's 99.
-    assert results.adjusted('2025-amc-10a', 105) == results.adjusted('2025-amc-10b', 99) == 100
-    # The 2024 AMC 12A was hard (floor 76.5): its floor is today's 85.
-    assert results.adjusted('2024-amc-12a', 76.5) == 85
-    # Higher scores stay higher, and the scale stays in bounds.
+    # The top 10% on each 2025 AMC 10: a harder paper's 87, an easier one's 94.5.
+    assert results.adjusted('2025-amc-10a', 94.5) == results.adjusted('2025-amc-10b', 87) == 91
+    # The 2019 AMC 10A's top 1% (123) is the 2025 papers' (135); the 2024 AMC
+    # 12A was hard, so its top 5% (108) reads as the 2025 papers' 127.5.
+    assert results.adjusted('2019-amc-10a', 123) == 135
+    assert results.adjusted('2024-amc-12a', 108) == 127.5
+    # An AIME whose average was low reads higher.
+    assert results.adjusted('2023-aime-i', 10) > 10
+    # Higher scores stay higher, and the scale stays in bounds: a perfect paper is perfect.
     assert results.adjusted('2025-amc-10a', 120) > results.adjusted('2025-amc-10a', 105)
-    assert 0 <= results.adjusted('2024-amc-12a', 150) <= 150
-    # A paper with no figures (a mock set, or an unknown id) keeps its score.
+    assert results.adjusted('2024-amc-12a', 150) == 150 and results.adjusted('2024-amc-12a', 0) == 0
+    # A paper with no figures yet (a 2026 AMC), a mock set or an unknown id keeps its score here.
+    assert results.adjusted('2026-amc-10a', 100) == 100
     assert results.adjusted('mock-10-1', 90) == 90
+
+
+def test_a_mock_is_read_by_its_own_problems_ratings():
+    # The AMC Guide mocks' problems are reviewed easier than a real paper's at
+    # the same number, so a score on one reads lower on a real paper, and a
+    # warm-up lower still.
+    real = results.mock_adjusted('mock-10-1', 90)
+    assert real < 90 and results.mock_adjusted('step-mock-10', 90) < real
+    from backend.amc import smart
+    from backend.amc import problems as pb
+    ratings = [pb.get(pid)['rating'] for pid in catalog.MOCK_BY_ID['mock-10-1']['problems']]
+    theta = smart.level_for_score('AMC 10', 90, ratings)
+    assert real == round(smart._expected(theta, 'AMC 10') * 2) / 2
+    # A score at or under all-blank says nothing more, and stays as it is.
+    assert results.mock_adjusted('mock-10-1', 37.5) == 37.5
+    assert results.mock_adjusted('2025-amc-10a', 90) is None
+    row = {'contest_id': 'mock-10-1', 'kind': 'logged', 'score': 90}
+    assert results.on_latest(row) == real
+    assert results.on_latest({**row, 'contest_id': '2025-amc-10b', 'correct': 0, 'blank': 0, 'score': 87}) == 91
 
 
 def test_a_standing_places_the_score_among_the_real_field():
@@ -63,9 +97,10 @@ def test_the_score_chart_and_weekly_best_use_the_adjusted_score():
     row = {'id': 'x', 'contest_id': '2025-amc-10a', 'kind': 'mock', 'score': 105, 'correct': 17, 'blank': 2,
            'at': '2026-11-10T18:00:00'}
     point = insights._mock_point(row)
-    assert point['score'] == 105 and point['adjusted'] == 100 and point['vs_floor'] == 0
+    assert point['score'] == 105 and point['adjusted'] == results.adjusted('2025-amc-10a', 105) == 101
+    assert point['vs_floor'] == 0
     mock_set = insights._mock_point({**row, 'contest_id': 'mock-10-1'})
-    assert mock_set['adjusted'] == 105 and mock_set['top'] is None
+    assert mock_set['adjusted'] == results.mock_adjusted('mock-10-1', 105) and mock_set['top'] is None
 
 
 def test_the_api_carries_the_readings(client):

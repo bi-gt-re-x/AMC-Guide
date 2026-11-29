@@ -380,8 +380,8 @@ const fmtPts = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 /**
  * A score read against the real results of the paper it was sat on
  * (backend/amc/results.py): that year's AIME floor and the margin over it,
- * about where it would have placed, any award, and the same result on a
- * typical recent paper. Nothing for a mock set, which has no published results.
+ * about where it would have placed, any award, and the same result on the
+ * latest A and B papers. Nothing for a mock set, which has no published results.
  */
 export function StandingNote({ standing }: { standing?: Standing | null }) {
   if (!standing) return null;
@@ -397,7 +397,7 @@ export function StandingNote({ standing }: { standing?: Standing | null }) {
   }
   if (top != null) parts.push(<span key="top">about top {top}% of the real field</span>);
   if (award) parts.push(<b key="award">{award}</b>);
-  if (adjusted !== score) parts.push(<span key="adj">{fmtPts(adjusted)} on a typical recent paper</span>);
+  if (adjusted !== score) parts.push(<span key="adj">{fmtPts(adjusted)} on the latest A and B papers</span>);
   if (asThen !== score) parts.push(<span key="then">{fmtPts(asThen)} under that year's scoring (2.5 a blank)</span>);
   if (!parts.length) return null;
   return (
