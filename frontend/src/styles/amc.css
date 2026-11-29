@@ -2055,14 +2055,19 @@ a.am-take:hover { border-color: var(--am-sage); }
 /* What a rating comes to, scorewise (pages/amc/RatingScale.tsx). */
 .am-rs-grid { display: grid; gap: var(--space-6); margin-bottom: var(--space-6); }
 .am-rs-land { margin: 0 0 var(--space-3); color: var(--am-ink); }
-.am-rs-curve { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.am-rs-cut { stroke-width: 1; opacity: .85; }
-.am-rs-key { stroke-width: 2; stroke-linecap: round; }
+.am-rs-tube-edge { fill: var(--am-line); }
+.am-rs-bulb { stroke: var(--am-card); stroke-width: 1.5; }
+.am-rs-tick line { stroke: var(--am-faint); stroke-width: 1; }
+.am-rs-tick.is-major line { stroke: var(--am-muted); stroke-width: 1.5; }
+.am-rs-mark { stroke: var(--am-ink); stroke-width: 2; stroke-linecap: round; opacity: .8; }
+.am-rs-mark-dot { stroke: var(--am-card); stroke-width: 2; }
 .am-rs-leader { stroke: var(--am-faint); stroke-width: 1; }
-.am-rs-cut-label { fill: var(--am-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.am-rs-cut-label { fill: var(--am-ink); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.am-rs-cut-sub { fill: var(--am-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.am-rs-cut-text text { paint-order: stroke; stroke: var(--am-card); stroke-width: 4px; stroke-linejoin: round; }
 .am-rs-you-label { paint-order: stroke; stroke: var(--am-card); stroke-width: 4px; stroke-linejoin: round; }
-.am-rs-you { fill: var(--am-ink); stroke: var(--am-card); stroke-width: 2.5; }
-.am-rs-you-line { stroke: var(--am-ink); stroke-width: 1; opacity: .35; }
+.am-rs-you { fill: var(--am-card); stroke: var(--am-ink); stroke-width: 3; }
+.am-rs-you-line { stroke: var(--am-ink); stroke-width: 1.5; opacity: .5; }
 .am-rs-hover { fill: var(--am-card); stroke: var(--am-ink); stroke-width: 2; }
 .am-rs-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .am-rs-table caption { text-align: left; font-weight: 600; color: var(--am-ink); margin-bottom: var(--space-3); }

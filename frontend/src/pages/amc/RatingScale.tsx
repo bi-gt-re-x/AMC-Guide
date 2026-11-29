@@ -34,9 +34,10 @@ export default function RatingScale() {
       </nav>
       <PageHeader kicker={`Your rating · ${rating.value.toFixed(1)} / 12`} title={RATING_SCALE_TITLE}>
         <p>
-          Each chart is the score a student at each rating is expected to get on a typical recent paper, answering
-          wherever the chance beats leaving it blank. The lines across it are a typical paper's cutoffs: the middle of
-          what the MAA published for each paper from 2015 to 2025, every paper first put on today's scale.
+          Each gauge runs from a blank paper on the left to a perfect one on the right. The knob is the score a student
+          at your rating is expected to get on a typical recent paper, answering wherever the chance beats leaving it
+          blank. The marks are a typical paper's cutoffs, each with the rating it takes: the middle of what the MAA
+          published for each paper from 2015 to 2025, every paper first put on today's scale.
         </p>
         <p className="am-muted">{ratingMakeup(rating)}</p>
       </PageHeader>

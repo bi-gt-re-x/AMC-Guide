@@ -1138,6 +1138,12 @@ describe('What does my rating correspond to scorewise?', () => {
       expect(amc10).toHaveTextContent(label);
     }
     expect(screen.getByRole('region', { name: 'AIME' })).toHaveTextContent('Top 25% (est.) · 9');
+    // A gauge: a circle at either end, each cutoff marked with the rating it takes, and a knob where you land.
+    const gauge = amc10.querySelector('svg')!;
+    expect(gauge.querySelectorAll('.am-rs-bulb')).toHaveLength(2);
+    expect(gauge.querySelectorAll('.am-rs-mark')).toHaveLength(6);
+    expect(amc10).toHaveTextContent('rating 5.1');
+    expect(amc10).toHaveTextContent('You · 94 · rating 5.3');
     const table = screen.getByRole('table');
     const row = (name: string) => screen.getAllByRole('row').find((r) => r.querySelector('th')?.textContent === name)!;
     expect(table).toHaveTextContent('The rating each takes');
@@ -1145,5 +1151,16 @@ describe('What does my rating correspond to scorewise?', () => {
     expect(row('Top 10%')).toHaveTextContent('✓ reached');                     // 5.3 is past 5.1 on the AMC 10
     expect(row('AIME cutoff')).toHaveTextContent('—');                         // none on the AIME itself
     expect(screen.getByText(/66% from 5 contest results/)).toBeInTheDocument();
+  });
+});
+
+describe('ratingAt', () => {
+  it('reads the rating a score takes back off the curve', async () => {
+    const { ratingAt } = await import('@/components/Amc/RatingScale');
+    const curve: [number, number][] = [[0, 0], [4, 40], [8, 120], [12, 150]];
+    expect(ratingAt(20, curve)).toBe(2);
+    expect(ratingAt(80, curve)).toBe(6);
+    expect(ratingAt(-5, curve)).toBe(0);
+    expect(ratingAt(200, curve)).toBe(12);
   });
 });
