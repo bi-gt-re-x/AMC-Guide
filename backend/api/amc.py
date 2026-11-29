@@ -710,6 +710,26 @@ def get_set(set_id: str, username: str = Depends(current_username)):
     return ok(report=_set_report(username, run))
 
 
+class SkipBody(BaseModel):
+    problem_id: str
+
+
+@router.post('/api/amc/sets/{set_id}/skip')
+def skip_in_set(set_id: str, body: SkipBody, username: str = Depends(current_username)):
+    """Pass over one of a set's problems. It counts as skipped in the set's
+    report, not as one never reached; answering it later in the set counts
+    instead. Nothing else is touched: a skipped review stays due."""
+    run = store.set_run(username, set_id)
+    if not run:
+        return fail('No such set.')
+    if run['finished_at']:
+        return fail('That set is over.')
+    if body.problem_id not in run['problems']:
+        return fail('That problem is not in this set.')
+    store.skip_in_set_run(username, set_id, body.problem_id)
+    return ok(skipped=store.set_run(username, set_id)['skipped'])
+
+
 @router.post('/api/amc/sets/{set_id}/finish')
 def finish_set(set_id: str, body: FinishBody, username: str = Depends(current_username)):
     """End a set (its last problem done, or its clock out) and return its report."""

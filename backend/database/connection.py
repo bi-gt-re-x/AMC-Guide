@@ -277,6 +277,8 @@ ADDED_COLUMNS = (
     # The account's level when it was put on hold: it comes back once the
     # level has grown past it (backend/amc/reach.py `returns_at`).
     ('amc_reviews', 'parked_level', 'REAL'),
+    # The problems a set's Skip passed over, a JSON list (backend/amc/setreport.py).
+    ('amc_set_runs', 'skipped', "TEXT DEFAULT '[]'"),
 )
 
 # Indexes on columns that ADDED_COLUMNS supplies. Their own list, applied after
@@ -1102,6 +1104,7 @@ ADDED_TABLES = ('''
         started_at   TEXT NOT NULL,
         finished_at  TEXT DEFAULT '',
         time_up      INTEGER NOT NULL DEFAULT 0,
+        skipped      TEXT DEFAULT '[]',
         CHECK (kind IN ('practice', 'review', 'weak'))
     )
 ''', '''

@@ -56,11 +56,16 @@ export default function PracticeSet() {
   const results = new Map<string, SetResult>((report?.problems ?? []).map((r) => [r.id, r.result]));
   const left = going?.deadline != null ? Math.max(0, Math.ceil((going.deadline - Date.now()) / 1000)) : null;
 
-  /** Back to the problem the set was left on (or the first not yet answered). */
+  /** Back to the problem the set was left on, or the first neither answered
+   *  nor skipped (then the first skipped one, for another look). */
   function resume() {
     if (!going) return;
+    const skipped = (id: string) => results.get(id) === 'skipped';
     const at = going.current && going.ids.includes(going.current) && !answeredIds.has(going.current)
-      ? going.current : going.ids.find((id) => !answeredIds.has(id)) ?? going.current ?? going.ids[0];
+      && !skipped(going.current)
+      ? going.current
+      : going.ids.find((id) => !answeredIds.has(id) && !skipped(id))
+        ?? going.ids.find((id) => !answeredIds.has(id)) ?? going.current ?? going.ids[0];
     if (at) navigate(`/problems/${at}?set=1`);
   }
 
@@ -165,14 +170,14 @@ export default function PracticeSet() {
             {report.problems.map((r) => (
               <li key={r.id}>
                 <button type="button" onClick={() => openRow(r.id)}
-                        className={`am-set-row${going.current === r.id ? ' is-current' : ''}${r.result !== 'skipped' ? ' is-answered' : ''}`}>
+                        className={`am-set-row${going.current === r.id ? ' is-current' : ''}${r.result !== 'skipped' && r.result !== 'unanswered' ? ' is-answered' : ''}`}>
                   <span className="am-set-num">{r.n}</span>
                   <span className="am-set-main">
                     <span className="am-set-source">{r.source}</span>
                     {!data.hide_topic && <span className="am-muted"><CategoryDot category={r.category} /> {r.topic_name}</span>}
                   </span>
                   <span className={`am-mode is-l${r.level_of}`}>Level {r.level_of}</span>
-                  <SetResultPill result={results.get(r.id) ?? 'skipped'} going />
+                  <SetResultPill result={results.get(r.id) ?? 'unanswered'} going />
                 </button>
               </li>
             ))}
@@ -211,7 +216,10 @@ export default function PracticeSet() {
 
 /** How a problem went in this set (not its lifetime status). */
 function SetResultPill({ result, going = false }: { result: SetResult; going?: boolean }) {
-  const label = { right: 'Right', wrong: 'Missed', revealed: 'Revealed', skipped: going ? 'To do' : 'Not answered' }[result];
-  const tone = result === 'right' ? 'solved' : result === 'skipped' ? 'new' : 'missed';
+  const label = {
+    right: 'Right', wrong: 'Missed', revealed: 'Revealed', skipped: 'Skipped',
+    unanswered: going ? 'To do' : 'Not reached',
+  }[result];
+  const tone = result === 'right' ? 'solved' : result === 'skipped' || result === 'unanswered' ? 'new' : 'missed';
   return <span className={`am-pill am-pill-${tone}`}>{label}</span>;
 }

@@ -1,6 +1,7 @@
 /**
  * The end of a set: what was right, what was missed (with the answer given
- * and the right one), what was left, and what it changes. Read from the set
+ * and the right one), what was skipped and what was not reached, and what it
+ * changes. Read from the set
  * as the account's database holds it (GET /api/amc/sets/:id,
  * backend/amc/setreport.py), never from problems' lifetime status, so a
  * problem solved last month and missed today is a miss here.
@@ -35,10 +36,11 @@ function Row({ row, flag }: { row: SetReportRow; flag: string }) {
           <>You answered <s>{row.given}</s> · answer <strong>{row.answer}</strong></>
         )}
         {row.result === 'revealed' && <>Solution shown · answer <strong>{row.answer}</strong></>}
-        {row.result === 'skipped' && <span className="am-muted">Not answered · still open</span>}
+        {row.result === 'skipped' && <span className="am-muted">Skipped · still open</span>}
+        {row.result === 'unanswered' && <span className="am-muted">Not reached · still open</span>}
       </span>
       <span className="am-report-meta">
-        {row.result !== 'skipped' && row.result !== 'revealed' && (
+        {(row.result === 'right' || row.result === 'wrong') && (
           <span className={row.slow || row.over_pace ? 'is-over' : ''} title={`About ${clock(row.par)} at contest pace for its difficulty`}>
             {clock(row.seconds)}
           </span>
@@ -76,6 +78,7 @@ export function SetReport({ report, actions }: { report: Report; actions?: React
   const right = rows.filter((r) => r.result === 'right');
   const missed = rows.filter((r) => r.result === 'wrong' || r.result === 'revealed');
   const skipped = rows.filter((r) => r.result === 'skipped');
+  const unanswered = rows.filter((r) => r.result === 'unanswered');
   const moved = report.level.moved;
   return (
     <section className="am-card am-report" role="region" aria-label="How the set went">
@@ -94,7 +97,8 @@ export function SetReport({ report, actions }: { report: Report; actions?: React
       <dl className="am-report-stats">
         <div><dt>Right</dt><dd className="is-right">{report.right}</dd></div>
         <div><dt>Missed</dt><dd className="is-wrong">{report.wrong + report.revealed}</dd></div>
-        <div><dt>Not answered</dt><dd>{report.skipped}</dd></div>
+        <div><dt>Skipped</dt><dd>{report.skipped}</dd></div>
+        {report.unanswered > 0 && <div><dt>Not reached</dt><dd>{report.unanswered}</dd></div>}
         <div><dt>Accuracy</dt><dd>{pct(report.accuracy)}</dd></div>
         <div>
           <dt>Time</dt>
@@ -116,7 +120,8 @@ export function SetReport({ report, actions }: { report: Report; actions?: React
 
       <Group title="What you missed" rows={missed} tone="wrong" empty="Nothing missed." />
       <Group title="What you got right" rows={right} tone="right" empty="None right this time." />
-      <Group title="Not answered" rows={skipped} tone="skipped" />
+      <Group title="Skipped" rows={skipped} tone="skipped" />
+      <Group title={report.time_up ? 'Not reached before time ran out' : 'Not reached'} rows={unanswered} tone="skipped" />
 
       {report.topics.length > 0 && (
         <section className="am-report-group" aria-label="By topic">

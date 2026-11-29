@@ -227,6 +227,7 @@ function SetsSection() {
                 <span className="am-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
                   {shortDate(s.started_at)} · {s.right} of {s.total} right
                   {s.wrong + s.revealed ? `, ${s.wrong + s.revealed} missed` : ''}
+                  {s.skipped ? `, ${s.skipped} skipped` : ''}
                   {s.finished ? '' : ' · in progress'}
                 </span>
               </li>

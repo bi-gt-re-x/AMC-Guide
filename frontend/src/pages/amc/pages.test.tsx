@@ -607,11 +607,11 @@ describe('A topic practice set', () => {
       report: {
         id: 'run-9', kind: 'practice', mode: 'timed', title: 'Timed set', topic: 'circles', topic_name: 'Circles',
         started_at: '2026-11-12T10:00:00', finished_at: '2026-11-12T10:20:00', time_up: false,
-        total: 3, right: 1, wrong: 1, revealed: 0, skipped: 1, answered: 2, accuracy: 0.5, finished: true,
+        total: 3, right: 1, wrong: 1, revealed: 0, skipped: 1, unanswered: 0, answered: 2, accuracy: 0.5, finished: true,
         seconds: 540, per_problem: 180, used: 180, expected: 2.4, verdict: 'Below what you usually do.',
         notes: [{ kind: 'careless', text: '1 missed that you usually get right (#1).', ids: ['step-10-01'] }],
         problems: [row(1, 'wrong', '(B)', '(D)'), row(2, 'right', '(C)', '(C)'), row(3, 'skipped', '', '')],
-        right_ids: ['step-10-02'], missed_ids: ['step-10-01'], skipped_ids: ['step-10-03'],
+        right_ids: ['step-10-02'], missed_ids: ['step-10-01'], skipped_ids: ['step-10-03'], unanswered_ids: [],
         level: { before: 4.2, after: 4.0, moved: -0.2 },
         topics: [{ id: 'circles', name: 'Circles', category: 'geometry', total: 3, right: 1, before: 4.2, after: 4.0, moved: -0.2 }],
         next: [{ topic: 'circles', topic_name: 'Circles', mode: 'accuracy', mode_title: 'Accuracy drill', kind: 'execution',
@@ -627,7 +627,8 @@ describe('A topic practice set', () => {
     expect(missed).toHaveTextContent('(B)');
     expect(missed).toHaveTextContent('answer (D)');
     expect(screen.getByRole('region', { name: 'What you got right' })).toHaveTextContent('Step drill #2');
-    expect(screen.getByRole('region', { name: 'Not answered' })).toHaveTextContent('still open');
+    expect(screen.getByRole('region', { name: 'Skipped' })).toHaveTextContent('Skipped · still open');
+    expect(screen.queryByRole('region', { name: 'Not reached' })).not.toBeInTheDocument();
     expect(screen.getByText(/Circles: Accuracy drill/)).toBeInTheDocument();
     // The page's own pick of eight is not what is reported on.
     expect(screen.queryByText('Step drill #8')).not.toBeInTheDocument();
@@ -962,5 +963,65 @@ describe('The score plan', () => {
     expect(screen.getByText(scoreplan.sittings[0]!.review.headline)).toBeInTheDocument();
     expect(screen.getByText('Played to the plan')).toBeInTheDocument();
     expect(screen.getAllByText('Bank it').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Skipping a problem in a set', () => {
+  /** The problem page, with where it went to after the click. */
+  function walk(path: string) {
+    render(
+      <AuthContext.Provider value={SIGNED_IN}>
+        <NoticesProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/problems/:problemId" element={<><Problem /><WhereAmI /></>} />
+              <Route path="/practice/:topicId" element={<WhereAmI />} />
+              <Route path="/review" element={<WhereAmI />} />
+            </Routes>
+          </MemoryRouter>
+        </NoticesProvider>
+      </AuthContext.Provider>,
+    );
+  }
+
+  beforeEach(() => {
+    vi.spyOn(amc, 'skipInSet').mockResolvedValue(true);
+  });
+
+  const practice = (runId: string) => writePracticeSet({
+    ids: ['step-10-01', 'step-10-02'], topic: 'circles', mode: 'practice', title: 'Practice set',
+    seconds: null, hideTopic: false, size: null, deadline: null, runId,
+  });
+
+  it('counts the problem as skipped in the set and goes on to the next', async () => {
+    practice('run-7');
+    walk('/problems/step-10-01?set=1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip →' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/problems/step-10-02?set=1'));
+    expect(amc.skipInSet).toHaveBeenCalledWith('run-7', 'step-10-01');
+  });
+
+  it('can skip the last problem too, which finishes the set', async () => {
+    practice('run-7');
+    walk('/problems/step-10-02?set=1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip and finish' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/practice/circles?mode=practice&done=1&run=run-7'));
+    expect(amc.skipInSet).toHaveBeenCalledWith('run-7', 'step-10-02');
+    expect(amc.finishSet).toHaveBeenCalledWith('run-7', false);
+  });
+
+  it('can skip in a review set', async () => {
+    writeReviewSet(['step-10-01', 'step-10-02'], 'run-r');
+    walk('/problems/step-10-01?review=1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip →' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/problems/step-10-02?review=1'));
+    expect(amc.skipInSet).toHaveBeenCalledWith('run-r', 'step-10-01');
+  });
+
+  it('records the set first when it was not recorded at its start', async () => {
+    practice('');
+    walk('/problems/step-10-01?set=1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip →' }));
+    await waitFor(() => expect(amc.skipInSet).toHaveBeenCalledWith('run-1', 'step-10-01'));
   });
 });

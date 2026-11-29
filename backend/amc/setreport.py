@@ -10,10 +10,12 @@ problems once these are answered, so asking it again is not this set.
 For each problem, in the order dealt:
 
 * **result**: 'right', 'wrong', 'revealed' (the solution shown before an
-  answer, which counts as a miss) or 'skipped' (not answered: passed over, or
-  the clock ran out first). Only the first answer in the set counts.
-* what was given and, unless it was skipped (still open, so not spoiled), the
-  answer;
+  answer, which counts as a miss), 'skipped' (passed over with Skip, recorded
+  on the set as `skipped`) or 'unanswered' (never answered or skipped: the set
+  was left, or its clock ran out first). Only the first answer in the set
+  counts, and an answer given after a skip (going back to it) replaces it.
+* what was given and, unless it was skipped or unanswered (still open, so not
+  spoiled), the answer;
 * the chance the model gave the student on it before the set
   (backend/amc/smart.py), so a miss on a problem they usually get is told
   apart from a miss on a stretch;
@@ -73,22 +75,27 @@ def split(run, attempts):
     return mine, before
 
 
+#: A problem with no answer in the set: passed over with Skip, or not reached.
+OPEN = ('skipped', 'unanswered')
+
+
+def result_of(run, pid, a):
+    """How one problem went in the set, from its first answer there (or None)."""
+    if a is None:
+        return 'skipped' if pid in (run.get('skipped') or ()) else 'unanswered'
+    if a.get('source') == 'reveal':
+        return 'revealed'
+    return 'right' if a['correct'] else 'wrong'
+
+
 def tally(run, mine):
-    """Right, wrong, revealed and skipped, from the first answer to each problem in the set."""
+    """Right, wrong, revealed, skipped and unanswered, from the first answer to each problem in the set."""
     first = {}
     for a in mine:
         first.setdefault(a['problem_id'], a)
-    out = {'right': 0, 'wrong': 0, 'revealed': 0, 'skipped': 0}
+    out = {'right': 0, 'wrong': 0, 'revealed': 0, 'skipped': 0, 'unanswered': 0}
     for pid in run['problems']:
-        a = first.get(pid)
-        if a is None:
-            out['skipped'] += 1
-        elif a.get('source') == 'reveal':
-            out['revealed'] += 1
-        elif a['correct']:
-            out['right'] += 1
-        else:
-            out['wrong'] += 1
+        out[result_of(run, pid, first.get(pid))] += 1
     return out
 
 
@@ -109,7 +116,8 @@ def brief(run, mine):
             'started_at': run['started_at'], 'finished_at': run['finished_at'], 'time_up': run['time_up'],
             'total': n, **t, 'answered': answered,
             'accuracy': round(t['right'] / answered, 3) if answered else None,
-            'finished': bool(run['finished_at']) or answered == n}
+            # Every problem answered or passed over is a set gone through.
+            'finished': bool(run['finished_at']) or answered + t['skipped'] == n}
 
 
 def report(run, attempts, review_by_id, level, goal, mocks=None, details=None, today=None):
@@ -132,19 +140,14 @@ def report(run, attempts, review_by_id, level, goal, mocks=None, details=None, t
         if not p:
             continue
         a = first.get(pid)
-        if a is None:
-            result = 'skipped'
-        elif a.get('source') == 'reveal':
-            result = 'revealed'
-        else:
-            result = 'right' if a['correct'] else 'wrong'
+        result = result_of(run, pid, a)
         topic = catalog.TOPIC_BY_ID[p['topic']]
         # A topic not tried before the set sits a little under the overall
         # level, as the practice picker places it.
         chance = smart.chance(topics0.get(p['topic'], theta0 - 0.3), p['rating'])
-        # Expected right on what was answered: a problem left unanswered is
-        # reported as such, not as a shortfall against the model.
-        if result != 'skipped':
+        # Expected right on what was answered: a problem skipped or left
+        # unanswered is reported as such, not as a shortfall against the model.
+        if result not in OPEN:
             expected += chance
         seconds = int(a.get('seconds') or 0) if a and result != 'revealed' else 0
         par = planning._par(level, theta0, p['rating'])
@@ -156,8 +159,8 @@ def report(run, attempts, review_by_id, level, goal, mocks=None, details=None, t
             'rating': p['rating'], 'level_of': planning.level_of(p['rating']),
             'result': result,
             'given': _answer_text(p, a['answer']) if result in ('right', 'wrong') else '',
-            # A skipped problem is still open: its answer is not given away.
-            'answer': _answer_text(p, p['answer']) if result != 'skipped' else '',
+            # A skipped or unanswered problem is still open: its answer is not given away.
+            'answer': _answer_text(p, p['answer']) if result not in OPEN else '',
             'seconds': seconds, 'par': round(par),
             'slow': result == 'right' and seconds > SLOW * par,
             'over_pace': bool(per and seconds > per),
@@ -194,6 +197,7 @@ def report(run, attempts, review_by_id, level, goal, mocks=None, details=None, t
         'right_ids': [r['id'] for r in rows if r['result'] == 'right'],
         'missed_ids': [r['id'] for r in rows if r['result'] in ('wrong', 'revealed')],
         'skipped_ids': [r['id'] for r in rows if r['result'] == 'skipped'],
+        'unanswered_ids': [r['id'] for r in rows if r['result'] == 'unanswered'],
         'level': {'before': theta0, 'after': theta1, 'moved': round(theta1 - theta0, 2)},
         'topics': sorted(by_topic.values(), key=lambda r: (r['right'] / r['total'], r['name'])),
         # From everything answered so far, so it is the plan as it stands now.
@@ -239,10 +243,14 @@ def _notes(rows, t, run, expected):
                     'text': '{} right that your level gave under even odds ({}).'.format(
                         len(stretch), ', '.join('#{}'.format(r['n']) for r in stretch))})
     if t['skipped']:
-        why = 'The clock ran out before' if run['time_up'] else 'Not answered:'
         out.append({'kind': 'skipped', 'ids': [r['id'] for r in rows if r['result'] == 'skipped'],
-                    'text': '{} {} {}. They stay unanswered, with no answer shown, for another try.'.format(
-                        why, t['skipped'], 'problem' if t['skipped'] == 1 else 'problems')})
+                    'text': 'Skipped: {} {}. No answer is shown, so each is still there for another try.'.format(
+                        t['skipped'], 'problem' if t['skipped'] == 1 else 'problems')})
+    if t['unanswered']:
+        why = 'The clock ran out before' if run['time_up'] else 'Not reached:'
+        out.append({'kind': 'unanswered', 'ids': [r['id'] for r in rows if r['result'] == 'unanswered'],
+                    'text': '{} {} {}. They stay open, with no answer shown, for another try.'.format(
+                        why, t['unanswered'], 'problem' if t['unanswered'] == 1 else 'problems')})
     return out
 
 

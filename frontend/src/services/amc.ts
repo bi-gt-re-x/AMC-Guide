@@ -803,13 +803,19 @@ export interface SetBrief {
   right: number;
   wrong: number;
   revealed: number;
+  /** Passed over with Skip (and not answered after). */
   skipped: number;
+  /** Neither answered nor skipped: the set was left, or its clock ran out. */
+  unanswered: number;
   answered: number;
   accuracy: number | null;
+  /** Every problem answered or skipped, or the set ended. */
   finished: boolean;
 }
 
-export type SetResult = 'right' | 'wrong' | 'revealed' | 'skipped';
+/** How a problem went in a set. 'skipped' was passed over with Skip;
+ *  'unanswered' was never reached (left, or the clock ran out). */
+export type SetResult = 'right' | 'wrong' | 'revealed' | 'skipped' | 'unanswered';
 
 /** One problem of a finished set, as it went in that set. */
 export interface SetReportRow {
@@ -823,9 +829,9 @@ export interface SetReportRow {
   rating: number;
   level_of: number;
   result: SetResult;
-  /** What was given, as '(C)' or '42'; '' when revealed or skipped. */
+  /** What was given, as '(C)' or '42'; '' when revealed, skipped or unanswered. */
   given: string;
-  /** The answer; '' when skipped, so it is not given away. */
+  /** The answer; '' when skipped or unanswered, so it is not given away. */
   answer: string;
   seconds: number;
   /** Seconds a problem this hard should take this student at contest pace. */
@@ -847,11 +853,12 @@ export interface SetReport extends SetBrief {
   used: number;
   expected: number;
   verdict: string;
-  notes: { kind: 'careless' | 'revealed' | 'slow' | 'stretch' | 'skipped'; text: string; ids: string[] }[];
+  notes: { kind: 'careless' | 'revealed' | 'slow' | 'stretch' | 'skipped' | 'unanswered'; text: string; ids: string[] }[];
   problems: SetReportRow[];
   right_ids: string[];
   missed_ids: string[];
   skipped_ids: string[];
+  unanswered_ids: string[];
   level: { before: number; after: number; moved: number };
   topics: { id: string; name: string; category: CategoryId; total: number; right: number;
             before: number | null; after: number | null; moved: number | null }[];
@@ -1424,6 +1431,16 @@ export const amc = {
       return reply.success ? reply.id : null;
     } catch {
       return null;
+    }
+  },
+  /** Pass over one of a set's problems, so it counts as skipped; false when
+   *  that could not be saved. Never throws: moving on matters more. */
+  skipInSet: async (id: string, problemId: string): Promise<boolean> => {
+    try {
+      return (await post<{ skipped: string[] }>(`/api/amc/sets/${encodeURIComponent(id)}/skip`,
+                                                { problem_id: problemId })).success;
+    } catch {
+      return false;
     }
   },
   /** End a set on the account; false when that could not be saved. Never throws. */

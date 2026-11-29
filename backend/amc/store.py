@@ -126,12 +126,14 @@ def miss_reason_rows(user, ref, problem_id, reason, source, number, level):
 
 
 # -- Sets walked one problem after another ------------------------------------
-_RUN_COLUMNS = 'id, kind, topic, mode, title, problems, seconds, started_at, finished_at, time_up'
+_RUN_COLUMNS = 'id, kind, topic, mode, title, problems, seconds, started_at, finished_at, time_up, skipped'
 
 
 def _run(row):
     problems = _json(row.get('problems'), [])
     row['problems'] = [str(p) for p in problems] if isinstance(problems, list) else []
+    skipped = _json(row.get('skipped'), [])
+    row['skipped'] = [str(p) for p in skipped] if isinstance(skipped, list) else []
     row['seconds'] = int(row['seconds']) if row.get('seconds') not in (None, '') else None
     row['finished_at'] = row.get('finished_at') or ''
     row['time_up'] = bool(int(row.get('time_up') or 0))
@@ -161,6 +163,28 @@ def set_runs(user, limit=None):
     if limit:
         sql += ' LIMIT {:d}'.format(int(limit))
     return [_run(r) for r in _read(sql, (user,))]
+
+
+def skip_in_set_run(user, run_id, problem_id):
+    """Record a problem of a set as passed over with Skip. Once per problem;
+    an answer given in the set later counts instead (backend/amc/setreport.py).
+    Read and written in one transaction, so two skips at once both stay."""
+    con = connect()
+    try:
+        with con:
+            rows = con.execute('SELECT skipped FROM amc_set_runs WHERE user_id = ? AND id = ?',
+                               (user, run_id)).fetchall()
+            if not rows:
+                return False
+            skipped = _json(rows[0][0], [])
+            skipped = [str(p) for p in skipped] if isinstance(skipped, list) else []
+            if problem_id not in skipped:
+                skipped.append(problem_id)
+                con.execute('UPDATE amc_set_runs SET skipped = ? WHERE user_id = ? AND id = ?',
+                            (json.dumps(skipped), user, run_id))
+        return True
+    finally:
+        con.close()
 
 
 def finish_set_run(user, run_id, time_up=False):

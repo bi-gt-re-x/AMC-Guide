@@ -45,6 +45,9 @@ CREATE TABLE IF NOT EXISTS amc_set_runs (
     started_at   TEXT NOT NULL,
     finished_at  TEXT DEFAULT '',
     time_up      INTEGER NOT NULL DEFAULT 0,
+    -- The problems passed over with Skip, as a JSON list of ids. An answer
+    -- given later in the set (going back to one) counts instead.
+    skipped      TEXT DEFAULT '[]',
     CHECK (kind IN ('practice', 'review', 'weak'))
 );
 

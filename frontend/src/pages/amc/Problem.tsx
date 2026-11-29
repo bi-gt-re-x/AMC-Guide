@@ -55,17 +55,27 @@ export function ReviewStage({ stage }: { stage: number }) {
 /** The query parameters that pick a mode rather than a list to walk. */
 const WALK_IGNORES = new Set(['review', 'weak', 'set']);
 
-/** Previous and Next inside a practice set or the weak-topics set, never out of it. */
-function SetSteps({ prev, next, flag, onGo }: {
-  prev?: string; next?: string; flag: string; onGo: (to: string) => void;
+/**
+ * Previous and Skip inside a set, never out of it. Skip is there until the
+ * problem is answered, on every problem of every set, the last one included:
+ * it counts the problem as skipped in the set and goes on as Next would
+ * (after the last, the set is finished and its report shown).
+ */
+function SetSteps({ prev, flag, onGo, onSkip, last, busy }: {
+  prev?: string; flag: string; onGo: (to: string) => void;
+  onSkip?: () => void; last: boolean; busy: boolean;
 }) {
-  if (!prev && !next) return null;
+  if (!prev && !onSkip) return null;
   return (
     <div className="am-nav-row">
       {prev ? (
         <button type="button" className="am-btn" onClick={() => onGo(`/problems/${prev}?${flag}`)}>← Previous</button>
       ) : <span />}
-      {next && <button type="button" className="am-btn" onClick={() => onGo(`/problems/${next}?${flag}`)}>Skip →</button>}
+      {onSkip && (
+        <button type="button" className="am-btn" disabled={busy} onClick={onSkip}>
+          {last ? 'Skip and finish' : 'Skip →'}
+        </button>
+      )}
     </div>
   );
 }
@@ -405,6 +415,19 @@ export default function Problem() {
     return undefined;
   }
 
+  /** Pass over this problem: counted as skipped in the set, then on as Next would go. */
+  async function skipProblem() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const run = await setRun();
+      if (run) await amc.skipInSet(run, problemId);
+    } finally {
+      setBusy(false);
+    }
+    await skipAhead();
+  }
+
   async function saveNote() {
     const reply = await amc.noteReview(problemId, note);
     if (reply.success) {
@@ -602,14 +625,16 @@ export default function Problem() {
               </div>
             )}
 
-            {inSet || weak ? (
+            {(inSet && setAt >= 0) || (weak && weakAt >= 0) || (reviewing && reviewAt >= 0) ? (
               <SetSteps
-                prev={inSet ? setPrev : weakPrev}
-                next={inSet ? setNext : weakNext}
-                flag={inSet ? 'set=1' : 'weak=1'}
+                prev={inSet ? setPrev : weak ? weakPrev : undefined}
+                flag={inSet ? 'set=1' : weak ? 'weak=1' : 'review=1'}
                 onGo={navigate}
+                onSkip={answered ? undefined : () => void skipProblem()}
+                last={!(inSet ? setNext : weak ? weakNext : reviewNext)}
+                busy={busy}
               />
-            ) : !reviewing && (
+            ) : !reviewing && !inSet && !weak && (
               <div className="am-nav-row">
                 {data.prev ? (
                   <button type="button" className="am-btn" onClick={() => navigate(walkHref(data.prev!))}>← Previous</button>
