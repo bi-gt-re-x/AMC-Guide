@@ -401,3 +401,40 @@ def test_missing_choices_do_not_block_saving(app, monkeypatch):
     assert reply['complete'] and any('no answer choices' in i for i in reply['issues'])
     assert boss.post('/api/amc/contests/2023-amc-10a/import',
                      json={'problems': body, 'key': key, 'save': True}).json()['saved']
+
+
+def test_the_minute_reread_reshapes_only_what_changed(client, monkeypatch):
+    """The cache is re-read every minute so another process's import shows up,
+    but only a row whose stored text changed is shaped again: shaping all of
+    them (tagging every statement) cost ~250 ms on whichever request came in
+    after the minute. And `get` is a lookup that agrees with the list."""
+    from backend.database.connection import connect
+    body, key = _full_contest()
+    assert client.post('/api/amc/contests/2023-amc-10a/import',
+                       json={'problems': body, 'key': key, 'save': True}).json()['saved']
+    rows = official.all_problems()
+    assert all(official.get(p['id']) is p for p in rows)
+    assert official.get('2023-amc-10a-99') is None and official.get('not-an-id') is None
+    before = official.get('2023-amc-10a-3')
+
+    shaped = []
+    real_shape = official._shape
+    monkeypatch.setattr(official, '_shape', lambda row: shaped.append(row['number']) or real_shape(row))
+
+    official._cache['at'] = -1e9                       # the minute is up, nothing changed
+    assert official.all_problems() is not rows and shaped == []
+    assert official.get('2023-amc-10a-3') is before
+
+    # Another process redraws one figure (no `forget` here to hear about it).
+    con = connect()
+    try:
+        with con:
+            con.execute("UPDATE amc_official SET diagram = ? WHERE contest_id = ? AND number = ?",
+                        ('<svg></svg>', '2023-amc-10a', 3))
+    finally:
+        con.close()
+    official._cache['at'] = -1e9
+    official.all_problems()
+    assert shaped == [3]
+    assert official.get('2023-amc-10a-3')['diagram'] == '<svg></svg>'
+    assert official.get('2023-amc-10a-4') is not None and shaped == [3]

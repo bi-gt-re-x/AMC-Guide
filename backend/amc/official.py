@@ -725,12 +725,21 @@ def _shape(row):
 #: The imported problems, read once and kept. Keyed by which database they came
 #: from (the tests switch databases between cases) and re-read after a minute,
 #: so a contest imported through another server process shows up here too.
-_cache = {'rows': None, 'source': None, 'at': 0.0}
+#:
+#: `shaped` keeps each row's shaped problem under the stored row it came from,
+#: so the minute's re-read only re-shapes rows whose stored text changed. The
+#: read itself is ~10 ms; shaping all ~3,400 (tagging each statement with
+#: `guess_topics`) is ~250 ms, and it used to land on whichever request came
+#: in after the minute was up, in every server process.
+_cache = {'rows': None, 'source': None, 'at': 0.0, 'shaped': {}}
 CACHE_SECONDS = 60
+
+_COLUMNS = ('contest_id', 'number', 'statement', 'choices', 'answer', 'diagram', 'topic')
 
 
 def forget():
     _cache['rows'] = None
+    _cache['shaped'] = {}
 
 
 def _source():
@@ -743,28 +752,54 @@ def all_problems():
     now = time.monotonic()
     if (_cache['rows'] is None or _cache['source'] != _source()
             or now - _cache['at'] > CACHE_SECONDS):
+        if _cache['source'] != _source():
+            _cache['shaped'] = {}
         _cache['source'] = _source()
         _cache['at'] = now
         con = connect()
         try:
             rows = [dict(zip(r.keys(), tuple(r))) for r in con.execute(
-                'SELECT contest_id, number, statement, choices, answer, diagram, topic '
-                'FROM amc_official ORDER BY contest_id DESC, number').fetchall()]
+                'SELECT {} FROM amc_official ORDER BY contest_id DESC, number'.format(
+                    ', '.join(_COLUMNS))).fetchall()]
         finally:
             con.close()
         order = {c['id']: i for i, c in enumerate(catalog.PAST)}
         rows.sort(key=lambda r: (order.get(r['contest_id'], 10 ** 6), int(r['number'])))
-        _cache['rows'] = [_shape(r) for r in rows if r['contest_id'] in catalog.PAST_BY_ID]
+        before, shaped, out = _cache['shaped'], {}, []
+        for r in rows:
+            if r['contest_id'] not in catalog.PAST_BY_ID:
+                continue
+            stored = tuple(r[c] for c in _COLUMNS)
+            problem = before.get(stored) or _shape(r)
+            shaped[stored] = problem
+            out.append(problem)
+        _cache['shaped'] = shaped
+        _cache['rows'] = out
     return _cache['rows']
 
 
+#: `all_problems()` by id, for the list it was built from. Rebuilt whenever
+#: that list is a different object (the minute's re-read, `forget`, a test's
+#: stand-in), so it can never answer from rows that are no longer served.
+_index = {'pair': (None, {})}
+
+
 def get(pid):
+    """One imported problem by id, or None.
+
+    A dict lookup, not a scan: the study plan, Insights and the bell look up
+    every problem a student has answered, several times over, and a scan of
+    every imported problem for each made those pages cost more with every
+    answer (about 4,000 scans of 3,355 rows for a 600-answer account)."""
     if not split_id(pid):
         return None
-    for p in all_problems():
-        if p['id'] == pid:
-            return p
-    return None
+    rows = all_problems()
+    built, by_id = _index['pair']
+    if built is not rows:
+        # First one wins, as the scan it replaces did.
+        by_id = {p['id']: p for p in reversed(rows)}
+        _index['pair'] = (rows, by_id)
+    return by_id.get(pid)
 
 
 def imported_contests():

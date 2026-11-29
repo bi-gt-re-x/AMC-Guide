@@ -90,12 +90,17 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
      that matters is the newest, not the last to land. */
   const ticket = useRef(0);
 
+  /* When the record was last asked for, so a tab coming back into view knows
+     whether its list is stale. */
+  const lastRead = useRef(0);
+
   const read = useCallback(() => {
     if (!username) {
       setItems([]);
       setWantsPopups(false);
       return;
     }
+    lastRead.current = Date.now();
     const mine = ++ticket.current;
     setLoading(true);
     void service.list(isoDate(), clock()).then((result) => {
@@ -107,13 +112,35 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     });
   }, [username]);
 
+  /*
+   * Poll only while the tab is in view.
+   *
+   * Every poll is a sweep on the server (the account's whole study plan is
+   * built to answer it), and most open tabs sit behind other tabs. Nothing a
+   * hidden tab draws can be seen (no badge, no pop-up, nothing in the title),
+   * so it skips its turn, and looks again as soon as it is back in view if a
+   * poll was missed. Everything the bell says moves on the scale of a day, so
+   * coming back to a list under a minute old loses nothing.
+   */
   useEffect(() => {
     read();
     if (!username) return;
-    const timer = window.setInterval(read, POLL_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') read();
+    }, POLL_MS);
+    const onVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastRead.current >= POLL_MS
+      ) {
+        read();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener(STATS_CHANGED, read);
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener(STATS_CHANGED, read);
     };
   }, [read, username]);
@@ -131,7 +158,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     prefs.notify_streak,
   ].join();
 
+  /* Only on a change: the effect above already asked on mount, and asking
+     twice was two sweeps on every page load. */
+  const lastSwitches = useRef(switches);
   useEffect(() => {
+    if (lastSwitches.current === switches) return;
+    lastSwitches.current = switches;
     read();
   }, [read, switches]);
 

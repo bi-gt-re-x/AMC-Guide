@@ -243,7 +243,17 @@ def _shape(row):
     }
 
 
+#: `all_problems()` by id, for the list it was built from; rebuilt whenever that
+#: list is a different object. See `official.get` for why this is not a scan.
+_index = {'pair': (None, {})}
+
+
 def get(pid):
     if not pid.startswith('ai-'):
         return None
-    return next((p for p in all_problems() if p['id'] == pid), None)
+    rows = all_problems()
+    built, by_id = _index['pair']
+    if built is not rows:
+        by_id = {p['id']: p for p in reversed(rows)}
+        _index['pair'] = (rows, by_id)
+    return by_id.get(pid)
