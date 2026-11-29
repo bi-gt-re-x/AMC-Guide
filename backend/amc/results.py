@@ -410,3 +410,55 @@ def of_row(row):
     timed = row.get('kind') == 'mock'
     return standing(row['contest_id'], row['score'],
                     row.get('correct') if timed else None, row.get('blank') if timed else None)
+
+
+# ---------------------------------------------------------------------------
+# A typical paper's cutoffs, for reading a rating as a score
+# ---------------------------------------------------------------------------
+#: The figures a typical paper is described by, lowest first: (key in RESULTS,
+#: label, share of students above it). The AIME's top 25% and top 10% are not
+#: published, so they are estimated (`typical_cutoffs`).
+CUTOFF_KEYS = {
+    'AMC 10': [('mean', 'Average', 50.0), ('top25', 'Top 25%', 25.0), ('top10', 'Top 10%', 10.0),
+               ('hr', 'Top 5%', 5.0), ('top2_5', 'Top 2.5%', 2.5)],
+    'AMC 12': [('mean', 'Average', 50.0), ('top25', 'Top 25%', 25.0), ('top10', 'Top 10%', 10.0),
+               ('hr', 'Top 5%', 5.0), ('top2_5', 'Top 2.5%', 2.5)],
+    'AIME': [('mean', 'Average', 50.0), ('top25', 'Top 25%', 25.0), ('top10', 'Top 10%', 10.0),
+             ('top5', 'Top 5%', 5.0), ('top2_5', 'Top 2.5%', 2.5)],
+}
+#: The papers a typical cutoff is the middle of: the recent ones, all on
+#: today's 1.5-point blank.
+TYPICAL_SINCE = 2015
+
+
+def typical_cutoffs(level):
+    """[{'key', 'label', 'top', 'score', 'papers', 'estimated'}] for a typical
+    recent `level` paper, lowest first, plus the AIME cutoff on the AMC 10 and
+    12 ('aime', fixed at 100 and 85).
+
+    Each figure is the middle (median) of what the MAA published for it on the
+    papers since TYPICAL_SINCE, every one first put on today's scale by
+    `adjusted`, so a hard year and an easy one count alike. A figure no paper
+    publishes (the AIME's top 25% and 10%) is estimated between the published
+    ones on either side, by the share of students above it, and says so."""
+    import statistics
+    out = []
+    for key, label, top in CUTOFF_KEYS[level]:
+        vals = [adjusted(cid, r[key]) for cid, r in RESULTS.items()
+                if (c := _contest(cid)) and c['level'] == level and TYPICAL_SINCE <= c['year'] <= 2025
+                and r.get(key) is not None]
+        out.append({'key': key, 'label': label, 'top': top, 'papers': len(vals), 'estimated': not vals,
+                    'score': round(statistics.median(vals) * 2) / 2 if vals else None})
+    known = [row for row in out if row['score'] is not None]
+    for row in out:
+        if row['score'] is None:
+            below = max((k for k in known if k['top'] > row['top']), key=lambda k: -k['top'], default=None)
+            above = min((k for k in known if k['top'] < row['top']), key=lambda k: -k['top'], default=None)
+            if below and above:
+                f = (below['top'] - row['top']) / (below['top'] - above['top'])
+                row['score'] = round((below['score'] + f * (above['score'] - below['score'])) * 2) / 2
+    out = [row for row in out if row['score'] is not None]
+    if level in FIXED_FLOOR:
+        out.append({'key': 'aime', 'label': 'AIME cutoff', 'top': None, 'papers': 0, 'estimated': False,
+                    'score': FIXED_FLOOR[level]})
+    return sorted(out, key=lambda row: row['score'])

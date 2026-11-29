@@ -36,7 +36,7 @@ const CATEGORY_ORDER: CategoryId[] = ['algebra', 'number-theory', 'counting', 'g
 const tone = (name: string) => `var(--am-${name})`;
 
 /** The element's content width, kept current as the layout changes. */
-function useWidth<T extends HTMLElement>() {
+export function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {

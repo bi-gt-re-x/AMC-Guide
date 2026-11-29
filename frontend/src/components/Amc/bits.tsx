@@ -41,13 +41,13 @@ const STATUS_LABEL: Record<Status, string> = {
 /** What the rating is made of, in a sentence. */
 export function ratingMakeup(r: Rating): string {
   const of = (n: number) => `${n} contest result${n === 1 ? '' : 's'}`;
-  if (r.contest_share >= 1) return `From ${of(r.sittings)}. Sets will count for 20% once you do some.`;
+  if (r.contest_share >= 1) return `From ${of(r.sittings)}. Your sets will count too once you do some.`;
   if (r.contest_share > 0) {
     return `${Math.round(r.contest_share * 100)}% from ${of(r.sittings)} (${r.contests?.toFixed(1)}), `
       + `${Math.round((1 - r.contest_share) * 100)}% from sets (${r.sets?.toFixed(1)}).`;
   }
   return r.answered
-    ? 'From your sets so far. Sit a timed mock or log a contest score: contests count for 80%.'
+    ? 'From your sets so far. Sit a timed mock or log a contest score: each contest answer counts five times a set answer.'
     : 'Answer a few problems, or sit a timed mock, to set it.';
 }
 

@@ -144,11 +144,39 @@ def _weakest_topics(relevant, tstats, n):
 
 def _rating(hist, mocks, today):
     """The rating out of 12 as the pages show it (backend/amc/smart.py `current_rating`:
-    80% contest results, 20% sets), with what it is made of."""
+    contest results and sets), with what it is made of."""
     r = smart.current_rating(hist, mocks, today)
     return {'value': round(max(0.0, min(12.0, r['theta'])), 1), 'out_of': 12,
             'contests': r['contests'], 'sets': r['sets'], 'contest_share': r['contest_share'],
             'sittings': r['sittings'], 'answered': len(hist)}
+
+
+#: The rating scale's top, and where along it the score curves are drawn.
+RATING_TOP = 12
+CURVE_STEP = 0.25
+
+
+@router.get('/api/amc/rating/scale')
+def rating_scale(username: str = Depends(current_username)):
+    """What a rating comes to on each contest: the expected score at every
+    rating on a typical paper (the projected score's own model,
+    smart._expected: answer where the chance beats a blank), a typical recent
+    paper's cutoffs (results.typical_cutoffs: the average, top 25%, 10%, 5%
+    and 2.5%, and the AIME cutoff) with the rating each takes, and where the
+    account's rating lands."""
+    today = _today()
+    _, _, hist, _ = _context(username)
+    rating = _rating(hist, store.mocks(username), today)
+    plan = store.plan(username)
+    contests = []
+    for lvl in ('AMC 10', 'AMC 12', 'AIME'):
+        steps = int(RATING_TOP / CURVE_STEP)
+        curve = [[round(i * CURVE_STEP, 2), round(smart._expected(i * CURVE_STEP, lvl), 2)] for i in range(steps + 1)]
+        cutoffs = [{**c, 'rating': round(smart.level_for_score(lvl, c['score']), 1)}
+                   for c in results.typical_cutoffs(lvl)]
+        contests.append({'level': lvl, 'max': 15 if lvl == 'AIME' else 150, 'curve': curve, 'cutoffs': cutoffs,
+                         'you': round(smart._expected(rating['value'], lvl), 1)})
+    return ok(rating=rating, contests=contests, target=plan['target'] if plan else 'AMC 10')
 
 
 @router.get('/api/amc/dashboard')

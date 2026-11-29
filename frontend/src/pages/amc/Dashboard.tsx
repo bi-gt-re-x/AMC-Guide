@@ -272,13 +272,17 @@ export default function Dashboard() {
       )}
 
       <dl className="am-stats">
-        {/* The rating out of 12: 80% contest results, 20% sets (backend/amc/smart.py current_rating). */}
+        {/* The rating out of 12: contest results and sets (backend/amc/smart.py current_rating). */}
         <div className="am-stat am-stat-rating" title={ratingMakeup(data.rating)}>
           <dt>Your rating</dt>
           <dd className="am-stat-value">{data.rating.value.toFixed(1)}<small> / 12</small></dd>
           <dd className="am-stat-hint">
-            {data.rating.contest_share > 0 && data.rating.contest_share < 1 ? '80% contests, 20% sets'
+            {data.rating.contest_share > 0 && data.rating.contest_share < 1
+              ? `${Math.round(data.rating.contest_share * 100)}% contests, ${100 - Math.round(data.rating.contest_share * 100)}% sets`
               : data.rating.contest_share >= 1 ? 'from contests' : 'from sets so far'}
+          </dd>
+          <dd className="am-stat-hint">
+            <Link className="am-link" to="/rating">What does my rating correspond to scorewise?</Link>
           </dd>
         </div>
         <div className="am-stat">

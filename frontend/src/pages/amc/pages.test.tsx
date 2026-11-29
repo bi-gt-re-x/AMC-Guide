@@ -36,6 +36,7 @@ import MockContests from './MockContests';
 import MockResult from './MockResult';
 import Problem from './Problem';
 import PracticeSet from './PracticeSet';
+import RatingScale from './RatingScale';
 import Problems from './Problems';
 import { activePracticeSet, isActiveSetLink, writePracticeSet } from './practiceSetStore';
 import Review from './Review';
@@ -1093,5 +1094,56 @@ describe('The rating out of 12', () => {
     open('/problems/step-10-01');
     await settled(/What is the value of/);
     expect(screen.queryByLabelText(/Your rating/)).not.toBeInTheDocument();
+  });
+});
+
+describe('What does my rating correspond to scorewise?', () => {
+  const cut = (key: string, label: string, top: number | null, score: number, rating: number, estimated = false) =>
+    ({ key, label, top, score, rating, papers: estimated ? 0 : 4, estimated });
+  const curve = (max: number): [number, number][] =>
+    Array.from({ length: 49 }, (_, i) => [i / 4, Math.round((max / (1 + Math.exp(-0.8 * (i / 4 - 5)))) * 10) / 10]);
+  const scale = {
+    success: true,
+    target: 'AMC 10',
+    rating: { value: 5.3, out_of: 12, contests: 4.9, sets: 6.0, contest_share: 0.66, sittings: 5, answered: 600 },
+    contests: [
+      { level: 'AMC 10', max: 150, curve: curve(150), you: 94,
+        cutoffs: [cut('mean', 'Average', 50, 60, 3.4), cut('top25', 'Top 25%', 25, 69, 3.9), cut('top10', 'Top 10%', 10, 90, 5.1),
+                  cut('aime', 'AIME cutoff', null, 100, 5.6), cut('hr', 'Top 5%', 5, 105, 5.9), cut('top2_5', 'Top 2.5%', 2.5, 120, 6.9)] },
+      { level: 'AMC 12', max: 150, curve: curve(150), you: 90,
+        cutoffs: [cut('mean', 'Average', 50, 62, 3.6), cut('top25', 'Top 25%', 25, 72, 4.2), cut('aime', 'AIME cutoff', null, 85, 5.0),
+                  cut('top10', 'Top 10%', 10, 92, 5.4), cut('hr', 'Top 5%', 5, 103.5, 6.2), cut('top2_5', 'Top 2.5%', 2.5, 120, 7.4)] },
+      { level: 'AIME', max: 15, curve: curve(15), you: 2.3,
+        cutoffs: [cut('mean', 'Average', 50, 5.5, 7.4), cut('top25', 'Top 25%', 25, 9, 9.3, true), cut('top10', 'Top 10%', 10, 11, 10.5, true),
+                  cut('top5', 'Top 5%', 5, 11.5, 10.8), cut('top2_5', 'Top 2.5%', 2.5, 12.5, 11.6)] },
+    ],
+  };
+
+  it('is linked from the rating on the dashboard', async () => {
+    show('/dashboard', '/dashboard', <Dashboard />);
+    await settled(new RegExp(dashboard.weakest[0]!.name));
+    expect(screen.getByRole('link', { name: 'What does my rating correspond to scorewise?' })).toHaveAttribute('href', '/rating');
+  });
+
+  it('draws the three contests with their cutoffs, where you land, and the rating each cutoff takes', async () => {
+    vi.spyOn(amc, 'ratingScale').mockResolvedValue(scale as any);
+    show('/rating', '/rating', <RatingScale />);
+    expect(await screen.findByRole('heading', { name: 'What does my rating correspond to scorewise?' })).toBeInTheDocument();
+    for (const level of ['AMC 10', 'AMC 12', 'AIME']) {
+      expect(screen.getByRole('region', { name: level })).toBeInTheDocument();
+    }
+    const amc10 = screen.getByRole('region', { name: 'AMC 10' });
+    expect(amc10).toHaveTextContent('You land at about 94: past the top 10% (90), 6 short of the AIME cutoff (100).');
+    for (const label of ['Average · 60', 'Top 25% · 69', 'Top 10% · 90', 'AIME cutoff · 100', 'Top 5% · 105', 'Top 2.5% · 120']) {
+      expect(amc10).toHaveTextContent(label);
+    }
+    expect(screen.getByRole('region', { name: 'AIME' })).toHaveTextContent('Top 25% (est.) · 9');
+    const table = screen.getByRole('table');
+    const row = (name: string) => screen.getAllByRole('row').find((r) => r.querySelector('th')?.textContent === name)!;
+    expect(table).toHaveTextContent('The rating each takes');
+    expect(row('Top 10%')).toHaveTextContent('5.1 · 90');
+    expect(row('Top 10%')).toHaveTextContent('✓ reached');                     // 5.3 is past 5.1 on the AMC 10
+    expect(row('AIME cutoff')).toHaveTextContent('—');                         // none on the AIME itself
+    expect(screen.getByText(/66% from 5 contest results/)).toBeInTheDocument();
   });
 });

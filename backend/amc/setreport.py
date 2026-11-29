@@ -45,8 +45,8 @@ KIND_TITLE = {'review': 'Review set', 'weak': 'Weak topics set'}
 
 
 def _levels(hist, today, mocks=None):
-    """(overall rating, {topic: theta}): the rating every page shows (80% contest
-    results, 20% sets, smart.current_rating) and each topic's level leaning on it."""
+    """(overall rating, {topic: theta}): the rating every page shows (contest
+    results and sets, smart.current_rating) and each topic's level leaning on it."""
     pts = smart.ability_points(hist, today)
     theta = smart.current_rating(hist, mocks, today)['theta'] if pts or mocks else smart.PRIOR_MEAN
     by_topic = {}
@@ -128,7 +128,7 @@ def report(run, attempts, review_by_id, level, goal, mocks=None, details=None, t
     hist_before = engine.history(before)
     hist_after = engine.history(sorted(before + mine, key=lambda a: a['at']))
     # The same contest results on both sides, those sat before the set began:
-    # what moves the rating here is this set's answers (its 20% share).
+    # what moves the rating here is this set's answers (the sets' share).
     sat = [m for m in (mocks or []) if m['at'] <= run['started_at']]
     theta0, topics0 = _levels(hist_before, today, sat)
     theta1, topics1 = _levels(hist_after, today, sat)

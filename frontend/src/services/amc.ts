@@ -445,8 +445,9 @@ export interface PlanDay {
 
 /**
  * The rating out of 12 every page shows (backend/amc/smart.py `current_rating`):
- * 80% contest results (recent timed sittings and logged scores, each read as
- * the rating that scores it) and 20% sets (every other answer). With no
+ * one fit over the sets (every answer outside a sitting) and the recent contest
+ * results, each contest answer counting five times a set answer and contests at
+ * most 80% (`contest_share` is what they carried). With no
  * contest result yet it is the sets' alone (`contest_share` 0).
  */
 export interface Rating {
@@ -457,12 +458,46 @@ export interface Rating {
   contests: number | null;
   /** The level the sets (and other answers outside a sitting) say, or null with none. */
   sets: number | null;
-  /** How much of `value` is the contests': 0.8, or 0 / 1 when only one side has evidence. */
+  /** The contests' share of the evidence (0-0.8 with sets; 1 with no set answer; 0 with no contest). */
   contest_share: number;
   /** How many contest results count. */
   sittings: number;
   /** Problems answered so far. */
   answered: number;
+}
+
+/** One of a typical recent paper's cutoffs (backend/amc/results.py `typical_cutoffs`). */
+export interface RatingCutoff {
+  /** 'mean', 'top25', 'top10', 'hr' / 'top5', 'top2_5', or 'aime' for the AIME cutoff. */
+  key: string;
+  label: string;
+  /** Share of students above it, in %, or null for the AIME cutoff. */
+  top: number | null;
+  /** On a typical recent paper. */
+  score: number;
+  /** The rating whose expected score that is. */
+  rating: number;
+  /** How many papers' published figure it is the middle of. */
+  papers: number;
+  /** No paper publishes it (the AIME's top 25% and 10%): estimated between its neighbours. */
+  estimated: boolean;
+}
+
+/** What a rating comes to on one contest. */
+export interface RatingScaleContest {
+  level: Level;
+  max: number;
+  /** [rating, expected score] every quarter point from 0 to 12. */
+  curve: [number, number][];
+  cutoffs: RatingCutoff[];
+  /** The expected score at the account's rating. */
+  you: number;
+}
+
+export interface RatingScale {
+  rating: Rating;
+  contests: RatingScaleContest[];
+  target: Level;
 }
 
 export interface Dashboard {
@@ -1387,6 +1422,7 @@ export interface SearchResults {
 
 export const amc = {
   dashboard: () => get<Dashboard>('/api/amc/dashboard'),
+  ratingScale: () => get<RatingScale>('/api/amc/rating/scale'),
   analytics: () => get<Analytics>('/api/amc/analytics'),
   topicSet: (topic: string, mode: string, n?: number | null) =>
     get<PracticeSetPayload>(`/api/amc/topics/${encodeURIComponent(topic)}/set?mode=${encodeURIComponent(mode)}${n ? `&n=${n}` : ''}`),

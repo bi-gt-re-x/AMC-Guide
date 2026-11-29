@@ -45,7 +45,7 @@ STEP = 0.5
 def levels(hist, today, mocks=None):
     """(overall level, {topic id: level}) from the account's answers. With
     `mocks`, the overall level is the rating every page shows (smart.current_rating:
-    80% contest results, 20% sets); without, the answers alone."""
+    contest results and sets); without, the answers alone."""
     points = smart.ability_points(hist, today)
     theta = smart.current_rating(hist, mocks, today)['theta'] if mocks else smart.fit([pt[:3] for pt in points])[0]
     by_topic = {}

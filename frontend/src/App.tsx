@@ -53,6 +53,7 @@ const TakeMock = lazy(() => import('@/pages/amc/TakeMock'));
 const MockResult = lazy(() => import('@/pages/amc/MockResult'));
 const StudyPlan = lazy(() => import('@/pages/amc/StudyPlan'));
 const ScorePlan = lazy(() => import('@/pages/amc/ScorePlan'));
+const RatingScale = lazy(() => import('@/pages/amc/RatingScale'));
 const Analytics = lazy(() => import('@/pages/amc/Analytics'));
 const Search = lazy(() => import('@/pages/amc/Search'));
 const PlacementPage = lazy(() => import('@/pages/amc/Placement'));
@@ -328,6 +329,7 @@ export default function App() {
               <Route path="/mocks/:mockId" element={<MockResult />} />
               <Route path="/study-plan" element={<StudyPlan />} />
               <Route path="/score-plan" element={<ScorePlan />} />
+              <Route path="/rating" element={<RatingScale />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/search" element={<Search />} />
               <Route path="/placement" element={<PlacementPage />} />

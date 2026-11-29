@@ -106,7 +106,7 @@ export function SetReport({ report, actions }: { report: Report; actions?: React
         </div>
         <div>
           <dt>Your rating</dt>
-          <dd title="Out of 12: 80% your contest results, 20% your sets. This set moved the sets' part.">
+          <dd title="Out of 12, from your contest results and your sets. This set moved the sets' part.">
             {report.level.after.toFixed(1)}<small> / 12</small>{' '}
             <small className={moved > 0 ? 'is-up' : moved < 0 ? 'is-down' : ''}>{signed(moved)}</small>
           </dd>
