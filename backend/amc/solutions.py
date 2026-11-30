@@ -43,7 +43,11 @@ RATINGS = {
     'step-aime-01': 2,   'step-aime-04': 2, 'step-aime-05': 2,
     'step-aime-06': 1.5, 'step-aime-08': 2, 'step-aime-09': 2, 'step-aime-10': 1.5,
     'step-aime-11': 2.5, 'step-aime-12': 3, 'step-aime-13': 3, 'step-aime-14': 3, 'step-aime-15': 3.5,
-    'step-10-26': 2.5, 'step-10-27': 3.5, 'step-10-28': 2.5,
+    # The Step AMC 10's last two: a recursion on probabilities (the frog) and
+    # inclusion-exclusion over chains of adjacent pairs, a real #20 and #25.
+    # Raised in the November 2026 review without changing the paper's order
+    # (catalog._by_rating sorts it by these).
+    'step-10-26': 2.5, 'step-10-27': 4, 'step-10-28': 3,
     'step-12-13': 3, 'step-12-14': 4, 'step-12-15': 3, 'step-12-16': 3.5, 'step-12-17': 1.5, 'step-12-18': 1.5,
     'step-aime-16': 3.5, 'step-aime-17': 4.5, 'step-aime-18': 3,
     'step-drill-01': 2, 'step-drill-02': 2, 'step-drill-03': 2.5, 'step-drill-04': 1.5,

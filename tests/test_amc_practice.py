@@ -56,13 +56,18 @@ def test_the_set_endpoint(client):
     assert {m['id'] for m in body['modes']} == set(practice.MODES)
     assert not client.get('/api/amc/topics/nope/set').json()['success']
     # The topic's own problems first: none only tagged with it while there are
-    # enough of its own within reach (nothing beyond reach is dealt, own or not).
-    reachable = [p for p in pb.all_problems() if p['topic'] == 'circles' and p['level'] == 'AMC 10'
-                 and pitch.band(smart.chance(body['pitched_at'], p['rating'])) != 'beyond']
-    if len(reachable) >= 8:
-        assert all(p['topic'] == 'circles' for p in body['problems'])
+    # enough of its own the set can use. That is every one within reach, and
+    # of the challenges only as many as a set holds (pitch.challenges_for);
+    # nothing beyond reach is dealt, own or not.
+    own = [p for p in pb.all_problems() if p['topic'] == 'circles' and p['level'] == 'AMC 10']
+    band = {p['id']: pitch.band(smart.chance(body['pitched_at'], p['rating'])) for p in own}
+    in_reach = [p['id'] for p in own if band[p['id']] == 'in']
+    usable = len(in_reach) + min(sum(1 for b in band.values() if b == 'stretch'), pitch.challenges_for(8))
+    dealt = [p for p in body['problems'] if p['topic'] == 'circles']
+    if usable >= 8:
+        assert len(dealt) == 8
     else:
-        assert {p['id'] for p in reachable} <= {p['id'] for p in body['problems']}
+        assert set(in_reach) <= {p['id'] for p in dealt} and len(dealt) == usable
 
 
 def test_the_starting_point_comes_from_scores_and_answers():

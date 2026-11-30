@@ -24,24 +24,40 @@ the problems of sets 1-5 it most resembles (a two-chain decomposition like
 10-3-22's run of consecutive numbers, an expected wait like 10-4-21's), not by
 the slot it fills. So they sit on the same scale and, like the first five, run
 a little easier than a real paper toward the end.
+
+A second pass over every AMC 10 set's #13-25 (November 2026) rated each problem
+by the place a problem like it takes on a real AMC 10, in the slot ratings of
+backend/amc/scale.py, against which the official problems are rated too. The
+first review had rated the hardest problems below that scale: two of the #25s
+are close variants of real AIME problems (10-1-25 of 1987 AIME #7, the lcm
+triples; 10-3-25 of a 2001 AIME problem, the 2x2 red block), which sit at
+about 4, and so does 10-5-25's count of unordered factorizations. Those are 4
+now, and the other #25s and the problems that turn on one idea most students
+do not have (linearity of expectation in 10-2-19, a Catalan count in 10-2-23,
+completing the square times 4 in 10-7-21) went up half a point. Many late
+problems are still rated well under their slot, because they are easy for it
+(10-5-21's square in a semicircle, 10-1-21's stars and bars): the rating is the
+problem's, the slot is where the set put it. 10-5-24 and 10-7-14 are the same
+problem (a circle tangent to both sides of a right angle through a point), and
+are rated the same.
 """
 
 AOPS = {
     # ------------------------------------------------------------ AMC 10, #1-25
     'mock10-1': [1, 1, 1, 1, 1, 1.5, 2, 1, 1.5, 1, 2, 1.5, 2, 1.5, 2.5,
-                 2.5, 2, 2, 2.5, 2.5, 2, 3, 3, 3, 3.5],
+                 2.5, 2, 2, 2.5, 3, 2, 3, 3, 3, 4],
     'mock10-2': [1, 1, 1, 1.5, 1.5, 1, 2, 1.5, 1, 1.5, 1.5, 1.5, 2, 2, 2,
-                 2, 2, 2, 2.5, 2.5, 3, 2.5, 3, 3.5, 3],
+                 2, 2, 2, 3, 2.5, 3, 2.5, 3.5, 3.5, 3],
     'mock10-3': [1, 1, 1, 1, 1, 1, 2, 1, 1.5, 1.5, 2, 1, 2, 1.5, 1.5,
-                 2, 2.5, 2, 2.5, 2.5, 3, 3, 3, 3, 3.5],
+                 2, 2.5, 2, 2.5, 2.5, 3, 3, 3, 3, 4],
     'mock10-4': [1, 1, 1, 1, 1, 1, 1, 1, 1.5, 1.5, 1.5, 1.5, 2, 1.5, 2,
                  2.5, 2, 1.5, 2.5, 2, 2.5, 3, 3, 3, 3.5],
     'mock10-5': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1.5, 2, 1.5, 2,
-                 2, 2, 2, 2, 2, 2, 2.5, 2.5, 3, 3.5],
+                 2, 2, 2, 2, 2, 2, 2.5, 2.5, 2, 4],
     'mock10-6': [1, 1, 1, 1, 1.5, 1.5, 1.5, 1, 1.5, 1, 1.5, 1.5, 2, 1.5, 2,
-                 2, 2, 1.5, 2, 2.5, 2.5, 2.5, 3, 2.5, 3],
-    'mock10-7': [1, 1, 1, 1, 1, 1, 1.5, 1, 1.5, 2, 1.5, 2, 1.5, 1.5, 1.5,
-                 1.5, 2, 2.5, 2, 2, 2.5, 2.5, 2.5, 2.5, 3],
+                 2, 2, 1.5, 2, 2.5, 2.5, 2.5, 3, 3, 3.5],
+    'mock10-7': [1, 1, 1, 1, 1, 1, 1.5, 1, 1.5, 2, 1.5, 2, 1.5, 2, 1.5,
+                 1.5, 2, 2.5, 2, 2, 3, 3, 2.5, 2.5, 3.5],
     # ------------------------------------- AMC 12, own problems only, in order
     # (#1-8, 10, 12, 14, 16, 19, 22, 23, 24, 25; the rest are shared)
     'mock12-1': [1, 1, 1, 1, 1.5, 1, 1, 1, 1.5, 1.5, 1.5, 2, 2, 3, 3, 3, 4],
