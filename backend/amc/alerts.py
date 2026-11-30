@@ -107,16 +107,22 @@ def _review(reviews, attempts, today):
 
 def _mocks(username, plan, built, today):
     out = []
-    # This week's mock, once its day has come and it is still not sat.
+    # This week's mock, once its day has come and it is still not sat. A week
+    # with two says so for the second as well, once its day comes.
     if built:
         week = next((w for w in built['weeks'] if w['current']), None)
         if week and week.get('mock') and not week.get('mock_done'):
-            mock_day = next((d['date'] for d in week.get('days') or []
-                             if any(b['kind'] == 'mock' for b in d['blocks'])), None)
-            if mock_day and mock_day <= today.isoformat():
+            days = [d['date'] for d in week.get('days') or [] if any(b['kind'] == 'mock' for b in d['blocks'])]
+            due = sum(1 for d in days if d <= today.isoformat())
+            if due and week.get('mocks_done', 0) < due:
                 minutes = engine.MOCK_MINUTES.get(plan['target'], 75)
-                out.append({'fingerprint': 'mock-week:' + week['start'], 'channel': 'mocks', 'tone': 'info',
-                            'for_day': week['end'], 'title': "This week's mock is still to sit",
+                second = due > 1
+                title = "This week's mock is still to sit"
+                if second:
+                    title = ("This week's two mocks are still to sit" if not week.get('mocks_done')
+                             else "This week's second mock is still to sit")
+                out.append({'fingerprint': 'mock-week:' + week['start'] + (':2' if second else ''),
+                            'channel': 'mocks', 'tone': 'info', 'for_day': week['end'], 'title': title,
                             'body': 'A full {}, {} minutes on the clock.'.format(plan['target'], minutes),
                             'link': '/mock-contests'})
     # A new best on a mock sat more than once.

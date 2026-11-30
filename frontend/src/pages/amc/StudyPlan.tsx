@@ -407,12 +407,24 @@ function CoachCard({
 
 type Phase = PlanWeek['phase'];
 const PHASE_ABOUT: Record<Phase, string> = {
-  Foundations: 'Learn each topic and work its easier problems untimed.',
-  Core: 'Practise the topics again, faster, with a mock every few weeks.',
-  'Contest mode': 'A timed mock each week; topics at contest pace and mixed together.',
+  Foundations: 'Learn each topic and work its easier problems untimed, with a mock every other week.',
+  Core: 'Practise the topics again, faster, with a mock every other week.',
+  'Contest mode': 'A timed mock each week, two in the last weeks; topics at contest pace and mixed together.',
   Taper: 'Light review, nothing new, rest.',
 };
 const phaseClass = (p: Phase) => `am-phase-${p.split(' ')[0]}`;
+
+/** How many mocks a week holds: `mocks` from the plan, or one when only `mock` is said. */
+const mockCount = (w: PlanWeek) => w.mocks ?? (w.mock ? 1 : 0);
+
+/** The week's mocks in a few words: "Mock", "2 mocks", "1 of 2 mocks", "Mock done". */
+function mockPill(w: PlanWeek) {
+  const n = mockCount(w);
+  const sat = w.mocks_done ?? (w.mock_done ? n : 0);
+  if (w.mock_done) return n > 1 ? `${n} mocks done` : 'Mock done';
+  if (n > 1) return sat ? `${sat} of ${n} mocks` : `${n} mocks`;
+  return 'Mock';
+}
 
 /** The weeks in runs of one phase each, in order. */
 function phaseRuns(weeks: PlanWeek[]) {
@@ -467,7 +479,11 @@ function NowCard({ payload, weeks, practice }: {
             <>
               <dd><strong>{current.answered ?? 0}</strong> of {current.problems} problems</dd>
               <dd className="am-muted">
-                Week {current.number}, {current.phase}{current.mock ? (current.mock_done ? ' · mock done' : ' · plus a timed mock') : ''}
+                Week {current.number}, {current.phase}{current.mock
+                  ? (current.mock_done
+                    ? (mockCount(current) > 1 ? ' · mocks done' : ' · mock done')
+                    : (mockCount(current) > 1 ? ' · plus two timed mocks' : ' · plus a timed mock'))
+                  : ''}
               </dd>
             </>
           ) : <dd className="am-muted">The plan starts {weeks[0] ? shortDate(weeks[0].start) : 'soon'}.</dd>}
@@ -486,6 +502,15 @@ function NowCard({ payload, weeks, practice }: {
                   {f.reason && <span className="am-muted">{f.reason}</span>}
                 </li>
               ))}
+              {current.revisit && (
+                <li>
+                  <Link className="am-now-topic" to={`/topics/${current.revisit.id}`}>
+                    <CategoryDot category={current.revisit.category} />{current.revisit.name}
+                  </Link>
+                  <span className="am-now-mode">revisit</span>
+                  {current.revisit.reason && <span className="am-muted">{current.revisit.reason}</span>}
+                </li>
+              )}
             </ul>
           ) : <p className="am-muted">{current.note}</p>}
           <p className="am-now-phase">
@@ -568,6 +593,11 @@ function WeekRow({ w }: { w: PlanWeek }) {
               <CategoryDot category={f.category} />{f.name}<ModeTag mode={f.mode} label={f.mode_label} />
             </Link>
           ))}
+          {w.revisit && !w.past && (
+            <Link className="am-tag am-tag-revisit" to={`/topics/${w.revisit.id}`} title={w.revisit.reason}>
+              <CategoryDot category={w.revisit.category} />{w.revisit.name}<ModeTag mode="spaced" label="revisit" />
+            </Link>
+          )}
           {!w.focus.length && <span className="am-muted" style={{ fontSize: 13 }}>{w.note}</span>}
         </div>
       </div>
@@ -578,7 +608,7 @@ function WeekRow({ w }: { w: PlanWeek }) {
             <Meter value={w.answered! / w.problems} tone={w.answered! >= w.problems ? 'good' : 'sage'} />
           </span>
         ) : w.problems > 0 && <span>{w.problems} problems</span>}
-        {w.mock && <span className={`am-pill ${w.mock_done ? 'am-pill-solved' : 'am-pill-review'}`}>{w.mock_done ? 'Mock done' : 'Mock'}</span>}
+        {w.mock && <span className={`am-pill ${w.mock_done ? 'am-pill-solved' : 'am-pill-review'}`}>{mockPill(w)}</span>}
       </div>
       {days.length > 0 && (
         <div className="am-week-days">
@@ -685,8 +715,9 @@ function LevelCard({ level }: { level?: PlanLevel }) {
         )}
       </dl>
       <p className="am-muted am-card-note">
-        The plan re-plans from your answers every time you open it: the focus topics, how each is trained, the
-        difficulty mix and when Contest mode starts.
+        Each week carries on from where the last one left off. This week and the weeks ahead re-plan from your
+        answers every time you open it: the focus topics, how each is trained, the difficulty mix and when
+        Contest mode starts.
       </p>
     </section>
   );

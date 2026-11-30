@@ -1458,7 +1458,8 @@ def _plan_payload(username):
     built = _build_plan(plan, today, attempts, reviews, hist, tstats, store.mocks(username))
     study, weeks = built['study'], built['weeks']
     relevant = [t for t in catalog.TOPICS if plan['target'] in t['levels']]
-    return ok(plan={**plan, 'days_left': (date.fromisoformat(plan['exam_date']) - today).days},
+    shown = {k: v for k, v in plan.items() if k not in ('kept', 'user')}
+    return ok(plan={**shown, 'days_left': (date.fromisoformat(plan['exam_date']) - today).days},
               ai={'available': coach.available(), 'label': coach.provider_label()},
               weeks=weeks, today=built['today'], day=built['day'], consistency=built['consistency'],
               projected=built['projected'], start=built['start'], level=built['level'],

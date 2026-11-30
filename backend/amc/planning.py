@@ -501,33 +501,79 @@ def cleared(row):
     return (f.get('answered') or 0) >= CLEARED_MIN and (f.get('mastery') or 0) >= 0.8
 
 
-def schedule(priorities, weeks, per_week=2, decay=0.55, coached=()):
+#: How much less a topic is worth picking the week after it was on the plan,
+#: and two weeks after: the same topic three weeks running is not spacing.
+LAST_WEEK, WEEK_BEFORE = 0.6, 0.8
+#: How much less a week's second topic is worth when it is in the same subject
+#: as the first: two geometry topics in one week, then two algebra, is a plan
+#: that leaves each subject alone for weeks at a time.
+SAME_SUBJECT = 0.7
+
+
+def schedule(priorities, weeks, per_week=2, decay=0.55, coached=(), before=()):
     """[[topic rows] per week]: each week the highest remaining priorities, a
     topic's remaining value cut by `decay` once scheduled, so the most valuable
-    come back spaced out, and not two weeks running while another is close.
+    come back spaced out.
+
+    No week is the same as another: a topic is worth less the week after it
+    was on (and a little less the week after that), a week's two topics lean
+    to two subjects, and a pair of topics already given a week is not given
+    another while any other pair is left. Without that, the decay settles into
+    a cycle and the same two topics came back together every twenty weeks.
+
+    `before` is the topic ids of the weeks already gone by, oldest first, as
+    the plan kept them (engine.plan_weeks). The schedule carries on from them
+    rather than starting over, so the coach's order is not dealt again from the
+    top each week, and what they covered counts as covered.
 
     The AI coach's topic order (`coached`, a list), when there is one, fills
     the opening weeks as it asked: it has heard what the arithmetic cannot
     (backend/amc/coach.py). Then the arithmetic takes over."""
     by_id = {r['id']: r for r in priorities}
     remaining = {r['id']: max(r['priority'], 0.01) for r in priorities}
+    laid = [[tid for tid in week if tid in by_id] for week in before]
+    for week in laid:
+        for tid in week:
+            remaining[tid] *= decay
+    covered = {tid for week in laid for tid in week}
+    pairs = {frozenset(week) for week in laid if len(week) > 1}
+    recent = laid[-2:]
     # The coach's order leads only for topics the answers have not since
     # shown the student has: it was written once, and a topic mastered since
-    # should give its week to one that is not (`cleared`).
-    order = [tid for tid in dict.fromkeys(coached) if tid in by_id and not cleared(by_id[tid])]
-    out, last = [], set()
+    # should give its week to one that is not (`cleared`). One already given
+    # its week is not dealt again.
+    order = [tid for tid in dict.fromkeys(coached)
+             if tid in by_id and not cleared(by_id[tid]) and tid not in covered]
+
+    def worth(tid, pick):
+        value = remaining[tid]
+        if recent and tid in recent[-1]:
+            value *= LAST_WEEK
+        elif len(recent) > 1 and tid in recent[-2]:
+            value *= WEEK_BEFORE
+        subject = by_id[tid].get('category')
+        if subject and any(by_id[p].get('category') == subject for p in pick):
+            value *= SAME_SUBJECT
+        return value
+
+    def best(pick):
+        pool = sorted((t for t in remaining if t not in pick), key=lambda t: (-worth(t, pick), by_id[t]['name']))
+        if pick and len(pick) == per_week - 1:
+            # The week's last topic: not one that makes a pair already used.
+            fresh = [t for t in pool if frozenset(pick + [t]) not in pairs]
+            pool = fresh or pool
+        return pool[0] if pool else None
+
+    out = []
     for _ in range(weeks):
-        if order:
-            pick, order = order[:per_week], order[per_week:]
-            if len(pick) < per_week:
-                pick += [tid for tid in sorted(remaining, key=lambda t: (-remaining[t], by_id[t]['name']))
-                         if tid not in pick][:per_week - len(pick)]
-        else:
-            pool = sorted(remaining, key=lambda t: (-remaining[t] * (0.6 if t in last else 1.0), by_id[t]['name']))
-            pick = pool[:per_week]
+        pick, order = order[:per_week], order[per_week:]
+        while len(pick) < min(per_week, len(remaining)):
+            pick.append(best(pick))
         for tid in pick:
             remaining[tid] *= decay
-        last = set(pick)
+        if len(pick) > 1:
+            pairs.add(frozenset(pick))
+        recent = (recent + [pick])[-2:]
         out.append([by_id[tid] for tid in pick])
     return out
 
@@ -645,14 +691,37 @@ def _shape_from(level, goal, current, sources, today, details):
             'per_week': round(gap / weeks, 2) if weeks and gap > 0 else 0, 'stage': stage, 'summary': summary}
 
 
-#: Share of the weeks in Foundations and Core, and how often Core has a mock,
-#: by how far the student is from the goal.
+#: Share of the weeks in Foundations and Core, by how far the student is from
+#: the goal.
 SHAPES = {
-    'far': {'foundations': 0.45, 'core': 0.35, 'core_mock_every': 3},
-    'near': {'foundations': 0.25, 'core': 0.4, 'core_mock_every': 2},
-    'there': {'foundations': 0.15, 'core': 0.35, 'core_mock_every': 2},
-    'unknown': {'foundations': 0.4, 'core': 0.35, 'core_mock_every': 3},
+    'far': {'foundations': 0.45, 'core': 0.35},
+    'near': {'foundations': 0.25, 'core': 0.4},
+    'there': {'foundations': 0.15, 'core': 0.35},
+    'unknown': {'foundations': 0.4, 'core': 0.35},
 }
+
+#: Mocks come closer together as the contest does: one every other week from
+#: the start, one every week in Contest mode and in the last WEEKLY_MOCKS weeks
+#: whatever the phase, and two a week in the last DOUBLE_MOCKS (for a student
+#: who studies at least DOUBLE_MOCK_DAYS days a week; two full papers in a
+#: three-day week leave no room for anything else). None in the taper.
+WEEKLY_MOCKS = 6
+DOUBLE_MOCKS = 3
+DOUBLE_MOCK_DAYS = 4
+
+
+def mocks_in_week(index, count, phase, study_days):
+    """How many timed mocks week `index` (0 the plan's first) of a `count`-week
+    plan holds. Every other week is counted from the plan's own first week,
+    so which weeks have one does not change as the weeks go by."""
+    if phase == 'Taper':
+        return 0
+    left = count - 1 - index          # weeks between this one and the exam's week; 1 is the last
+    if left <= DOUBLE_MOCKS and study_days >= DOUBLE_MOCK_DAYS:
+        return 2
+    if phase == 'Contest mode' or left <= WEEKLY_MOCKS:
+        return 1
+    return 1 if index % 2 == 1 else 0
 
 
 def subject_lean(details, answered_by_topic):

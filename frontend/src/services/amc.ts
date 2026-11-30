@@ -411,7 +411,14 @@ export interface PlanWeek {
            mix?: DifficultyMix; reason?: string }[];
   problems: number;
   mock: boolean;
+  /** Every mock the week holds is sat. */
   mock_done: boolean;
+  /** How many timed mocks the week holds (0-2), and how many of them are sat. */
+  mocks?: number;
+  mocks_done?: number;
+  /** A topic from an earlier week, back for one short spaced set this week. */
+  revisit?: { id: string; name: string; category: CategoryId; mode?: StudyMode; mode_label?: string;
+              mix?: DifficultyMix; reason?: string } | null;
   current: boolean;
   past: boolean;
   /** Distinct problems answered that week; on past weeks and this one only. */

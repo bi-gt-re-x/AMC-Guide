@@ -107,6 +107,21 @@ CREATE TABLE IF NOT EXISTS amc_plan_days (
     PRIMARY KEY (user_id, day)
 );
 
+-- A week of the study plan as it ended: its focus topics and how each was
+-- trained, JSON [{"id", "mode"}]. This week's row follows the plan while the
+-- week is on (backend/amc/plan_view.py); once the week is over it stays as it
+-- was, and the plan carries on from it (backend/amc/engine.py plan_weeks), so
+-- the week after picks up where this one left off rather than dealing the
+-- same topics again. `week` is the week's Monday. Kept until the plan is
+-- deleted or its contest changes.
+CREATE TABLE IF NOT EXISTS amc_plan_weeks (
+    user_id   TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+    week      TEXT NOT NULL,
+    focus     TEXT NOT NULL DEFAULT '[]',
+    kept_at   TEXT NOT NULL,
+    PRIMARY KEY (user_id, week)
+);
+
 -- The error log. A missed problem comes back after 3, 10 and 21 days; a right
 -- answer on a due review moves it up a stage, a wrong one sends it back to
 -- the start, and passing stage 3 marks it mastered (backend/amc/engine.py).

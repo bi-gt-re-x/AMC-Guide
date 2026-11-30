@@ -369,22 +369,31 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
     """The week-by-week plan from the week it was made to the exam.
 
     Phases: Foundations (first ~40%), Core (~35%), Contest mode (the rest),
-    and a taper in the exam's own week, with a mock every third week of Core
-    and every week of Contest mode.
+    and a taper in the exam's own week. Mocks come every other week from the
+    start, every week in Contest mode and the last weeks, and two a week just
+    before the taper (backend/amc/planning.py `mocks_in_week`).
 
     The weeks run from the plan's own start (`created_at`), not from today:
     laid out from today, every visit made a new plan whose first 40% was
     Foundations, so a student never left Foundations until the last few weeks.
-    Weeks already gone keep their place (and their progress, which the caller
-    adds) with no focus of their own; the focus from this week on is worked
-    out again from the latest results each time, as are the phase lengths
-    (from how far the student now is from the goal, `stage`).
+
+    The focus moves on with the weeks. Each week's focus is kept as it stands
+    while the week is on (`settings['kept']`, {Monday: [{'id', 'mode'}]},
+    from store.kept_weeks; backend/amc/plan_view.py keeps it), and the
+    schedule carries on from the weeks gone by as they ended: laid out afresh
+    from each week instead, the coach's order was dealt again from the top
+    every Monday and this week's focus was last week's. A week gone by that was
+    never kept has no focus of its own. This week and the weeks ahead are
+    worked out again from the latest results each time, as are the phase
+    lengths (from how far the student now is from the goal, `stage`).
 
     With `priorities` (backend/amc/planning.py `analyze`), each week takes the
     two topics worth the most expected points still to be had, a topic's value
     shrinking once scheduled so the most valuable come back spaced out; each
     carries how to train it (`mode`, from its kind of weakness). Without, the
     older rule: how often a topic appears times how much is not yet in hand.
+    Each week from this one on also brings back one topic from an earlier week
+    for a short spaced set (`revisit`), a different one each week.
     """
     from backend.amc import planning as _planning
     exam = date.fromisoformat(settings['exam_date'])
@@ -407,7 +416,6 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
         known = (s['first_right'] / s['problems']) if s['problems'] else 0
         return t['weight'] * (1.05 - known)
 
-    ranked = sorted(relevant, key=lambda t: (-priority(t), t['name']))
     # The AI coach's order, when there is one, goes first: it has heard what
     # the arithmetic cannot (backend/amc/coach.py). Topics it left out follow
     # in the usual order.
@@ -417,12 +425,22 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
     coached = [tid for tid in coached
                if not (tstats.get(tid, {}).get('attempted', 0) >= _planning.CLEARED_MIN
                        and tstats[tid]['first_right'] / tstats[tid]['attempted'] >= 0.8)]
-    if coached:
-        first = [t for tid in coached for t in relevant if t['id'] == tid]
-        ranked = first + [t for t in ranked if t not in first]
-    schedule = None
-    if priorities:
-        schedule = _planning.schedule(priorities, count - now, coached=coached)
+    rows = priorities or [{**t, 'priority': priority(t)} for t in relevant]
+    by_id = {r['id']: r for r in rows}
+
+    def kept_week(week_start):
+        """The focus kept for the week starting `week_start`, as rows, or None."""
+        entry = (settings.get('kept') or {}).get(week_start.isoformat())
+        if entry is None:
+            return None
+        return [{**by_id[f['id']], 'mode': f.get('mode') if f.get('mode') in _planning.MODE_LABEL else 'practice'}
+                for f in entry if f.get('id') in by_id]
+
+    # The weeks gone by as they were kept; the schedule carries on from them.
+    kept = {i: kept_week(start + timedelta(days=7 * i)) for i in range(now)}
+    kept = {i: focus for i, focus in kept.items() if focus}
+    schedule = _planning.schedule(rows, count - now, coached=coached,
+                                  before=[[t['id'] for t in kept[i]] for i in sorted(kept)])
     # How far the student is from the goal sets the plan's shape: far below it,
     # more weeks on skills; at it already, more under exam conditions
     # (backend/amc/planning.py SHAPES, from `starting_point`).
@@ -435,11 +453,11 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
     days = (settings.get('details') or {}).get('days_per_week')
     if days:
         per_week = max(5, min(per_week, int(days) * 8))
-    taken = {m['at'][:10] for m in mocks_taken}
-    visits = {}
+    weekdays, minutes = study_schedule(settings)
+    taken = [m['at'][:10] for m in mocks_taken]
+    visits, seen = {}, {}
 
     weeks = []
-    cursor = 0
     for i in range(count):
         week_start = start + timedelta(days=7 * i)
         if i == count - 1:
@@ -450,39 +468,58 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
             phase = 'Core'
         else:
             phase = 'Contest mode'
-        if phase == 'Taper' or i < now:
-            focus = []
-        elif schedule is not None:
-            focus = schedule[i - now]
+        if phase == 'Taper':
+            focus, modes = [], []
+        elif i in kept:
+            # As it was when the week ended, trained as it was then.
+            focus = kept[i]
+            modes = [t['mode'] for t in focus]
+        elif i < now:
+            focus, modes = [], []
         else:
-            focus = [ranked[(cursor + k) % len(ranked)] for k in range(2)] if ranked else []
-            cursor += 2
-        # Each return to a topic trains it a step further along, and the later
-        # phases at contest pace (planning.week_mode).
-        modes = []
+            focus = schedule[i - now]
+            # Each return to a topic trains it a step further along, and the
+            # later phases at contest pace (planning.week_mode).
+            modes = [_planning.week_mode(t, phase, visits.get(t['id'], 0)) for t in focus]
         for t in focus:
-            modes.append(_planning.week_mode(t, phase, visits.get(t['id'], 0)))
             visits[t['id']] = visits.get(t['id'], 0) + 1
-        every = shape['core_mock_every']
-        mock = phase == 'Contest mode' or (phase == 'Core' and (i - foundations) % every == every - 1)
+        # One topic from an earlier week comes back for a spaced set: the one
+        # left alone longest, at least two weeks since it was last on.
+        revisit = None
+        if phase != 'Taper' and i >= now and focus:
+            ids = {t['id'] for t in focus}
+            back = [tid for tid, at in seen.items() if tid not in ids and i - at >= 2]
+            if back:
+                tid = min(back, key=lambda t: (seen[t], -by_id[t]['priority'], by_id[t]['name']))
+                revisit = {'id': tid, 'name': by_id[tid]['name'], 'category': by_id[tid]['category'],
+                           'mode': 'spaced', 'mode_label': _planning.MODE_LABEL['spaced'],
+                           'mix': by_id[tid].get('mix'),
+                           'reason': 'On the plan in week {}; back for a spaced review.'.format(seen[tid] + 1)}
+                seen[tid] = i
+        for t in focus:
+            seen[t['id']] = i
+        mocks = _planning.mocks_in_week(i, count, phase, len(weekdays))
         week_end = week_start + timedelta(days=6)
-        mock_done = any(week_start.isoformat() <= d <= week_end.isoformat() for d in taken)
+        sat = sum(1 for d in taken if week_start.isoformat() <= d <= week_end.isoformat())
         notes = {
             'Done': 'Gone by.',
             'Foundations': 'Learn each focus topic, then do its easier problems untimed.',
             'Core': 'Focus topics plus review. Aim for under 3 minutes on #1-15.',
-            'Contest mode': 'One timed mock, then work on what you missed.',
+            'Contest mode': '{} timed mock{}, then work on what you missed.'.format(
+                'Two' if mocks == 2 else 'One', 's' if mocks == 2 else ''),
             'Taper': 'Light review only. Nothing new. Sleep well.',
         }
         weeks.append({
             'number': i + 1, 'start': week_start.isoformat(), 'end': week_end.isoformat(),
-            'phase': phase, 'note': notes['Done' if i < now else phase],
+            'phase': phase, 'note': notes['Done' if i < now and not focus else phase],
             'focus': [{'id': t['id'], 'name': t['name'], 'category': t['category'],
                        'mode': mode, 'mode_label': _planning.MODE_LABEL[mode],
                        'gain': t.get('gain'), 'mix': t.get('mix'), 'reason': _reason(t)}
                       for t, mode in zip(focus, modes)],
+            'revisit': revisit,
             'problems': 0 if phase == 'Taper' else per_week,
-            'mock': mock, 'mock_done': mock and mock_done,
+            'mock': mocks > 0, 'mocks': mocks, 'mocks_done': min(sat, mocks),
+            'mock_done': mocks > 0 and sat >= mocks,
             'current': week_start <= today <= week_end,
             'past': week_end < today,
         })
@@ -490,11 +527,13 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
     # week's problem count is what its days hold.
     # From this week on, each day's minutes are scaled to how often the plan
     # has been kept (backend/amc/consistency.py `load`); weeks gone keep theirs.
-    weekdays, minutes = study_schedule(settings)
     load = settings.get('load') or 1.0
     for w in weeks:
         day_minutes = minutes if w['past'] else max(15, int(round(minutes * load / 5.0)) * 5)
         w['days'] = week_days(w, weekdays, day_minutes, level, today)
+        # Days too short to hold it alongside the week's own sets: no revisit.
+        if w['revisit'] and not any(b.get('topic') == w['revisit']['id'] for d in w['days'] for b in d['blocks']):
+            w['revisit'] = None
         if w['phase'] != 'Taper':
             w['problems'] = sum(b.get('count', 0) for d in w['days'] for b in d['blocks']
                                 if b['kind'] in ('practice', 'challenge'))
@@ -556,7 +595,13 @@ def _set_block(topic, mode, n, per, kind='practice'):
             'mode': mode, 'topic': tid, 'name': name, 'to': '/practice/{}?mode={}&n={}'.format(tid, mode, n)}
 
 
-def _study_day(week, minutes, k, level, challenge, mock_here, read):
+#: A revisit set: a topic from an earlier week, back for a few spaced
+#: problems, taking about this share of the day's time after its review set.
+REVISIT_SHARE = 0.35
+REVISIT_MAX = 5
+
+
+def _study_day(week, minutes, k, level, challenge, mock_here, read, revisit=None):
     """What one study day holds, in order, within `minutes`.
 
     A mock day is the mock and going over it. The taper is light reading and
@@ -564,7 +609,9 @@ def _study_day(week, minutes, k, level, challenge, mock_here, read):
     focus topics (the two take turns down the week), its key ideas first while
     it is still being learned, and a second set in the other topic if the
     time runs to it. One day a week the set is a challenge set: fewer, harder
-    problems on a longer clock."""
+    problems on a longer clock. On the day with the week's `revisit` topic, a
+    short spaced set in it takes the second set's place, when the day has
+    room for both."""
     pace = PACE.get(level, 3)
     if mock_here:
         mock = MOCK_MINUTES.get(level, 75)
@@ -596,6 +643,12 @@ def _study_day(week, minutes, k, level, challenge, mock_here, read):
                        'minutes': n * (pace + UNTIMED_EXTRA), 'count': n, 'to': '/problems'})
         return blocks
     topic = focus[k % len(focus)]
+    back = None
+    per_back = pace + UNTIMED_EXTRA
+    if revisit and not challenge and left - (10 if read else 0) >= 2 * SET_RANGE[0] * per_back:
+        n = max(SET_RANGE[0], min(REVISIT_MAX, int(left * REVISIT_SHARE // per_back)))
+        back = _set_block(revisit, 'spaced', n, per_back)
+        left -= back['minutes']
     if challenge:
         per = pace * CHALLENGE_PACE
         block = _set_block(topic, 'challenge', _fit(left, per, CHALLENGE_MAX), per, 'challenge')
@@ -610,7 +663,9 @@ def _study_day(week, minutes, k, level, challenge, mock_here, read):
         block = _set_block(topic, mode, _fit(left, per, SET_RANGE[1]), per)
     blocks.append(block)
     left -= block['minutes']
-    if len(focus) > 1:
+    if back:
+        blocks.append(back)
+    elif len(focus) > 1:
         other = focus[(k + 1) % len(focus)]
         mode = other.get('mode', 'practice')
         per = pace if mode == 'timed' else pace + UNTIMED_EXTRA
@@ -619,19 +674,36 @@ def _study_day(week, minutes, k, level, challenge, mock_here, read):
     return blocks
 
 
+def mock_days(week, weekdays):
+    """The weekdays (Monday 0) a week's mocks fall on, in order: the last
+    weekend study day (else the last study day), and a second mock, when the
+    week has two, about three days before it."""
+    studied = [d for d in range(7) if d in weekdays]
+    count = week.get('mocks', 1 if week.get('mock') else 0)
+    if not count or not studied:
+        return []
+    weekend = [d for d in studied if d >= 5]
+    main = (weekend or studied)[-1]
+    others = [d for d in studied if d != main]
+    if count < 2 or not others:
+        return [main]
+    return sorted([main, min(others, key=lambda d: (abs(d - (main - 3)), d))])
+
+
 def week_days(week, weekdays, minutes, level, today):
     """The week's seven days: {'date', 'weekday', 'rest', 'minutes', 'blocks', 'today', 'past'}.
 
-    The mock goes on the week's last weekend study day (else its last), the
-    challenge set on the last study day before it."""
+    The mocks go where `mock_days` puts them, the challenge set on the last
+    study day before the last mock, and the week's revisit set (a topic from an
+    earlier week) on one of the other days, a different weekday each week."""
     start = date.fromisoformat(week['start'])
     studied = [d for d in range(7) if d in weekdays]
-    mock_day = None
-    if week['mock'] and studied:
-        weekend = [d for d in studied if d >= 5]
-        mock_day = (weekend or studied)[-1]
-    rest_of = [d for d in studied if d != mock_day]
+    mocks_on = mock_days(week, weekdays)
+    rest_of = [d for d in studied if d not in mocks_on]
     challenge_day = rest_of[-1] if len(rest_of) >= 2 and week['phase'] != 'Taper' else None
+    open_days = [d for d in rest_of if d != challenge_day]
+    revisit_day = open_days[week['number'] % len(open_days)] if week.get('revisit') and open_days else None
+    sat = week.get('mocks_done', 1 if week.get('mock_done') else 0)
     days, k, met = [], 0, set()
     for d in range(7):
         day = start + timedelta(days=d)
@@ -640,11 +712,15 @@ def week_days(week, weekdays, minutes, level, today):
         if d in weekdays:
             topic = week['focus'][k % len(week['focus'])] if week['focus'] else None
             read = bool(topic) and topic.get('mode') == 'learn' and topic['id'] not in met
-            entry['blocks'] = _study_day(week, minutes, k, level, d == challenge_day, d == mock_day, read)
+            entry['blocks'] = _study_day(week, minutes, k, level, d == challenge_day, d in mocks_on, read,
+                                         week.get('revisit') if d == revisit_day else None)
             for b in entry['blocks']:
                 if b['kind'] == 'mock':
-                    b['done'] = bool(week.get('mock_done'))
-            if topic and d != mock_day:
+                    # The week's first mock is done once one is sat, the second once two are.
+                    b['done'] = sat > mocks_on.index(d)
+                    if len(mocks_on) > 1:
+                        b['label'] = 'Timed mock {} of {}: a full {}'.format(mocks_on.index(d) + 1, len(mocks_on), level)
+            if topic and d not in mocks_on:
                 met.add(topic['id'])
                 k += 1
         entry['minutes'] = sum(b['minutes'] for b in entry['blocks'])
@@ -841,22 +917,25 @@ def _day_items(settings, week, day, due_count, today, checks, practiced_today, r
                           'to': b['to'], 'auto': False, 'mode': b.get('mode', 'practice'),
                           'progress': min(done, b['count']), 'goal': b['count']})
         elif b['kind'] == 'mock':
-            items.append({'key': key('mock'), 'label': 'Timed mock: this week’s {}'.format(level),
+            two = (week.get('mocks') or 0) > 1
+            items.append({'key': key('mock'), 'label': b['label'] if two else 'Timed mock: this week’s {}'.format(level),
                           'detail': b['detail'], 'minutes': b['minutes'], 'to': b['to'], 'auto': False})
         else:
             items.append({'key': key('read' if b['to'].startswith('/topics/') else 'formulas'), 'label': b['label'],
                           'detail': b['detail'], 'minutes': b['minutes'], 'to': b['to'], 'auto': False})
-    # This week's mock, if its day has gone by unsat: still on, until it is.
-    mock_days = [d for d in week.get('days') or [] if any(b['kind'] == 'mock' for b in d['blocks'])]
-    if (week.get('mock') and not week.get('mock_done') and mock_days and mock_days[0]['date'] < day['date']
-            and not any(i['key'].startswith('mock') for i in items)):
+    # This week's mocks: one whose day has gone by unsat is still on, until it is.
+    on = [d['date'] for d in week.get('days') or [] if any(b['kind'] == 'mock' for b in d['blocks'])]
+    sat = week.get('mocks_done', 1 if week.get('mock_done') else 0)
+    if sat < sum(1 for d in on if d < day['date']) and not any(i['key'].startswith('mock') for i in items):
         items.append({'key': 'mock', 'label': 'Timed mock: this week’s {}'.format(level),
                       'detail': 'Still to sit this week. One sitting, on the clock.',
                       'minutes': MOCK_MINUTES.get(level, 75), 'to': '/mock-contests', 'auto': False})
     _mark_done(items, ticked)
+    # A mock sat is done: it cannot be unsat. Today's is done once as many are
+    # sat as the week has had mock days so far, today's included.
+    due = max(1, sum(1 for d in on if d <= day['date']))
     for item in items:
-        # A mock sat this week is done: it cannot be unsat.
-        if item['key'].startswith('mock') and week.get('mock_done'):
+        if item['key'].startswith('mock') and sat >= due:
             item['done'] = True
     return items
 

@@ -326,7 +326,7 @@ def test_todays_set_says_how_big_how_fast_and_why():
 
 def test_each_week_is_days_sized_to_the_time_a_day():
     """Hours a week over days a week: each study day fits its minutes, rest days are empty,
-    one day a week is a challenge set, and the mock goes on the weekend."""
+    one day a week is a challenge set, and the week's (last) mock goes on the weekend."""
     tstats = engine.topic_stats({}, {})
     assert engine.study_schedule(_settings(hours=6)) == ((0, 1, 2, 3, 5, 6), 60)       # Friday off
     assert engine.study_schedule(_settings(hours=5, details={'days_per_week': 3})) == ((1, 3, 5), 100)
@@ -343,8 +343,8 @@ def test_each_week_is_days_sized_to_the_time_a_day():
             assert len(challenges) == 1 and challenges[0]['to'].startswith('/practice/')
             assert 'mode=challenge' in challenges[0]['to'] and challenges[0]['count'] <= 5
         if w['mock']:
-            day = next(d for d in w['days'] if any(b['kind'] == 'mock' for b in d['blocks']))
-            assert day['weekday'] in ('Sat', 'Sun')
+            days = [d for d in w['days'] if any(b['kind'] == 'mock' for b in d['blocks'])]
+            assert len(days) == w['mocks'] and days[-1]['weekday'] in ('Sat', 'Sun')
 
 
 def test_todays_list_is_todays_day_of_the_plan():

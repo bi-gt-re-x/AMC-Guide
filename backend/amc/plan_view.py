@@ -7,7 +7,7 @@ same set for the same day.
 """
 from datetime import timedelta
 
-from backend.amc import consistency, engine, mockscore, planning
+from backend.amc import consistency, engine, mockscore, planning, store
 
 
 def build(plan, today, attempts, reviews, hist, tstats, every_score):
@@ -28,6 +28,15 @@ def build(plan, today, attempts, reviews, hist, tstats, every_score):
     # How often the plan has been kept sizes the days ahead.
     kept = consistency.read(plan, attempts, today)
     weeks = engine.plan_weeks({**plan, 'load': kept['load']}, tstats, mocks, today, study['topics'], start['stage'])
+    # This week's focus is kept as it now stands, so that once the week is
+    # over the weeks after carry on from where it left off (engine.plan_weeks).
+    # The page, the dashboard and the bell all build here; written only when
+    # it has changed.
+    current = next((w for w in weeks if w['current']), None)
+    if plan.get('user') and current and current['focus']:
+        focus = [{'id': f['id'], 'mode': f['mode']} for f in current['focus']]
+        if (plan.get('kept') or {}).get(current['start']) != focus:
+            store.keep_week(plan['user'], current['start'], focus)
     # How much of each week's practice has been done: distinct problems
     # answered (not solutions looked at) between its Monday and Sunday.
     answered = {}

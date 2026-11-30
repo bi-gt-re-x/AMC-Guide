@@ -302,12 +302,18 @@ def plan(user):
     row['coach_by'] = row.get('coach_by') or ''
     # The days marked complete, by date: what backend/amc/consistency.py reads.
     row['days_done'] = plan_days(user)
+    # The weeks as they stood when they came round, which the plan carries on
+    # from (backend/amc/engine.py plan_weeks), and whose plan it is, so the
+    # builder can keep this week's (backend/amc/plan_view.py).
+    row['kept'] = kept_weeks(user)
+    row['user'] = user
     return row
 
 
 def save_plan(user, target, exam_date, goal_score, hours, checks, details=None):
     """Write the plan's settings. The coach's plan is kept unless the contest
-    changed, in which case it no longer fits and is dropped."""
+    changed, in which case it no longer fits and is dropped, and so are the
+    weeks kept: they were another contest's topics."""
     now = _now()
     existing = plan(user)
     created = existing['created_at'] if existing else now
@@ -315,13 +321,31 @@ def save_plan(user, target, exam_date, goal_score, hours, checks, details=None):
         details = existing['details'] if existing else {}
     keep = existing and existing['target'] == target
     coach = json.dumps(existing['coach']) if keep and existing['coach'] else ''
-    _write([
+    statements = [
         ('DELETE FROM amc_plans WHERE user_id = ?', (user,)),
         ('INSERT INTO amc_plans (user_id, target, exam_date, goal_score, hours, checks, details, coach, '
          'coach_at, coach_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
          (user, target, exam_date, float(goal_score), int(hours), json.dumps(checks), json.dumps(details),
           coach, existing['coach_at'] if keep else '', existing['coach_by'] if keep else '', created, now)),
-    ])
+    ]
+    if not keep:
+        statements.append(('DELETE FROM amc_plan_weeks WHERE user_id = ?', (user,)))
+    _write(statements)
+
+
+def kept_weeks(user):
+    """{Monday: [{'id', 'mode'}]}: each week's focus as it was kept."""
+    return {r['week']: _json(r['focus'], [])
+            for r in _read('SELECT week, focus FROM amc_plan_weeks WHERE user_id = ?', (user,))}
+
+
+def keep_week(user, week, focus):
+    """Keep the focus of the week starting `week` (its Monday) as it now
+    stands, over what was kept for it before: the week's last word is what
+    the week after carries on from."""
+    _write([('INSERT INTO amc_plan_weeks (user_id, week, focus, kept_at) VALUES (?, ?, ?, ?) '
+             'ON CONFLICT (user_id, week) DO UPDATE SET focus = excluded.focus, kept_at = excluded.kept_at',
+             (user, week, json.dumps(focus), _now()))])
 
 
 def plan_days(user):
@@ -347,7 +371,8 @@ def save_coach(user, coach, by):
 
 
 def delete_plan(user):
-    _write([('DELETE FROM amc_plans WHERE user_id = ?', (user,))])
+    _write([('DELETE FROM amc_plans WHERE user_id = ?', (user,)),
+            ('DELETE FROM amc_plan_weeks WHERE user_id = ?', (user,))])
 
 
 # -- Sittings in progress ---------------------------------------------------

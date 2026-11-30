@@ -1159,6 +1159,15 @@ ADDED_TABLES = ('''
         completed_at  TEXT NOT NULL,
         PRIMARY KEY (user_id, day)
     )
+''', '''
+    -- Study plan weeks as they ended. The DDL is data/sql/amc.sql's.
+    CREATE TABLE IF NOT EXISTS amc_plan_weeks (
+        user_id   TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+        week      TEXT NOT NULL,
+        focus     TEXT NOT NULL DEFAULT '[]',
+        kept_at   TEXT NOT NULL,
+        PRIMARY KEY (user_id, week)
+    )
 ''')
 
 

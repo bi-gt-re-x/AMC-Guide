@@ -402,6 +402,8 @@ html[data-theme="dark"] .am-chip.is-on { background: var(--am-sage); border-colo
     text-decoration: none;
 }
 a.am-tag:hover { background: var(--am-hover); }
+/* A topic from an earlier week, back for one spaced set: beside the week's own two, not one of them. */
+.am-tag-revisit { border-style: dashed; color: var(--am-muted); font-weight: 500; }
 .am-statement {
     margin: 0 0 var(--space-5);
     font-family: var(--am-serif);
