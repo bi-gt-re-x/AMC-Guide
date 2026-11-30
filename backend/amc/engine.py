@@ -81,6 +81,15 @@ def plain(text):
     return re.sub(r'\s([,.?])', r'\1', text)
 
 
+def _variant_of(source):
+    """{'id', 'name', 'number'} for the bank problem a variant varies, or None."""
+    if not source:
+        return None
+    where = catalog.sources(source)
+    return {'id': source, 'name': where[0]['name'] if where else None,
+            'number': where[0]['number'] if where else None}
+
+
 def public(problem, reveal=False):
     """A problem as the client sees it. The answer and write-up only once the
     account has answered it (or asked to see it)."""
@@ -106,6 +115,9 @@ def public(problem, reveal=False):
         'diagram': problem.get('diagram') or '',
         'aops_url': problem.get('aops_url'),
         'ai': bool(problem.get('ai')),
+        # A new version of a bank problem: the one it varies, and where that one
+        # appears (backend/amc/variants.py).
+        'variant_of': _variant_of(problem.get('variant_of')),
         'has_solution': bool(problem.get('solution')),
     }
     if reveal:

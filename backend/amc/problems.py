@@ -3,7 +3,7 @@ problems and the AI-written ones (backend/amc/create.py). Everything that looks
 a problem up goes through here, so an official or AI problem can be answered, reviewed, searched and sat in a timed contest exactly
 like a bank one.
 """
-from backend.amc import bank, create, official
+from backend.amc import bank, create, official, variants
 
 
 def all_problems():
@@ -11,7 +11,9 @@ def all_problems():
 
 
 def get(pid):
-    return bank.BY_ID.get(pid) or official.get(pid) or create.get(pid)
+    # A variant (backend/amc/variants.py) is drawn from its id, never listed:
+    # practice sets deal one only when a topic's own problems run low.
+    return bank.BY_ID.get(pid) or official.get(pid) or create.get(pid) or variants.get(pid)
 
 
 def by_id():

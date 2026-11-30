@@ -65,6 +65,8 @@ export interface Problem {
   aops_url?: string | null;
   /** Written by the AI and kept after an independent second solve agreed. */
   ai?: boolean;
+  /** A new version of a bank problem: the one it varies, and where that one appears. */
+  variant_of?: { id: string; name: string | null; number: number | null } | null;
   answer?: string | number;
   /** Numbered steps; null for an official problem AMC Guide has not written up. */
   solution?: string[] | null;

@@ -492,7 +492,13 @@ export default function Problem() {
         <div className="am-stack">
           <article className="am-card am-problem-card">
             <div className="am-problem-meta">
-              <span className="am-tag">{source ? `${source.name} #${source.number}` : p.ai ? p.level : `${p.level} drill`}</span>
+              <span className="am-tag">{source ? `${source.name} #${source.number}` : p.ai || p.variant_of ? p.level : `${p.level} drill`}</span>
+              {p.variant_of && (
+                <Link className="am-tag" to={`/problems/${p.variant_of.id}`}
+                      title="The same problem with new numbers, at the same difficulty. The answer was worked out twice to be sure.">
+                  New version of {p.variant_of.name ? `${p.variant_of.name} #${p.variant_of.number}` : 'a bank problem'}
+                </Link>
+              )}
               {!hideTopic && <Link className="am-tag" to={`/topics/${p.topic}`}>{p.topic_name}</Link>}
               {!hideTopic && p.also.map((t) => <Link key={t.id} className="am-tag" to={`/topics/${t.id}`}>{t.name}</Link>)}
               <span className="am-tag"><Difficulty value={p.difficulty} rating={p.rating} /></span>

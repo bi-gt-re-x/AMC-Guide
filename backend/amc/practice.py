@@ -46,10 +46,14 @@ import random
 import re
 from datetime import date
 
-from backend.amc import catalog, engine, pitch, planning, smart
+from backend.amc import catalog, engine, pitch, planning, smart, variants
 from backend.amc import problems as pb
 
 SIZE = 8
+#: Fewer problems not yet met in a topic than a set holds, and new versions
+#: of its problems (backend/amc/variants.py) join them, up to this many sets'
+#: worth of problems not met, so each mode still has some to choose from.
+VARIANT_FILL = 2
 MODES = ('learn', 'accuracy', 'timed', 'mixed', 'spaced', 'practice', 'challenge')
 #: The sets that run on a clock, and how long each problem gets.
 TIMED = ('timed', 'challenge')
@@ -222,10 +226,16 @@ def build(topic_id, mode, level, theta, topic_theta, mix, hist, review_by_id, us
             or engine.answered_recently(hist.get(p['id']), today)]
     mine = [p for p in mine if p not in held]
     other = [p for p in other if p not in held]
+    # When the topic's own problems the student has not met run low, new
+    # versions of its problems (backend/amc/variants.py) join them as problems
+    # not met: the same ideas at the same difficulty, with new numbers.
+    unmet = [p for p in mine if p['id'] not in hist and p['topic'] == topic_id]
+    extra = variants.fresh(topic_id, level, set(hist), VARIANT_FILL * n - len(unmet)) if len(unmet) < n else []
+    mine = mine + extra
     chance = lambda p: smart.chance(th, p['rating'])
     seen = lambda p: p['id'] in hist
     solved = lambda p: bool(hist.get(p['id'], {}).get('solved'))
-    jitter = {p['id']: rng.random() for p in pool}
+    jitter = {p['id']: rng.random() for p in pool + extra}
 
     def take(rows, key):
         # Problems whose main topic this is come first; one only tagged with it
