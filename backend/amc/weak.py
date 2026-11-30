@@ -151,6 +151,10 @@ def bank(hist, review_by_id, target, include_mocks, username, today=None, draw=0
         rev = review_by_id.get(p['id'])
         if (h and h['solved']) or (rev and rev['status'] in ('active', 'parked')):
             continue
+        # Answered in the last few days, a miss included (engine.ANSWERED_HOLD_DAYS):
+        # it would test memory of it, not the mathematics.
+        if engine.answered_recently(h, today):
+            continue
         pool['official' if official else 'mock'] += 1
         noise = rng.random() * 0.12
         for tid in [p['topic']] + list(p.get('also') or []):

@@ -196,3 +196,37 @@ def test_a_challenge_set_is_harder_and_a_set_takes_the_size_it_is_asked_for(clie
     body = client.get('/api/amc/topics/circles/set?mode=challenge&n=4').json()
     assert body['success'] and len(body['problems']) == 4 and body['total_seconds'] == 270 * 4
     assert 'challenge' in [m['id'] for m in body['modes']]
+
+
+def _missed_on(pids, day):
+    return [{'problem_id': pid, 'answer': 'A', 'correct': False, 'seconds': 60, 'source': 'practice',
+             'at': day.isoformat() + 'T10:00:00'} for pid in pids]
+
+
+def test_a_problem_answered_stays_out_of_sets_for_the_next_three_days():
+    from backend.amc import engine
+    day = date(2026, 11, 2)
+    mix = planning.difficulty_mix(4.2, 2)
+    first = practice.build('probability', 'practice', 'AMC 10', 4.5, 4.2, mix, {}, {}, 'u', day)['problems'][:3]
+    hist = engine.history(_missed_on(first, day))
+    for later in range(4):
+        for mode in practice.MODES:
+            dealt = practice.build('probability', mode, 'AMC 10', 4.5, 4.2, mix, hist, {}, 'u',
+                                   day + timedelta(days=later))['problems']
+            assert not set(first) & set(dealt), (later, mode)
+    # On the fourth day they are back: an accuracy set puts misses within reach first.
+    back = practice.build('probability', 'accuracy', 'AMC 10', 4.5, 4.2, mix, hist, {}, 'u', day + timedelta(days=4))
+    assert set(first) & set(back['problems'])
+    assert engine.answered_recently(hist[first[0]], day + timedelta(days=3))
+    assert not engine.answered_recently(hist[first[0]], day + timedelta(days=4))
+
+
+def test_the_weak_topics_set_holds_a_problem_answered_in_the_last_days_too():
+    from backend.amc import engine, weak
+    day = date(2026, 11, 2)
+    some = [p['id'] for p in pb.all_problems() if p['level'] == 'AMC 10'][:5]
+    hist = engine.history(_missed_on(some, day))
+    held = weak.bank(hist, {}, 'AMC 10', True, 'u', day + timedelta(days=2))
+    back = weak.bank(hist, {}, 'AMC 10', True, 'u', day + timedelta(days=4))
+    assert back['pool']['mock'] - held['pool']['mock'] == 5
+    assert not set(some) & {p['id'] for p, _, _ in held['problems']}

@@ -139,6 +139,21 @@ def _day_gap(later, earlier):
         return 0
 
 
+#: A problem answered (right, wrong, or its solution read) fewer than this many
+#: days ago is not dealt in another set while anything else will do: the day it
+#: was met and the three after it, back on the fourth. Seeing it again so soon
+#: tests memory of it, not the mathematics. The review set is the exception: a
+#: miss comes back there on its own schedule (INTERVALS, the first at 3 days).
+ANSWERED_HOLD_DAYS = 4
+
+
+def answered_recently(h, today):
+    """Whether this problem's history (`history`'s row, or None) has any answer
+    fewer than ANSWERED_HOLD_DAYS before `today`."""
+    at = (h or {}).get('last_at')
+    return bool(at) and _day_gap(today.isoformat(), at) < ANSWERED_HOLD_DAYS
+
+
 def solved_recently(h, today):
     """Whether this problem's history (`history`'s row, or None) has a right
     answer fewer than RECENT_SOLVE_DAYS before `today`."""

@@ -213,10 +213,13 @@ def build(topic_id, mode, level, theta, topic_theta, mix, hist, review_by_id, us
     # The student's own contest first; the topic's other problems only to fill.
     mine = [p for p in pool if p['level'] == level] or pool
     other = [p for p in pool if p not in mine]
-    # Solved in the last ten days (engine.RECENT_SOLVE_DAYS): the answer is
-    # still remembered, so it is held back from every mode, a spaced set's
-    # "met before" included, and dealt only if the set cannot be filled otherwise.
-    held = [p for p in pool if engine.solved_recently(hist.get(p['id']), today)]
+    # Solved in the last ten days (engine.RECENT_SOLVE_DAYS), or answered at all
+    # in the last four (engine.ANSWERED_HOLD_DAYS, a miss included): the
+    # answer is still remembered, so it is held back from every mode, a spaced
+    # set's "met before" included, and dealt only if the set cannot be filled
+    # otherwise, the longest ago first.
+    held = [p for p in pool if engine.solved_recently(hist.get(p['id']), today)
+            or engine.answered_recently(hist.get(p['id']), today)]
     mine = [p for p in mine if p not in held]
     other = [p for p in other if p not in held]
     chance = lambda p: smart.chance(th, p['rating'])
@@ -291,7 +294,9 @@ def build(topic_id, mode, level, theta, topic_theta, mix, hist, review_by_id, us
     rest = take([p for p in mine if p not in order], near)
     ranked = ([p for p in order if own(p)] + [p for p in rest if own(p)]
               + [p for p in order if not own(p)] + [p for p in rest if not own(p)])
-    candidates = ranked + take(other, near) + take(held, near)
+    # Held problems last, the topic's own first and then the longest since answered.
+    candidates = ranked + take(other, near) + sorted(
+        held, key=lambda p: (p['topic'] != topic_id, hist[p['id']]['last_at'], p['id']))
     picked = []
     for p in candidates:
         if p['id'] not in {q['id'] for q in picked}:
