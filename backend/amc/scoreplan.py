@@ -42,11 +42,50 @@ level from everything before it), and counts what the choices cost: wrong
 answers where the plan said blank, or that the student said were guesses
 (1.5 each against a blank), and banked problems missed (6 a wrong answer, 4.5
 a blank). "Following the plan" is the score with those guesses left blank.
+
+## By subject
+
+A typical #21 is not what turns up on the day: the paper's #21 is a counting
+problem, or a geometry one, and which it is is plain from reading it. So the
+plan is also drawn for each subject (`subject_plan`): the student's level in
+it against their overall one (`subject_levels`, from every answer in it,
+sittings included, each fitted with the overall level as its prior), and so
+each number's zone for a problem in that subject. "Answer counting to #21,
+geometry only to #15" is a plan to sit a paper by; "#20-22: only if sure" is
+not. How often each subject is the problem at each number (`subject_mix`)
+comes from the AMC Guide Mock sets, written in the shape of the real papers,
+and weighs each subject's minutes on the clock and its points in the score
+the plan expects.
+
+A student's subjects are often close to level with each other while their
+topics are not (coordinate geometry and 3D geometry are both geometry), so
+the plan also says how far up the paper each topic with enough answers is
+worth working (`topic_reach`), and the headline names the topics that go
+furthest and stop soonest.
+
+## How sure the score is
+
+What a sitting scores varies for three reasons besides luck on each problem,
+and the chance of reaching the goal (`spread`) counts all three:
+
+* **The level itself.** It is read from the sittings, so a level from one
+  sitting is much less certain than one from five. Its uncertainty is a single
+  sitting's (the problems' luck at that level, and the student's own swing
+  from one sitting to the next), over the number of sittings behind it.
+* **The paper.** Real papers differ from year to year: the same student scores
+  more on an easy one. How much is read from the MAA's results for the recent
+  A and B papers (backend/amc/results.py), at the student's own score.
+* **The day.** With three or more sittings, how much more their scores swing
+  than the problems' luck alone would make them: that swing comes again on
+  the day.
+
+The page shows the range the middle 80% of outcomes fall in, not only a
+single number, and what makes it as wide as it is.
 """
 import math
 from datetime import date
 
-from backend.amc import engine, mockscore, reach, smart
+from backend.amc import catalog, engine, mockscore, reach, results, smart
 from backend.amc import problems as pb
 from backend.amc.scale import SCALE_BY_NUMBER
 
@@ -157,43 +196,162 @@ def standing(hist, level, mocks, today):
     pace = smart.pace_model(hist, practice)
     if projection['score'] is not None:
         theta = _level_for_score(level, projection['score'])
-        return {'theta': theta, 'practice': practice, 'se': max(se, 0.4), 'source': 'sittings',
+        return {'theta': theta, 'practice': practice, 'se': max(se, 0.4), 'practice_se': se, 'source': 'sittings',
                 'sittings': projection['sittings'], 'pace': pace}
-    return {'theta': practice, 'practice': practice, 'se': se, 'source': 'practice', 'sittings': 0, 'pace': pace}
+    return {'theta': practice, 'practice': practice, 'se': se, 'practice_se': se, 'source': 'practice',
+            'sittings': 0, 'pace': pace}
 
 
 # ---------------------------------------------------------------------------
 # The plan
 # ---------------------------------------------------------------------------
+#: The zones a problem is answered in (the rest are left blank, or come last).
+ANSWER = ('bank', 'work', 'sure')
+
+
 def positions(level, theta, practice, pace):
     """Every problem number on a typical paper with its chance, its zone and
     the minutes it is planned to take, the clock applied."""
-    table = SCALE_BY_NUMBER[level]
-    right, blank = worth(level)
     rows = []
-    for number, rating in enumerate(table, start=1):
+    for number, rating in enumerate(SCALE_BY_NUMBER[level], start=1):
         c = smart.chance(theta, rating)
         rows.append({'number': number, 'rating': rating, 'chance': c, 'zone': zone_of(level, c),
-                     'seconds': smart.seconds_for(pace, practice, rating, level)})
-    limit = smart.TIME_LIMIT[level]
-    skip = smart.SKIP_COST[level]
+                     'seconds': smart.seconds_for(pace, practice, rating, level), 'share': 1.0, 'offset': 0.0})
+    _clock(level, rows)
+    return rows
 
-    def answering(r):
-        return r['zone'] in ('bank', 'work', 'sure')
+
+def _clock(level, rows):
+    """What does not fit in the contest's time goes last ('later'), the least
+    paying per minute first. Each row counts its `share` of a problem: a
+    position's subjects share it by how often each is the problem there."""
+    right, blank = worth(level)
+    limit, skip = smart.TIME_LIMIT[level], smart.SKIP_COST[level]
 
     def used():
-        return sum(r['seconds'] if answering(r) else skip for r in rows)
+        return sum(r['share'] * (r['seconds'] if r['zone'] in ANSWER else skip) for r in rows)
 
-    # The clock: what does not fit goes last, the least paying per minute first.
     while used() > limit:
-        left = [r for r in rows if answering(r) and r['zone'] != 'bank']
+        left = [r for r in rows if r['zone'] in ANSWER and r['zone'] != 'bank']
         if not left:
             break
-        out = min(left, key=lambda r: (right * r['chance'] - blank) / r['seconds'])
+        # Of equal pay, the one furthest up the paper: it is reached last anyway.
+        out = min(left, key=lambda r: ((right * r['chance'] - blank) / r['seconds'], -r['number']))
         out['zone'] = 'later'
     for r in rows:
-        r['minutes'] = r['seconds'] / 60 if answering(r) else skip / 60
-    return rows
+        r['minutes'] = (r['seconds'] if r['zone'] in ANSWER else skip) / 60
+
+
+# ---------------------------------------------------------------------------
+# By subject
+# ---------------------------------------------------------------------------
+#: The subjects, in the order the page shows them (catalog.CATEGORIES).
+SUBJECTS = [c['id'] for c in catalog.CATEGORIES]
+SUBJECT_NAME = {c['id']: c['name'] for c in catalog.CATEGORIES}
+#: Numbers in a band, when reading which subjects turn up where.
+BAND = 5
+#: Answers in a subject before its own level is told apart from the overall one on the page.
+SUBJECT_MIN = 8
+_MIX = {}
+
+
+def subject_mix(level):
+    """{number: {subject: share}}: how often each subject is the problem at
+    each number, from the AMC Guide Mock sets (written in the shape of the real
+    papers), counted by band of BAND numbers, with half a problem added to
+    every subject in a band so none is ruled out."""
+    if level not in _MIX:
+        tally = {}
+        for m in catalog.MOCKS:
+            if m['level'] != level or m.get('family') != 'summit':
+                continue
+            for number, pid in enumerate(m['problems'], start=1):
+                p = pb.get(pid)
+                subject = catalog.TOPIC_BY_ID.get(p['topic'], {}).get('category') if p else None
+                if subject:
+                    band = tally.setdefault((number - 1) // BAND, {})
+                    band[subject] = band.get(subject, 0) + 1
+        out = {}
+        for number in range(1, len(SCALE_BY_NUMBER[level]) + 1):
+            raw = {s: tally.get((number - 1) // BAND, {}).get(s, 0) + 0.5 for s in SUBJECTS}
+            total = sum(raw.values())
+            out[number] = {s: v / total for s, v in raw.items()}
+        _MIX[level] = out
+    return _MIX[level]
+
+
+def subject_levels(hist, today):
+    """(practice level, {subject: {'offset', 'answers'}}): each subject's level
+    against the overall practice level, from every first try and retest in it
+    (sittings included), fitted with the overall level as its prior
+    (smart.TOPIC_SD). A subject with fewer than SUBJECT_MIN answers is taken
+    at the overall level: a few answers move a fit further than they tell."""
+    points = smart.ability_points(hist, today)
+    theta = smart.fit([pt[:3] for pt in points])[0]
+    by = {}
+    for rating, ok, w, p in points:
+        subject = catalog.TOPIC_BY_ID.get(p['topic'], {}).get('category')
+        if subject:
+            by.setdefault(subject, []).append((rating, ok, w))
+    out = {}
+    for s in SUBJECTS:
+        pts = by.get(s, [])
+        own = smart.fit(pts, mean=theta, sd=smart.TOPIC_SD)[0] if len(pts) >= SUBJECT_MIN else theta
+        out[s] = {'offset': own - theta, 'answers': len(pts)}
+    return theta, out
+
+
+def subject_plan(level, theta, practice, pace, levels):
+    """Every (number, subject) of a paper with its share of that number, the
+    chance on it at the student's level in the subject, its zone and minutes,
+    the clock applied to the paper as the subjects share it."""
+    mix = subject_mix(level)
+    cells = []
+    for number, rating in enumerate(SCALE_BY_NUMBER[level], start=1):
+        for s in SUBJECTS:
+            off = levels[s]['offset']
+            c = smart.chance(theta + off, rating)
+            cells.append({'number': number, 'subject': s, 'share': mix[number][s], 'rating': rating,
+                          'offset': off, 'chance': c, 'zone': zone_of(level, c),
+                          'seconds': smart.seconds_for(pace, practice + off, rating, level)})
+    _clock(level, cells)
+    return cells
+
+
+def _last(rows, zones):
+    """The last number whose zone is one of `zones`, or 0."""
+    return max((r['number'] for r in rows if r['zone'] in zones), default=0)
+
+
+#: Answers in a topic before the plan says how far up the paper to take it.
+TOPIC_MIN = 8
+
+
+def topic_reach(level, hist, theta, today):
+    """How far up the paper a problem in each topic is worth taking, for the
+    contest's topics with TOPIC_MIN answers or more: [{'id', 'name',
+    'subject', 'offset', 'answers', 'work_to', 'answer_to'}], at the student's
+    level in the topic (backend/amc/reach.py `levels`, as a sitting's review
+    reads it) against the level the plan is drawn at. `work_to` is the last
+    number worth working (bank or work), `answer_to` the last worth an answer
+    at all; read from the chances alone, since the clock is the whole paper's."""
+    practice, by_topic = reach.levels(hist, today)
+    counts = {}
+    for _, _, _, p in smart.ability_points(hist, today):
+        for tid in [p['topic']] + list(p.get('also') or []):
+            counts[tid] = counts.get(tid, 0) + 1
+    table = SCALE_BY_NUMBER[level]
+    out = []
+    for tid, own in by_topic.items():
+        topic = catalog.TOPIC_BY_ID.get(tid)
+        if not topic or level not in topic['levels'] or counts.get(tid, 0) < TOPIC_MIN:
+            continue
+        chances = [smart.chance(theta + own - practice, r) for r in table]
+        out.append({'id': tid, 'name': topic['name'], 'subject': topic['category'],
+                    'offset': round(own - practice, 1), 'answers': counts[tid],
+                    'work_to': max((n for n, c in enumerate(chances, 1) if c >= WORK), default=0),
+                    'answer_to': max((n for n, c in enumerate(chances, 1) if c > LINE[level]), default=0)})
+    return sorted(out, key=lambda t: (-t['work_to'], -t['offset'], t['name']))
 
 
 def stretches(level, rows):
@@ -219,30 +377,141 @@ def stretches(level, rows):
     return out
 
 
-def _distribution(level, rows, theta, se, steps=9):
-    """P(score) when the plan is followed: answered problems are right with
-    their chance, the rest are blanks, theta spread over its uncertainty."""
+def _outcomes(level, rows, t):
+    """Per number, (P right, P blank) when the plan in `rows` is followed by a
+    student at level `t`: a number's rows (one, or one per subject) share it,
+    each answered at its chance or left blank as its zone says."""
+    by = {}
+    for r in rows:
+        pr, pb_ = by.get(r['number'], (0.0, 0.0))
+        if r['zone'] in ANSWER:
+            pr += r['share'] * smart.chance(t + r['offset'], r['rating'])
+        else:
+            pb_ += r['share']
+        by[r['number']] = (pr, pb_)
+    return [by[n] for n in sorted(by)]
+
+
+def _sitting(level, rows, t):
+    """P(score) for one sitting at level `t`: each problem right, blank or
+    wrong, on a lattice of the smallest step (1.5 on the AMC, 1 on the AIME)."""
     right, blank = worth(level)
-    n = len(rows)
+    unit = blank or right
+    r_u, b_u = int(round(right / unit)), int(round(blank / unit))
+    dist = [1.0]
+    for pr, pbk in _outcomes(level, rows, t):
+        pw = max(0.0, 1.0 - pr - pbk)
+        nxt = [0.0] * (len(dist) + r_u)
+        for k, p in enumerate(dist):
+            if p:
+                nxt[k] += p * pw
+                nxt[k + b_u] += p * pbk
+                nxt[k + r_u] += p * pr
+        dist = nxt
+    return {k * unit: p for k, p in enumerate(dist) if p > 1e-12}
+
+
+def _distribution(level, rows, theta, sd, steps=11):
+    """P(score) when the plan is followed, the level spread over `sd` (its own
+    uncertainty, the paper's and the day's: `spread`)."""
+    if sd <= 1e-9:
+        return _sitting(level, rows, theta)
     scores = {}
-    grid = [(-2 + 4 * i / (steps - 1)) for i in range(steps)]
+    grid = [(-2.5 + 5 * i / (steps - 1)) for i in range(steps)]
     weights = [math.exp(-z * z / 2) for z in grid]
     total_w = sum(weights)
     for z, w in zip(grid, weights):
-        t = theta + z * se
-        answered = [smart.chance(t, r['rating']) for r in rows if r['zone'] in ('bank', 'work', 'sure')]
-        dist = [1.0]
-        for c in answered:
-            nxt = [0.0] * (len(dist) + 1)
-            for k, p in enumerate(dist):
-                nxt[k] += p * (1 - c)
-                nxt[k + 1] += p * c
-            dist = nxt
-        blanks = n - len(answered)
-        for k, p in enumerate(dist):
-            s = right * k + blank * blanks
+        for s, p in _sitting(level, rows, theta + z * sd).items():
             scores[s] = scores.get(s, 0.0) + p * w / total_w
     return scores
+
+
+def _mean_var(dist):
+    mean = sum(s * p for s, p in dist.items())
+    return mean, sum((s - mean) ** 2 * p for s, p in dist.items())
+
+
+def _quantile(dist, q):
+    run = 0.0
+    for s in sorted(dist):
+        run += dist[s]
+        if run >= q - 1e-9:
+            return s
+    return max(dist)
+
+
+#: Papers read for how much a paper's difficulty moves a score: the A and B
+#: papers (I and II on the AIME) of this many recent years with MAA figures.
+PAPER_YEARS = 10
+#: The most a student's own swing between sittings is taken to be, in rating points.
+FORM_MAX = 1.5
+_PAPER = {}
+
+
+def paper_spread(level, theta):
+    """How much the paper moves a student at `theta`, as a standard deviation
+    in rating points: on each recent paper with the MAA's figures, the score
+    that reads as their typical one on the latest papers (results.adjusted),
+    and the level that score stands for on a typical paper."""
+    key = (level, round(theta, 1))
+    if key not in _PAPER:
+        typical = smart._expected(theta, level)
+        top = maximum(level)
+        # Only a paper with enough figures to read it by: one the MAA has not
+        # published yet reads as no different, which is not the same thing.
+        papers = sorted((cid for cid, r in results.RESULTS.items()
+                         if catalog.PAST_BY_ID.get(cid, {}).get('level') == level
+                         and sum(1 for k in results.MATCH_KEYS[level] if r.get(k) is not None) >= 3), reverse=True)
+        years = sorted({cid[:4] for cid in papers}, reverse=True)[:PAPER_YEARS]
+        shifts = []
+        for cid in papers:
+            if cid[:4] not in years:
+                continue
+            lo, hi = 0.0, float(top)
+            for _ in range(30):
+                mid = (lo + hi) / 2
+                if results.adjusted(cid, mid) < typical:
+                    lo = mid
+                else:
+                    hi = mid
+            if 0 < hi < top:
+                shifts.append(theta - smart.level_for_score(level, hi))
+        if len(shifts) >= 3:
+            mean = sum(shifts) / len(shifts)
+            _PAPER[key] = math.sqrt(sum((d - mean) ** 2 for d in shifts) / (len(shifts) - 1))
+        else:
+            _PAPER[key] = 0.0
+    return _PAPER[key]
+
+
+def spread(level, rows, theta, practice_se, recent):
+    """{'level', 'paper', 'form', 'total', 'slope', 'sittings'}: the standard
+    deviations, in rating points, of what the next sitting is drawn from, for a
+    plan drawn from `recent` sittings (mockscore.sittings, newest first).
+
+    `slope` is how many points a rating point is worth there, to show each in
+    points. The level's uncertainty is a single sitting's (the problems' luck
+    at that level, plus the day's swing) over the sittings behind it, weighed
+    as the projection weighs them (newest most); never below the practice fit's."""
+    up, down = smart._expected(theta + 0.25, level), smart._expected(theta - 0.25, level)
+    slope = max((up - down) / 0.5, 0.5)
+    _, luck = _mean_var(_sitting(level, rows, theta))
+    paper = paper_spread(level, theta)
+    form = 0.0
+    scores = [s['score'] for s in recent]
+    if len(scores) >= 3:
+        # From one sitting to the next, so a student getting steadily better
+        # does not read as one who swings: half the mean squared step is the
+        # variance of a single sitting, whatever the trend.
+        seen = sum((a - b) ** 2 for a, b in zip(scores, scores[1:])) / (2 * (len(scores) - 1))
+        form = min(FORM_MAX, math.sqrt(max(0.0, seen - luck)) / slope)
+    weights = [mockscore.DECAY ** i for i in range(len(scores))]
+    n_eff = (sum(weights) ** 2 / sum(w * w for w in weights)) if weights else 0
+    single = math.sqrt(luck / slope ** 2 + form ** 2)
+    level_sd = max(practice_se, single / math.sqrt(n_eff)) if n_eff else practice_se
+    total = math.sqrt(level_sd ** 2 + paper ** 2 + form ** 2)
+    return {'level': level_sd, 'paper': paper, 'form': form, 'total': total, 'slope': slope,
+            'sittings': len(scores)}
 
 
 def build(hist, level, goal, mocks, today=None):
@@ -257,33 +526,62 @@ def build(hist, level, goal, mocks, today=None):
     found = standing(hist, level, mocks, today)
     if not found:
         return {**base, 'ready': False, 'answered': len(hist), 'needed': engine.PROJECTION_MIN}
-    rows = positions(level, found['theta'], found['practice'], found['pace'])
+    theta = found['theta']
+    rows = positions(level, theta, found['practice'], found['pace'])
+    # The plan to sit the paper by: each number's zone in each subject.
+    _, levels = subject_levels(hist, today)
+    cells = subject_plan(level, theta, found['practice'], found['pace'], levels)
     right, blank = worth(level)
     aim = base['arithmetic'][0]['right']
     banked = [r['number'] for r in rows if r['zone'] == 'bank']
     worked = [r['number'] for r in rows if r['zone'] in ('bank', 'work')]
-    answered = [r for r in rows if r['zone'] in ('bank', 'work', 'sure')]
     plan = {
         **base, 'ready': True, 'source': found['source'], 'sittings': found['sittings'],
-        'theta': round(found['theta'], 1), 'practice': round(found['practice'], 1),
+        'theta': round(theta, 1), 'practice': round(found['practice'], 1),
         'positions': [{'number': r['number'], 'zone': r['zone'], 'chance': round(r['chance'], 2),
                        'minutes': round(r['minutes'], 1)} for r in rows],
         'stretches': stretches(level, rows),
+        'subjects': [_subject_row(level, s, levels[s], theta, [c for c in cells if c['subject'] == s])
+                     for s in SUBJECTS],
+        # The finer cut: how far up the paper each topic with enough answers goes.
+        'topics': topic_reach(level, hist, theta, today),
+        'work_to': _last(rows, ('bank', 'work')),
         'aim': aim, 'banked': len(banked), 'worked': len(worked),
-        'expected_right': round(sum(r['chance'] for r in answered), 1),
-        'minutes': round(sum(r['minutes'] for r in rows)), 'limit': smart.TIME_LIMIT[level] // 60,
+        # What following the plan by subject takes and expects.
+        'expected_right': round(sum(c['share'] * c['chance'] for c in cells if c['zone'] in ANSWER), 1),
+        'minutes': round(sum(c['share'] * c['minutes'] for c in cells)), 'limit': smart.TIME_LIMIT[level] // 60,
         'pace_answers': found['pace'][2],
     }
     # A score only from a sitting: practice alone is not one (mockscore.py).
     if found['source'] == 'sittings':
-        dist = _distribution(level, rows, found['theta'], found['se'])
+        sp = spread(level, cells, theta, found['practice_se'], mockscore.sittings(mocks, level, today))
+        dist = _distribution(level, cells, theta, sp['total'])
         plan['expected'] = round(sum(s * p for s, p in dist.items()) * 2) / 2
         plan['chance'] = round(sum(p for s, p in dist.items() if s >= goal - 1e-9), 2)
+        plan['range'] = [_quantile(dist, 0.1), _quantile(dist, 0.9)]
+        _, luck = _mean_var(_sitting(level, cells, theta))
+        points = lambda sd: round(sd * sp['slope'] * 2) / 2
+        plan['spread'] = {'luck': round(math.sqrt(luck) * 2) / 2, 'level': points(sp['level']),
+                          'paper': points(sp['paper']), 'form': points(sp['form']) if sp['sittings'] >= 3 else None,
+                          'sittings': sp['sittings']}
         # The same paper answered all the way through: what guessing costs.
-        every = sum(right * smart.chance(found['theta'], r['rating']) for r in rows)
+        every = sum(right * smart.chance(theta, r['rating']) for r in rows)
         plan['answer_all'] = round(every * 2) / 2
     plan['headline'] = _headline(plan)
     return plan
+
+
+def _subject_row(level, subject, found, theta, cells):
+    """One subject's plan for the page: its level against the overall one,
+    each number's zone and chance, the runs of one zone, and how far up the
+    paper it is worked (bank or work) and answered at all."""
+    cells = sorted(cells, key=lambda c: c['number'])
+    return {'id': subject, 'name': SUBJECT_NAME[subject], 'offset': round(found['offset'], 1),
+            'level': round(theta + found['offset'], 1), 'answers': found['answers'],
+            'told': found['answers'] >= SUBJECT_MIN,
+            'cells': [{'number': c['number'], 'zone': c['zone'], 'chance': round(c['chance'], 2)} for c in cells],
+            'stretches': stretches(level, cells),
+            'work_to': _last(cells, ('bank', 'work')), 'answer_to': _last(cells, ANSWER)}
 
 
 def _span(numbers):
@@ -310,7 +608,43 @@ def _headline(plan):
     else:
         second = 'You bank or work {} today, so it takes {} more: the next ones up the paper are the ones to learn.'.format(
             worked, aim - worked)
-    return first + ' ' + second
+    third = _topic_text(plan) or _subject_text(plan)
+    return ' '.join(t for t in (first, second, third) if t)
+
+
+def _topic_text(plan):
+    """Where the topics part ways, in a sentence: the three taken furthest up
+    the paper beyond where a typical problem stops being worth working, and
+    the three that stop soonest; '' without a topic on each side."""
+    topics, at = plan.get('topics') or [], plan.get('work_to') or 0
+    further = [t for t in topics if t['work_to'] > at][:3]
+    sooner = sorted((t for t in topics if t['work_to'] < at), key=lambda t: (t['work_to'], t['offset']))[:3]
+    if not further or not sooner:
+        return ''
+    return 'By topic: work {} through #{}, but {} only through #{}.'.format(
+        _names([t['name'] for t in further]), further[0]['work_to'],
+        _names([t['name'] for t in sooner]), sooner[0]['work_to'])
+
+
+def _subject_text(plan):
+    """Where the subjects part ways, in a sentence: how far up the paper the
+    strongest is worth working, and the weakest; '' when they do not, or too
+    few have answers enough to tell."""
+    told = [s for s in plan.get('subjects') or [] if s['told']]
+    if len(told) < 2:
+        return ''
+    hi, lo = max(s['work_to'] for s in told), min(s['work_to'] for s in told)
+    if hi - lo < 2:
+        return ''
+    strong = _names([s['name'] for s in told if s['work_to'] == hi])
+    weak = _names([s['name'] for s in told if s['work_to'] == lo])
+    if not lo:
+        return 'By subject: work {} through #{}; {} is not yours to work yet.'.format(strong, hi, weak)
+    return 'By subject: work {} through #{}, but {} only through #{}.'.format(strong, hi, weak, lo)
+
+
+def _names(names):
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
 
 
 def brief(plan):

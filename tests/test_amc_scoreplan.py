@@ -243,3 +243,104 @@ def test_the_cover_page_carries_the_plan_in_a_line(client, today, clock):
     cover = client.get('/api/amc/contests/mock-10-6').json()['score_plan']
     assert cover['level'] == 'AMC 10' and cover['stretches'][0]['zone'] == 'bank'
     assert sum(s['to'] - s['from'] + 1 for s in cover['stretches']) == 25
+
+
+# ---------------------------------------------------------------------------
+# By subject and by topic
+# ---------------------------------------------------------------------------
+def test_each_number_is_shared_by_the_subjects_as_the_mock_sets_share_it():
+    for level in ('AMC 10', 'AMC 12', 'AIME'):
+        mix = scoreplan.subject_mix(level)
+        assert sorted(mix) == list(range(1, len(SCALE_BY_NUMBER[level]) + 1))
+        for shares in mix.values():
+            assert set(shares) == set(scoreplan.SUBJECTS) and abs(sum(shares.values()) - 1) < 1e-9
+            assert min(shares.values()) > 0                     # none is ruled out
+
+
+def test_a_strong_subject_is_worked_further_up_the_paper_than_a_weak_one():
+    levels = {s: {'offset': 0.0, 'answers': 40} for s in scoreplan.SUBJECTS}
+    levels['counting']['offset'], levels['geometry']['offset'] = 1.5, -1.5
+    cells = scoreplan.subject_plan('AMC 10', 5.5, 5.5, DEFAULT_PACE, levels)
+    assert len(cells) == 25 * len(scoreplan.SUBJECTS)
+    rows = {s: scoreplan._subject_row('AMC 10', s, levels[s], 5.5, [c for c in cells if c['subject'] == s])
+            for s in scoreplan.SUBJECTS}
+    assert rows['counting']['work_to'] > rows['algebra']['work_to'] > rows['geometry']['work_to']
+    assert [c['number'] for c in rows['geometry']['cells']] == list(range(1, 26))
+    # The clock is the whole paper's, as the subjects share it.
+    assert sum(c['share'] * c['minutes'] for c in cells) <= smart.TIME_LIMIT['AMC 10'] / 60 + 1e-6
+
+
+def test_of_equal_pay_the_clock_moves_the_one_furthest_up_the_paper():
+    rows = [{'number': n, 'zone': 'work', 'chance': 0.5, 'seconds': 2000, 'share': 1.0, 'offset': 0.0}
+            for n in (1, 2, 3)]
+    scoreplan._clock('AMC 10', rows)
+    assert [r['zone'] for r in rows] == ['work', 'work', 'later']
+
+
+def _topic_problems(topic, n):
+    """`n` AMC 10 problems in `topic`, none from the sets `_practice` answers."""
+    found = sorted(p['id'] for p in BY_ID.values() if p['level'] == 'AMC 10' and p['topic'] == topic
+                   and not p['id'].startswith(('mock10-1-', 'mock10-2-')))[:n]
+    assert len(found) == n, (topic, len(found))
+    return found
+
+
+def test_the_plan_says_how_far_up_the_paper_each_topic_goes(client, today, clock):
+    _practice(client)
+    for pid in _topic_problems('probability', 9):
+        client.post('/api/amc/problems/{}/attempt'.format(pid), json={'answer': str(BY_ID[pid]['answer']), 'seconds': 120})
+    for pid in _topic_problems('circles', 9):
+        client.post('/api/amc/problems/{}/attempt'.format(pid), json={'answer': _wrong(pid), 'seconds': 120})
+    plan = client.get('/api/amc/score-plan').json()['plan']
+    topics = {t['id']: t for t in plan['topics']}
+    assert topics['probability']['work_to'] > plan['work_to'] > topics['circles']['work_to']
+    assert all(t['answers'] >= scoreplan.TOPIC_MIN for t in plan['topics'])
+    assert [t['work_to'] for t in plan['topics']] == sorted((t['work_to'] for t in plan['topics']), reverse=True)
+    assert 'By topic: work' in plan['headline'] and 'Probability' in plan['headline']
+    assert {s['id'] for s in plan['subjects']} == set(scoreplan.SUBJECTS)
+
+
+# ---------------------------------------------------------------------------
+# How sure the score is
+# ---------------------------------------------------------------------------
+def _sittings(scores):
+    return [{'score': s} for s in scores]
+
+
+def test_papers_differ_from_year_to_year():
+    for level, theta in (('AMC 10', 5.5), ('AMC 12', 6.5), ('AIME', 7.5)):
+        assert 0.1 < scoreplan.paper_spread(level, theta) < 2.0, level
+
+
+def test_more_sittings_make_the_level_surer_and_a_steady_student_swings_no_more_than_luck():
+    rows = scoreplan.positions('AMC 10', 5.5, 5.5, DEFAULT_PACE)
+    one = scoreplan.spread('AMC 10', rows, 5.5, 0.1, _sittings([96]))
+    five = scoreplan.spread('AMC 10', rows, 5.5, 0.1, _sittings([96, 96, 96, 96, 96]))
+    assert one['level'] > five['level'] > 0.1 and one['form'] == 0 and five['form'] == 0
+    assert five['total'] < one['total']
+    swinging = scoreplan.spread('AMC 10', rows, 5.5, 0.1, _sittings([60, 125, 58, 130, 62]))
+    assert 0 < swinging['form'] <= scoreplan.FORM_MAX and swinging['total'] > five['total']
+    # Getting steadily better is not swinging.
+    rising = scoreplan.spread('AMC 10', rows, 5.5, 0.1, _sittings([110, 104, 98, 92, 86]))
+    assert rising['form'] < swinging['form']
+
+
+def test_a_wider_spread_widens_the_likely_range_but_not_its_middle():
+    rows = scoreplan.positions('AMC 10', 5.5, 5.5, DEFAULT_PACE)
+    sure, unsure = (scoreplan._distribution('AMC 10', rows, 5.5, sd) for sd in (0.0, 1.0))
+    assert abs(sum(sure.values()) - 1) < 1e-9 and abs(sum(unsure.values()) - 1) < 1e-9
+    width = lambda d: scoreplan._quantile(d, 0.9) - scoreplan._quantile(d, 0.1)
+    assert width(unsure) > width(sure)
+    assert abs(scoreplan._mean_var(unsure)[0] - scoreplan._mean_var(sure)[0]) < 3
+
+
+def test_a_sitting_gives_a_likely_range_and_what_makes_it_that_wide(client, today, clock):
+    _practice(client)
+    paper = catalog.MOCK_BY_ID['mock-10-6']['problems']
+    _sit(client, 'mock-10-6', {str(n): str(BY_ID[pid]['answer']) for n, pid in enumerate(paper[:12], start=1)})
+    plan = client.get('/api/amc/score-plan').json()['plan']
+    low, high = plan['range']
+    assert low <= plan['expected'] <= high and high - low >= 15
+    spread = plan['spread']
+    assert spread['sittings'] == 1 and spread['form'] is None
+    assert spread['luck'] > 0 and spread['level'] > 0 and spread['paper'] > 0

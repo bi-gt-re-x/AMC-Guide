@@ -17,8 +17,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorState, Loading } from '@/components';
-import { Empty, PageHeader } from '@/components/Amc/bits';
-import { PlanStrip, span } from '@/components/Amc/ScorePlan';
+import { CategoryDot, Empty, PageHeader } from '@/components/Amc/bits';
+import { PlanStrip, span, zoneLabel } from '@/components/Amc/ScorePlan';
 import { useApi, useDocumentTitle } from '@/hooks';
 import { amc, shortDate, type Level, type ScorePlan as Plan, type ScorePlanPayload } from '@/services/amc';
 import '@/styles/amc.css';
@@ -113,18 +113,25 @@ function Ready({ plan }: { plan: Plan }) {
         {fromSittings && plan.expected != null && (
           <dl className="am-sp-stats">
             <div><dt>Following the plan</dt><dd>≈ {plan.expected}</dd></div>
+            {plan.range && <div><dt>Likely</dt><dd>{plan.range[0]}–{plan.range[1]}</dd></div>}
             <div><dt>Chance of {plan.goal}</dt><dd>{Math.round((plan.chance ?? 0) * 100)}%</dd></div>
             {!aime && plan.answer_all != null && (
               <div><dt>Answering everything</dt><dd>≈ {plan.answer_all}</dd></div>
             )}
           </dl>
         )}
+        {fromSittings && plan.spread && plan.range && (
+          <p className="am-muted am-sp-why">{spreadText(plan, plan.spread)}</p>
+        )}
       </section>
+
+      {(plan.topics?.length ?? 0) > 0 && <TopicLadder plan={plan} />}
+      {(plan.subjects?.length ?? 0) > 0 && <SubjectGrid plan={plan} />}
 
       <section className="am-card" style={{ marginBottom: 16 }}>
         <div className="am-card-head">
           <h2>Your paper</h2>
-          <span className="am-muted" style={{ fontSize: 12 }}>Your chance on each problem of a typical {plan.level}</span>
+          <span className="am-muted" style={{ fontSize: 12 }}>Your chance on a typical problem at each number of the paper</span>
         </div>
         <PlanStrip positions={positions} aime={aime} />
         <ul className="am-sp-stretches">
@@ -153,6 +160,111 @@ function Ready({ plan }: { plan: Plan }) {
           {' '}Expect about {plan.expected_right} right.
         </p>
       </section>
+    </>
+  );
+}
+
+/** Why the likely range is as wide as it is, in a sentence or two. */
+function spreadText(plan: Plan, s: NonNullable<Plan['spread']>) {
+  const n = plan.level === 'AIME' ? 15 : 25;
+  const parts = [
+    `the luck of ${n} problems (±${s.luck})`,
+    `how sure your level is from ${s.sittings === 1 ? 'one sitting' : `${s.sittings} sittings`} (±${s.level})`,
+    `how hard the year’s paper is (±${s.paper})`,
+  ];
+  if (s.form) parts.push(`your own swing from one sitting to the next (±${s.form})`);
+  const last = parts.pop();
+  const day = s.form == null
+    ? ' After three sittings it also counts how much you swing from one to the next.'
+    : s.form === 0 ? ' Your sittings swing no more than the luck of the problems makes them.' : '';
+  return `Eight sittings in ten land in that range. It is that wide because of ${parts.join(', ')} and ${last}.${day}`;
+}
+
+/** How far up the paper each topic is worth working: the topics in rows, furthest first. */
+function TopicLadder({ plan }: { plan: Plan }) {
+  const topics = plan.topics ?? [];
+  const typical = plan.work_to ?? 0;
+  const rows: { to: number; topics: typeof topics }[] = [];
+  for (const t of topics) {
+    const last = rows[rows.length - 1];
+    if (last && last.to === t.work_to) last.topics.push(t);
+    else rows.push({ to: t.work_to, topics: [t] });
+  }
+  return (
+    <section className="am-card" style={{ marginBottom: 16 }}>
+      <div className="am-card-head">
+        <h2>How far to take each topic</h2>
+        <span className="am-muted" style={{ fontSize: 12 }}>The last number worth working out, at your level in it</span>
+      </div>
+      <ol className="am-sp-ladder">
+        {rows.map((r) => (
+          <li key={r.to} className={r.to === typical ? 'is-typical' : r.to > typical ? 'is-further' : 'is-sooner'}>
+            <div className="am-sp-ladder-to">
+              <strong>{r.to ? `Through #${r.to}` : 'Not yet'}</strong>
+              <span className="am-muted">
+                {r.to === typical ? 'as a typical problem' : r.to > typical ? `${r.to - typical} further` : `${typical - r.to} sooner`}
+              </span>
+            </div>
+            <div className="am-sp-ladder-topics">
+              {r.topics.map((t) => (
+                <Link key={t.id} className="am-tag" to={`/topics/${t.id}`}
+                      title={`${t.answers} answers; ${t.offset >= 0 ? '+' : ''}${t.offset} against your overall level. Answer if sure through #${t.answer_to}.`}>
+                  <CategoryDot category={t.subject} />{t.name}
+                </Link>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="am-muted am-sp-foot">
+        On the day, a problem’s topic is plain from reading it. Past the number its row says, answer only if you are
+        sure, or once you have cut it to three choices. Topics with fewer than 8 answers go as a typical problem does.
+      </p>
+    </section>
+  );
+}
+
+/** The paper by subject: each number's zone for a problem in that subject. */
+function SubjectGrid({ plan }: { plan: Plan }) {
+  const aime = plan.level === 'AIME';
+  const subjects = plan.subjects ?? [];
+  const numbers = subjects[0]?.cells.map((c) => c.number) ?? [];
+  return (
+    <section className="am-card" style={{ marginBottom: 16 }}>
+      <div className="am-card-head">
+        <h2>By subject</h2>
+        <span className="am-muted" style={{ fontSize: 12 }}>What to do with each number, by what the problem is about</span>
+      </div>
+      <div className="am-sp-grid" style={{ ['--sp-n' as string]: numbers.length }}>
+        <span className="am-sp-grid-corner" />
+        {numbers.map((n) => <span key={n} className="am-sp-grid-num">{n}</span>)}
+        {subjects.map((s) => <SubjectRow key={s.id} s={s} aime={aime} />)}
+      </div>
+      <ul className="am-sp-legend">
+        {(['bank', 'work', 'sure', 'later', 'skip'] as const).map((z) => (
+          <li key={z}><i className={`am-sp-dot is-${z}`} aria-hidden="true" />{zoneLabel(z, aime)}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function SubjectRow({ s, aime }: { s: NonNullable<Plan['subjects']>[number]; aime: boolean }) {
+  const lean = !s.told ? `${s.answers} answer${s.answers === 1 ? '' : 's'}, so as a typical problem`
+    : s.offset === 0 ? 'at your level' : `${Math.abs(s.offset)} ${s.offset > 0 ? 'above' : 'below'} your level`;
+  return (
+    <>
+      <div className={`am-sp-grid-name${s.told ? '' : ' is-untold'}`}>
+        <span className="am-sp-grid-title"><CategoryDot category={s.id} />{s.name}</span>
+        <span className="am-sp-grid-sub">
+          {s.work_to ? `Work through #${s.work_to}` : 'Nothing to work yet'} ·{' '}
+          <span title="Your level in it against your overall level">{lean}</span>
+        </span>
+      </div>
+      {s.cells.map((c) => (
+        <span key={c.number} className={`am-sp-grid-cell is-${c.zone}`}
+              title={`#${c.number} in ${s.name}: ${zoneLabel(c.zone, aime)}, about ${Math.round(c.chance * 100)}% for you`} />
+      ))}
     </>
   );
 }

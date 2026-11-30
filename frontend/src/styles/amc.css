@@ -2263,11 +2263,11 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-sp-cell { display: grid; justify-items: center; gap: 2px; padding: 8px 0 6px; border-radius: 8px; border-top: 3px solid var(--sp-c); background: var(--sp-soft); min-width: 0; }
 .am-sp-num { font-size: 12px; font-weight: 700; color: var(--am-ink); font-variant-numeric: tabular-nums; }
 .am-sp-pct { font-size: 10px; color: var(--am-muted); font-variant-numeric: tabular-nums; }
-:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-bank { --sp-c: var(--sp-bank); --sp-soft: var(--sp-bank-soft); }
-:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-work { --sp-c: var(--sp-work); --sp-soft: var(--sp-work-soft); }
-:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-sure { --sp-c: var(--sp-sure); --sp-soft: var(--sp-sure-soft); }
-:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-later { --sp-c: var(--sp-later); --sp-soft: var(--sp-later-soft); }
-:is(.am-sp-cell, .am-sp-dot, .am-sp-tag).is-skip { --sp-c: var(--sp-skip); --sp-soft: var(--sp-skip-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag, .am-sp-grid-cell).is-bank { --sp-c: var(--sp-bank); --sp-soft: var(--sp-bank-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag, .am-sp-grid-cell).is-work { --sp-c: var(--sp-work); --sp-soft: var(--sp-work-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag, .am-sp-grid-cell).is-sure { --sp-c: var(--sp-sure); --sp-soft: var(--sp-sure-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag, .am-sp-grid-cell).is-later { --sp-c: var(--sp-later); --sp-soft: var(--sp-later-soft); }
+:is(.am-sp-cell, .am-sp-dot, .am-sp-tag, .am-sp-grid-cell).is-skip { --sp-c: var(--sp-skip); --sp-soft: var(--sp-skip-soft); }
 .am-sp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--sp-c); flex: none; }
 
 .am-sp-stretches { list-style: none; margin: 18px 0 0; padding: 0; display: grid; }
@@ -2278,6 +2278,31 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-sp-means { margin: 4px 0 0; font-size: 14px; line-height: 1.55; color: var(--am-body); }
 .am-sp-stretch-side { display: grid; justify-items: end; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--am-ink); }
 .am-sp-foot { margin: 6px 0 0; font-size: 13px; }
+
+/* Why the likely range is as wide as it is. */
+.am-sp-why { margin: 12px 0 0; font-size: 13px; line-height: 1.55; max-width: 72ch; }
+
+/* How far up the paper each topic is worth working: one row per stopping number. */
+.am-sp-ladder { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
+.am-sp-ladder li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 0 12px 12px; border-top: 1px solid var(--am-line-soft); border-left: 3px solid transparent; }
+.am-sp-ladder li:first-child { border-top: 0; }
+.am-sp-ladder li.is-further { border-left-color: var(--sp-bank); }
+.am-sp-ladder li.is-typical { border-left-color: var(--am-line); }
+.am-sp-ladder li.is-sooner { border-left-color: var(--sp-sure); }
+.am-sp-ladder-to { display: grid; gap: 2px; font-size: 14px; color: var(--am-ink); font-variant-numeric: tabular-nums; }
+.am-sp-ladder-to .am-muted { font-size: 12px; }
+.am-sp-ladder-topics { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The paper by subject: a row of cells per subject under a row of numbers. */
+.am-sp-grid { display: grid; grid-template-columns: minmax(150px, 210px) repeat(var(--sp-n), minmax(0, 1fr)); gap: 4px 3px; align-items: center; margin-top: 4px; }
+.am-sp-grid-num { font-size: 10px; text-align: center; color: var(--am-muted); font-variant-numeric: tabular-nums; }
+.am-sp-grid-name { display: grid; gap: 1px; padding-right: 10px; min-width: 0; }
+.am-sp-grid-title { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--am-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.am-sp-grid-sub { font-size: 11px; color: var(--am-muted); font-variant-numeric: tabular-nums; }
+.am-sp-grid-name.is-untold .am-sp-grid-title { color: var(--am-muted); font-weight: 500; }
+.am-sp-grid-cell { height: 26px; border-radius: 5px; border-top: 3px solid var(--sp-c); background: var(--sp-soft); min-width: 0; }
+.am-sp-legend { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--am-body); }
+.am-sp-legend li { display: inline-flex; align-items: center; gap: 6px; }
 
 .am-sp-table { margin-top: 2px; }
 .am-sp-rules { margin: 0; padding-left: 20px; display: grid; gap: 10px; font-size: 14px; line-height: 1.55; color: var(--am-body); }
@@ -2309,6 +2334,12 @@ a.am-take:hover { border-color: var(--am-sage); }
     .am-sp-strip:has(> li:nth-child(15):last-child) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
     .am-sp-cell { padding: 6px 0 4px; border-radius: 6px; }
     .am-sp-pct { font-size: 9px; }
+    /* The subject grid: each subject's name above its row of cells. */
+    .am-sp-grid { grid-template-columns: repeat(var(--sp-n), minmax(0, 1fr)); gap: 3px 2px; }
+    .am-sp-grid-corner { display: none; }
+    .am-sp-grid-name { grid-column: 1 / -1; padding: 6px 0 0; }
+    .am-sp-grid-cell { height: 18px; border-radius: 3px; border-top-width: 2px; }
+    .am-sp-ladder li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .am-sp-headline { font-size: 18px; }
     .am-sp-stats { gap: var(--space-2) var(--space-6); }
     .am-sp-stats dd { font-size: 22px; }

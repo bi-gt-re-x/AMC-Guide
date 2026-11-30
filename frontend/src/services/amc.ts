@@ -1162,11 +1162,46 @@ export interface ScorePlan {
   minutes?: number;
   limit?: number;
   pace_answers?: number;
+  /** The plan by subject: each number's zone for a problem in that subject, at the level in it. */
+  subjects?: PlanSubject[];
+  /** How far up the paper each topic with enough answers is worth working, furthest first. */
+  topics?: PlanTopic[];
+  /** The last number a typical problem is worth working (bank or work), to read `topics` against. */
+  work_to?: number;
   /** Only from a sitting: what following the plan scores, and its chance of the goal. */
   expected?: number;
   chance?: number;
+  /** Only from a sitting: the middle 80% of outcomes, low to high. */
+  range?: [number, number];
+  /** Only from a sitting: what makes the range as wide as it is, each in points (one standard deviation). */
+  spread?: { luck: number; level: number; paper: number; form: number | null; sittings: number };
   answer_all?: number;
   headline?: string;
+}
+
+export interface PlanSubject {
+  id: CategoryId;
+  name: string;
+  /** The level in the subject against the overall one, in rating points. */
+  offset: number;
+  level: number;
+  answers: number;
+  /** Enough answers to tell this subject's level apart from the overall one. */
+  told: boolean;
+  cells: { number: number; zone: PlanZone; chance: number }[];
+  stretches: PlanStretch[];
+  work_to: number;
+  answer_to: number;
+}
+
+export interface PlanTopic {
+  id: string;
+  name: string;
+  subject: CategoryId;
+  offset: number;
+  answers: number;
+  work_to: number;
+  answer_to: number;
 }
 
 /** A timed sitting against the plan the student had that day. */
