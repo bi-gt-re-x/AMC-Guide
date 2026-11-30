@@ -439,9 +439,12 @@ export interface PlanBlock {
   count?: number;
   mode?: StudyMode;
   topic?: string;
-  /** The topic's name, for a set or its key ideas. */
+  /** The topic's name, for a set or its key ideas; the paper's, for a mock. */
   name?: string;
   done?: boolean;
+  /** A mock's paper: its contest id, and whether it is an official one. */
+  contest?: string;
+  official?: boolean;
 }
 
 export interface PlanDay {
@@ -1259,6 +1262,8 @@ export interface PlanDetails {
   subject_notes?: Partial<Record<CategoryId, string>>;
   resources?: string;
   notes?: string;
+  /** Read-only: the answers filled in from the account's record, and where each came from. */
+  filled?: Partial<Record<'last_score' | 'experience' | 'days_per_week' | 'subjects' | 'strong' | 'weak', string>>;
 }
 
 export interface PlanSettings {

@@ -572,11 +572,75 @@ function DayRow({ d, active }: { d: PlanDay; active: PracticeSetState | null }) 
   );
 }
 
+/**
+ * This week, day by day: the top of the plan. Seven columns, Monday first,
+ * each with what the day holds; a mock day names the paper, official or an
+ * AMC Guide mock, sat here on the clock.
+ */
+function ThisWeek({ w, total }: { w: PlanWeek; total: number }) {
+  const days = w.days ?? [];
+  const active = activePracticeSet();
+  const study = days.filter((d) => !d.rest);
+  const mocks = days.flatMap((d) => d.blocks.filter((b) => b.kind === 'mock'));
+  return (
+    <section className="am-card am-wk" aria-label="This week, day by day">
+      <div className="am-wk-head">
+        <div>
+          <p className="am-wk-kicker">This week · Week {w.number} of {total} · {w.phase}</p>
+          <h2 className="am-wk-title">{shortDate(w.start)} – {shortDate(w.end)}</h2>
+        </div>
+        <dl className="am-wk-facts">
+          <div><dt>Study days</dt><dd>{study.length} · {hours(study.reduce((n, d) => n + d.minutes, 0))}</dd></div>
+          <div><dt>Problems</dt><dd>{w.answered ?? 0} of {w.problems}</dd></div>
+          {mocks.length > 0 && (
+            <div><dt>{mocks.length > 1 ? 'Mocks' : 'Mock'}</dt><dd>{mocks.filter((b) => b.done).length} of {mocks.length} sat</dd></div>
+          )}
+        </dl>
+      </div>
+      <ol className="am-wk-grid">
+        {days.map((d) => (
+          <li key={d.date} className={`am-wk-day${d.today ? ' is-today' : ''}${d.past ? ' is-past' : ''}${d.rest ? ' is-rest' : ''}`}>
+            <div className="am-wk-day-head">
+              <strong>{d.weekday}</strong>
+              <span>{d.today ? 'Today' : shortDate(d.date)}</span>
+              {!d.rest && <span className="am-wk-day-min">{hours(d.minutes)}</span>}
+            </div>
+            {d.rest ? <p className="am-wk-rest">Rest</p> : (
+              <ul className="am-wk-blocks">
+                {d.blocks.map((b, i) => <WeekBlock key={i} b={b} active={d.today && isActiveSetLink(b.to, active)} />)}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function WeekBlock({ b, active }: { b: PlanBlock; active: boolean }) {
+  const kind = b.kind === 'practice' ? b.mode ?? 'practice' : b.kind;
+  const mock = b.kind === 'mock';
+  const meta = [b.count && b.kind !== 'review' ? `${b.count} problems` : null, hours(b.minutes)].filter(Boolean).join(' · ');
+  return (
+    <li>
+      <Link className={`am-wk-block is-${kind}${b.done ? ' is-done' : ''}${active ? ' is-active' : ''}`} to={b.to} title={b.detail}>
+        <span className="am-wk-block-kind">
+          {mock ? (b.official ? 'Official mock' : 'Mock contest') : PILL_KIND[kind] ?? 'Set'}
+          {b.done && <span aria-label="done"> ✓</span>}
+          {active && <span className="am-wk-block-now"> · in progress</span>}
+        </span>
+        <span className="am-wk-block-name">{b.name ?? b.label}</span>
+        <span className="am-wk-block-meta">{meta}</span>
+      </Link>
+    </li>
+  );
+}
+
 function WeekRow({ w }: { w: PlanWeek }) {
   const tracked = w.answered !== undefined && w.problems > 0;
   const days = w.past ? [] : w.days ?? [];
-  // This week's days show; the weeks ahead open on request.
-  const [open, setOpen] = useState(w.current);
+  // This week's days are at the top of the page; any week's open on request.
+  const [open, setOpen] = useState(false);
   const studyDays = days.filter((d) => !d.rest);
   // The set left part way, highlighted where today's plan has it.
   const active = w.current ? activePracticeSet() : null;
@@ -619,6 +683,39 @@ function WeekRow({ w }: { w: PlanWeek }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** The next plan's form, from one that is over: the same contest and hours,
+ * the next contest date, and what the student said that is not about their
+ * level (grade, days a week, resources, notes). Where they start is left
+ * blank, to be filled from their record. */
+function nextFrom(plan: NonNullable<PlanPayload['plan']>, defaults: PlanPayload['defaults']) {
+  const d = plan.details ?? {};
+  return {
+    ...plan,
+    exam_date: defaults.dates[plan.target],
+    details: { grade: d.grade, days_per_week: d.days_per_week, resources: d.resources, notes: d.notes },
+  };
+}
+
+const FILLED_LABEL: Record<string, string> = {
+  last_score: 'Last score', experience: 'Experience', days_per_week: 'Days a week',
+  subjects: 'Subjects', strong: 'Strong topics', weak: 'Weak topics',
+};
+
+/** Which of the plan's answers were filled in from the record, and from what. */
+function FilledNote({ details }: { details?: PlanDetails }) {
+  const filled = Object.entries(details?.filled ?? {});
+  if (!filled.length) return null;
+  return (
+    <p className="am-muted am-filled-note">
+      Filled in from your record since you joined:{' '}
+      {filled.map(([k, how], i) => (
+        <span key={k}>{i ? '; ' : ''}<strong>{FILLED_LABEL[k] ?? k}</strong>
+          {k === 'last_score' && details?.last_score != null ? ` ${details.last_score}` : ''} ({how})</span>
+      ))}. Edit the plan to change any of them.
+    </p>
   );
 }
 
@@ -766,6 +863,8 @@ export default function StudyPlan() {
   const { notify, confirm } = useNotice();
   const [payload, setPayload] = useState<PlanPayload | null>(null);
   const [editing, setEditing] = useState(false);
+  // Making the next plan after one is over, rather than editing this one.
+  const [next, setNext] = useState(false);
   const [coaching, setCoaching] = useState(false);
   const [coachError, setCoachError] = useState('');
   useEffect(() => {
@@ -796,23 +895,33 @@ export default function StudyPlan() {
 
   const { plan } = payload;
   if (!plan || editing) {
+    const fresh = !plan || next;
     return (
       <div className="amc-page">
         <PageHeader title="Study Plan">
           <p>A week-by-week plan to contest day, weakest topics first.</p>
+          {fresh && (
+            <p className="am-muted" style={{ fontSize: 14 }}>
+              {next ? 'Your last plan is over, so this one starts today. ' : ''}
+              Anything about where you start that you leave blank (your last score, how you feel about each subject,
+              your strong and weak topics, how many days a week you study) is filled in from your answers and scores
+              since you joined.
+            </p>
+          )}
         </PageHeader>
         <div style={{ maxWidth: 980 }}>
           <PlanForm
-            initial={plan}
+            initial={plan && next ? nextFrom(plan, payload.defaults) : plan}
             defaults={payload.defaults}
             onSaved={(p) => {
               setPayload(p);
               setEditing(false);
+              setNext(false);
               // A new plan, or one without the coach's yet, gets written
               // straight away; an edited one is rewritten on request.
               if (p.ai.available && !p.plan?.coach) void runCoach({});
             }}
-            onCancel={plan ? () => setEditing(false) : undefined}
+            onCancel={plan ? () => { setEditing(false); setNext(false); } : undefined}
           />
         </div>
       </div>
@@ -876,6 +985,25 @@ export default function StudyPlan() {
           Goal {plan.goal_score} on the {plan.target}, with {plan.hours} hour{plan.hours === 1 ? '' : 's'} a week.
         </p>
       </PageHeader>
+
+      {plan.days_left < 0 && (
+        <section className="am-card am-plan-over" style={{ marginBottom: 16 }}>
+          <div>
+            <h2>Your plan for the {plan.target} on {shortDate(plan.exam_date)} is over</h2>
+            <p className="am-muted">
+              Make the next one. Whatever you leave blank about where you start is filled in from your answers and
+              scores since you joined.
+            </p>
+          </div>
+          <button type="button" className="am-btn am-btn-primary" onClick={() => { setNext(true); setEditing(true); }}>
+            Make your next plan
+          </button>
+        </section>
+      )}
+
+      {current?.days?.length ? <div style={{ marginBottom: 16 }}><ThisWeek w={current} total={weeks.length} /></div> : null}
+
+      <FilledNote details={plan.details} />
 
       <div style={{ marginBottom: 16 }}><NowCard payload={payload} weeks={weeks} practice={practice} /></div>
 

@@ -564,7 +564,88 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
         if w['phase'] != 'Taper':
             w['problems'] = sum(b.get('count', 0) for d in w['days'] for b in d['blocks']
                                 if b['kind'] in ('practice', 'challenge'))
+    _assign_papers(weeks, level, mocks_taken, settings.get('sat_papers') or set(), today)
     return weeks
+
+
+# ---------------------------------------------------------------------------
+# Which paper each mock is
+# ---------------------------------------------------------------------------
+#: The newest official papers, kept for the plan's last mocks (the double-mock
+#: weeks before the taper): the closest to what the contest will be, so the
+#: most telling just before it.
+NEWEST_KEPT = 6
+
+
+def _paper(contest_id, name, official, ready):
+    if not official:
+        detail = 'An AMC Guide mock, timed and graded here, as on the day.'
+    elif ready:
+        detail = 'An official paper, timed and graded here, as on the day.'
+    else:
+        detail = 'An official paper: bring it in on its page to sit it here, or sit it on paper and log your score.'
+    return {'contest': contest_id, 'name': name, 'official': official, 'detail': detail,
+            'to': '/contests/{}{}'.format(contest_id, '/take' if ready else '')}
+
+
+def mock_papers(level, sat):
+    """The papers a plan's mocks are sat on, in the order it deals them, none
+    already sat or logged (`sat`, contest ids): the Step warm-up first, then
+    AMC Guide mock sets and official papers taken in turn (the official ones
+    oldest first), and then official papers that still have to be brought in
+    or sat on paper. Returns (that queue, the NEWEST_KEPT newest official
+    papers the site can grade, held out of it for the plan's last mocks)."""
+    from backend.amc import official
+    imported = official.imported_contests()
+    past = sorted((c for c in catalog.PAST if c['level'] == level and c['id'] not in sat),
+                  key=lambda c: (c['year'], c.get('season') == 'fall', c.get('paper') or ''))
+    ready = [c for c in past if imported.get(c['id'], 0) >= c['count']]
+    waiting = [c for c in past if c not in ready]
+    ours = [_paper(m['id'], m['name'], False, True) for m in catalog.MOCKS
+            if m['level'] == level and m['id'] not in sat]
+    keep = ready[-NEWEST_KEPT:] if len(ready) > NEWEST_KEPT else []
+    real = [_paper(c['id'], c['name'], True, True) for c in ready if c not in keep]
+    queue = ours[:1]
+    rest_ours = ours[1:]
+    while rest_ours or real:
+        if rest_ours:
+            queue.append(rest_ours.pop(0))
+        if real:
+            queue.append(real.pop(0))
+    # Still to come in: after every paper that can be sat here.
+    queue += [_paper(c['id'], c['name'], True, False) for c in waiting]
+    return queue, [_paper(c['id'], c['name'], True, True) for c in keep]
+
+
+def _assign_papers(weeks, level, taken, sat, today):
+    """Name the paper of each mock from this week on: one sat this week is the
+    one sat; each still to come takes the next of `mock_papers`."""
+    sat = set(sat) | {m['contest_id'] for m in taken if m.get('contest_id')}
+    queue, newest = mock_papers(level, sat)
+    # The newest papers take the last slots however many there are; the rest
+    # are dealt in order before them.
+    slots = sum(1 for w in weeks if not w['past']
+                for d in w['days'] for b in d['blocks'] if b['kind'] == 'mock' and not b.get('done'))
+    last = newest[-slots:] if slots else []
+    queue = queue[:max(0, slots - len(last))] + last
+    for w in weeks:
+        if w['past']:
+            continue
+        this_week = [m for m in sorted(taken, key=lambda m: m['at'])
+                     if w['start'] <= m['at'][:10] <= w['end'] and m.get('contest_id')]
+        blocks = [b for d in w['days'] for b in d['blocks'] if b['kind'] == 'mock']
+        for i, b in enumerate(blocks):
+            if b.get('done') and i < len(this_week):  # sat: the paper it was
+                c = this_week[i]['contest_id']
+                found = catalog.MOCK_BY_ID.get(c) or catalog.PAST_BY_ID.get(c) or {}
+                paper = _paper(c, found.get('name') or c, c in catalog.PAST_BY_ID, True)
+                paper['to'] = '/mocks/{}'.format(this_week[i]['id']) if this_week[i].get('id') else paper['to']
+            elif queue:
+                paper = queue.pop(0)
+            else:
+                continue
+            prefix = 'Timed mock {} of {}'.format(i + 1, len(blocks)) if len(blocks) > 1 else 'Timed mock'
+            b.update(paper, label='{}: {}'.format(prefix, paper['name']))
 
 
 # ---------------------------------------------------------------------------
@@ -745,8 +826,6 @@ def week_days(week, weekdays, minutes, level, today):
                 if b['kind'] == 'mock':
                     # The week's first mock is done once one is sat, the second once two are.
                     b['done'] = sat > mocks_on.index(d)
-                    if len(mocks_on) > 1:
-                        b['label'] = 'Timed mock {} of {}: a full {}'.format(mocks_on.index(d) + 1, len(mocks_on), level)
             if topic and d not in mocks_on:
                 met.add(topic['id'])
                 k += 1
@@ -944,8 +1023,7 @@ def _day_items(settings, week, day, due_count, today, checks, practiced_today, r
                           'to': b['to'], 'auto': False, 'mode': b.get('mode', 'practice'),
                           'progress': min(done, b['count']), 'goal': b['count']})
         elif b['kind'] == 'mock':
-            two = (week.get('mocks') or 0) > 1
-            items.append({'key': key('mock'), 'label': b['label'] if two else 'Timed mock: this week’s {}'.format(level),
+            items.append({'key': key('mock'), 'label': b['label'],
                           'detail': b['detail'], 'minutes': b['minutes'], 'to': b['to'], 'auto': False})
         else:
             items.append({'key': key('read' if b['to'].startswith('/topics/') else 'formulas'), 'label': b['label'],

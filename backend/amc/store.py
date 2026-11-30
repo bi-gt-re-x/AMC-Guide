@@ -310,16 +310,18 @@ def plan(user):
     return row
 
 
-def save_plan(user, target, exam_date, goal_score, hours, checks, details=None):
+def save_plan(user, target, exam_date, goal_score, hours, checks, details=None, fresh=False):
     """Write the plan's settings. The coach's plan is kept unless the contest
     changed, in which case it no longer fits and is dropped, and so are the
-    weeks kept: they were another contest's topics."""
+    weeks kept: they were another contest's topics. `fresh` is the next plan
+    after one that is over: it starts today, with none of the old one's coach
+    or kept weeks."""
     now = _now()
     existing = plan(user)
-    created = existing['created_at'] if existing else now
+    created = existing['created_at'] if existing and not fresh else now
     if details is None:
         details = existing['details'] if existing else {}
-    keep = existing and existing['target'] == target
+    keep = existing and existing['target'] == target and not fresh
     coach = json.dumps(existing['coach']) if keep and existing['coach'] else ''
     statements = [
         ('DELETE FROM amc_plans WHERE user_id = ?', (user,)),

@@ -27,7 +27,10 @@ def build(plan, today, attempts, reviews, hist, tstats, every_score):
                                     {**plan['details'], '_exam': plan['exam_date']}, today)
     # How often the plan has been kept sizes the days ahead.
     kept = consistency.read(plan, attempts, today)
-    weeks = engine.plan_weeks({**plan, 'load': kept['load']}, tstats, mocks, today, study['topics'], start['stage'])
+    # Every paper sat or logged, so the plan's mocks are on papers not met yet.
+    sat = {m['contest_id'] for m in every_score if m.get('contest_id')}
+    weeks = engine.plan_weeks({**plan, 'load': kept['load'], 'sat_papers': sat}, tstats, mocks, today,
+                              study['topics'], start['stage'])
     # This week's focus is kept as it now stands, so that once the week is
     # over the weeks after carry on from where it left off (engine.plan_weeks).
     # The page, the dashboard and the bell all build here; written only when

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from backend.amc import catalog, coach, engine, insights, misses, mockscore, planning, practice, results, store, weak
-from backend.amc import official, placement, plan_view, reach, scoreplan, setreport, smart
+from backend.amc import intake, official, placement, plan_view, reach, scoreplan, setreport, smart
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
 from backend.api.guard import current_username
@@ -1554,9 +1554,25 @@ def save_plan(body: PlanBody, username: str = Depends(current_username)):
         return fail('A {} goal is between 0 and {}.'.format(body.target, top))
     hours = max(1, min(40, int(body.hours)))
     existing = store.plan(username)
-    store.save_plan(username, body.target, exam.isoformat(), body.goal_score, hours,
-                    existing['checks'] if existing else {},
-                    _details(body.details) if body.details is not None else None)
+    given = _details(body.details) if body.details is not None else None
+    # The plan before is over once its contest has been: this one is the next,
+    # started afresh (its weeks from today, no coach's plan, no ticks), and
+    # like any new plan its blanks are filled from every answer and score
+    # since the account was made (backend/amc/intake.py).
+    over = bool(existing) and existing['exam_date'] < _today().isoformat()
+    if not existing or over:
+        attempts, _, hist, _ = _context(username)
+        details, _ = intake.fill(given or {}, body.target, attempts, hist, store.mocks(username), _today(),
+                                 existing)
+        store.save_plan(username, body.target, exam.isoformat(), body.goal_score, hours, {}, details, fresh=over)
+        return _plan_payload(username)
+    if given is not None:
+        # A filled-in answer left as it was still says where it came from.
+        was = existing['details']
+        kept = {k: how for k, how in (was.get('filled') or {}).items() if given.get(k) == was.get(k)}
+        if kept:
+            given['filled'] = kept
+    store.save_plan(username, body.target, exam.isoformat(), body.goal_score, hours, existing['checks'], given)
     return _plan_payload(username)
 
 

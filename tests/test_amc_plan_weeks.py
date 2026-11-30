@@ -160,8 +160,9 @@ def test_two_mocks_a_week_each_have_a_day_and_are_done_in_turn():
     assert week['mocks'] == 2
     days = [d for d in week['days'] if any(b['kind'] == 'mock' for b in d['blocks'])]
     assert [d['weekday'] for d in days] == ['Thu', 'Sun']
-    labels = [b['label'] for d in days for b in d['blocks'] if b['kind'] == 'mock']
-    assert labels == ['Timed mock 1 of 2: a full AMC 10', 'Timed mock 2 of 2: a full AMC 10']
+    papers = [b for d in days for b in d['blocks'] if b['kind'] == 'mock']
+    assert [b['label'].split(':')[0] for b in papers] == ['Timed mock 1 of 2', 'Timed mock 2 of 2']
+    assert papers[0]['contest'] != papers[1]['contest']                 # two different papers
     # One sat on the Thursday: the first is done, the second still to come.
     sat = [{'at': days[0]['date'] + 'T18:00:00'}]
     weeks = engine.plan_weeks(settings, tstats, sat, made)
@@ -171,7 +172,7 @@ def test_two_mocks_a_week_each_have_a_day_and_are_done_in_turn():
     assert [b['done'] for b in blocks] == [True, False]
     sunday = date.fromisoformat(days[1]['date'])
     item = next(i for i in engine.today_items(settings, weeks, 0, sunday, {}, set()) if i['key'] == 'mock')
-    assert not item['done'] and item['label'] == 'Timed mock 2 of 2: a full AMC 10'
+    assert not item['done'] and item['label'].startswith('Timed mock 2 of 2: ')
     # None sat by the Saturday: the first is still on, once its day has gone.
     saturday = sunday - timedelta(days=1)
     unsat = engine.plan_weeks(settings, tstats, [], made)

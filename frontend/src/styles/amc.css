@@ -2218,6 +2218,68 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-set-pill.is-active { border-color: var(--am-sage); background: var(--am-card); box-shadow: 0 0 0 2px color-mix(in srgb, var(--am-sage) 35%, transparent); }
 .am-set-pill-now { display: inline-flex; align-items: center; gap: 4px; color: var(--am-sage); font-weight: 600; font-size: 11px; }
 .am-set-pill-now::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--am-sage); }
+
+/* A plan that is over, and what of a plan was filled in from the record. */
+.am-plan-over { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; border-color: var(--am-sage); }
+.am-plan-over h2 { margin: 0 0 4px; font-size: 17px; }
+.am-plan-over p { margin: 0; font-size: 14px; }
+.am-filled-note { margin: 0 0 16px; font-size: 13px; line-height: 1.55; }
+.am-filled-note strong { color: var(--am-ink); font-weight: 600; }
+
+/* This week, day by day: the top of the study plan (pages/amc/StudyPlan.tsx ThisWeek). */
+.am-wk-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.am-wk-kicker { margin: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--am-muted); }
+.am-wk-title { margin: 4px 0 0; font-family: var(--am-serif); font-size: 22px; font-weight: 500; color: var(--am-ink); }
+.am-wk-facts { display: flex; gap: var(--space-6); margin: 0; }
+.am-wk-facts dt { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--am-muted); }
+.am-wk-facts dd { margin: 2px 0 0; font-size: 14px; color: var(--am-ink); font-variant-numeric: tabular-nums; }
+.am-wk-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.am-wk-day { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--am-line-soft); border-radius: 12px; background: var(--am-card); }
+.am-wk-day.is-today { border-color: var(--am-sage); box-shadow: 0 0 0 1px var(--am-sage); background: color-mix(in srgb, var(--am-sage) 6%, var(--am-card)); }
+.am-wk-day.is-past { opacity: .55; }
+.am-wk-day.is-rest { background: transparent; border-style: dashed; }
+.am-wk-day-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.am-wk-day-head strong { color: var(--am-ink); font-weight: 600; }
+.am-wk-day-head span { color: var(--am-muted); font-size: 12px; }
+.am-wk-day.is-today .am-wk-day-head span:first-of-type { color: var(--am-sage); font-weight: 600; }
+.am-wk-day-min { margin-left: auto; font-variant-numeric: tabular-nums; }
+.am-wk-rest { margin: 0; color: var(--am-faint); font-size: 12px; }
+.am-wk-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.am-wk-block { --pill: var(--am-slate); display: grid; gap: 1px; padding: 7px 8px; border-radius: 8px; border-left: 3px solid var(--pill);
+    background: color-mix(in srgb, var(--pill) 8%, var(--am-card)); text-decoration: none; min-width: 0; }
+.am-wk-block:hover { background: color-mix(in srgb, var(--pill) 16%, var(--am-card)); }
+.am-wk-block-kind { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--pill) 75%, var(--am-ink)); }
+.am-wk-block-name { font-size: 13px; color: var(--am-ink); line-height: 1.3; overflow-wrap: anywhere; }
+.am-wk-block-meta { font-size: 11px; color: var(--am-muted); font-variant-numeric: tabular-nums; }
+.am-wk-block-now { color: var(--am-sage); text-transform: none; letter-spacing: 0; }
+.am-wk-block.is-review, .am-wk-block.is-spaced { --pill: var(--am-slate); }
+.am-wk-block.is-learn, .am-wk-block.is-read { --pill: var(--am-blue); }
+.am-wk-block.is-accuracy { --pill: var(--am-amber); }
+.am-wk-block.is-timed { --pill: var(--am-rose); }
+.am-wk-block.is-mixed { --pill: var(--am-green); }
+.am-wk-block.is-practice { --pill: var(--am-sage); }
+.am-wk-block.is-challenge { --pill: var(--am-ink); }
+/* A mock is the day: it stands out from the sets around it. */
+.am-wk-block.is-mock { --pill: var(--am-ink); padding: 10px; background: var(--am-ink); border-left-color: var(--am-ink); }
+.am-wk-block.is-mock .am-wk-block-kind, .am-wk-block.is-mock .am-wk-block-meta { color: color-mix(in srgb, var(--am-card) 75%, transparent); }
+.am-wk-block.is-mock .am-wk-block-name { color: var(--am-card); font-weight: 600; }
+.am-wk-block.is-mock:hover { background: color-mix(in srgb, var(--am-ink) 88%, var(--am-card)); }
+.am-wk-block.is-done { opacity: .55; }
+.am-wk-block.is-done .am-wk-block-name { text-decoration: line-through; }
+.am-wk-block.is-active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--am-sage) 45%, transparent); }
+@media (max-width: 1100px) {
+    /* Too narrow for seven columns: each day a row, its blocks across it. */
+    .am-wk-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .am-wk-day { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: start; }
+    .am-wk-day-head { flex-direction: column; gap: 2px; }
+    .am-wk-day-min { margin-left: 0; }
+    .am-wk-blocks { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+}
+@media (max-width: 640px) {
+    .am-wk-day { grid-template-columns: minmax(0, 1fr); }
+    .am-wk-day-head { flex-direction: row; }
+    .am-wk-facts { gap: var(--space-4); }
+}
 @media (max-width: 640px) {
   .am-day { grid-template-columns: minmax(0, 1fr) auto; }
   .am-day-pills { grid-column: 1 / -1; order: 3; }
