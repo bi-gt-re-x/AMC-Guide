@@ -94,8 +94,9 @@ export interface ReviewItem extends ProblemSummary {
 
 /**
  * Where a problem sits against the account's level, on the 1-12 scale
- * (backend/amc/reach.py). `out_of_reach` offers "Too challenging?"; a problem
- * on hold comes back once `level` reaches `returns_at`.
+ * (backend/amc/reach.py). `out_of_reach` offers "Too challenging?". A problem
+ * on hold rated above the level comes back once `level` reaches `returns_at`;
+ * one rated at or below it comes back after `returns_in_days`, on `returns_on`.
  */
 export interface Reach {
   level: number;
@@ -103,6 +104,17 @@ export interface Reach {
   near: number;
   out_of_reach: boolean;
   returns_at: number | null;
+  returns_in_days?: number | null;
+  returns_on?: string | null;
+}
+
+/** When a problem on hold comes back, in a few words: "in 9 days (Dec 10)", or "when your level reaches about 6.3". */
+export function holdReturn(r: Reach): string {
+  if (r.returns_at != null) return `when your level here reaches about ${r.returns_at}`;
+  if (r.returns_in_days != null) {
+    return `in ${r.returns_in_days} days${r.returns_on ? ` (${shortDate(r.returns_on)})` : ''}`;
+  }
+  return 'later';
 }
 
 export interface Category {

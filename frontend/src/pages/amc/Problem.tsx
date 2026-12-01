@@ -37,7 +37,7 @@ import { useApi, useDocumentTitle, usePageSwap } from '@/hooks';
 import { useAmcSummary } from '@/hooks/useAmcSummary';
 import { SettingsContext } from '@/context/contexts';
 import {
-  amc, announceAmcChanged, shortDate, type AttemptReply, type MissState, type Problem as ProblemData,
+  amc, announceAmcChanged, holdReturn, shortDate, type AttemptReply, type MissState, type Problem as ProblemData,
 } from '@/services/amc';
 import { activePracticeSet, practiceSetHome, readPracticeSet, updatePracticeSet } from './practiceSetStore';
 import { readWeakRun, readWeakSet, setWeakRun } from './weakSet';
@@ -131,7 +131,13 @@ export default function Problem() {
   // each answer), unless Settings says to practise without it.
   const rating = useAmcSummary()?.rating;
   const showRating = useContext(SettingsContext)?.prefs.show_set_rating ?? true;
-  const { data, error, loading, refreshing, reload } = useApi(() => amc.problem(problemId, walk), [problemId, walkQuery]);
+  // Inside any set, the server is told so (and which stored set run): it then
+  // sends nothing of an earlier try, not the key, the solution, the answers
+  // given or the review note, only what was answered in this run.
+  const setRunId = walking?.run ?? '';
+  const { data, error, loading, refreshing, reload } = useApi(
+    () => amc.problem(problemId, walking ? { ...walk, fresh: '1', run: setRunId } : walk),
+    [problemId, walkQuery, walking ? 1 : 0, setRunId]);
   // One problem to the next: the last one dims, then this one arrives (hooks/usePageSwap).
   const swap = usePageSwap(problemId, loading || refreshing);
   const { notify, confirm } = useNotice();
@@ -348,7 +354,7 @@ export default function Problem() {
    *  (backend/amc/reach.py). Asked first, since it takes it off the schedule. */
   async function parkReview() {
     const at = data?.reach;
-    if (!at || at.returns_at == null) return;
+    if (!at || (at.returns_at == null && at.returns_in_days == null)) return;
     // Where confirming goes on to (skipAhead): said in the question, so the move is no surprise.
     const onward = (inSet && setAt >= 0 && !setNext) || (weak && weakAt >= 0 && !weakNext)
       ? ' This was the last one, so the set finishes.'
@@ -357,8 +363,11 @@ export default function Problem() {
         : '';
     const yes = await confirm({
       title: 'Put this problem on hold?',
-      body: `It's rated ${ratingText(at.rating ?? 0)} and your level here is about ${at.level}. It stays in your `
-        + `review log but won't come due until your level reaches about ${at.returns_at}. Then it comes back on its own.`
+      body: (at.returns_at != null
+        ? `It's rated ${ratingText(at.rating ?? 0)}, above your level here of about ${at.level}. It stays in your `
+          + `review log but won't come due until your level reaches about ${at.returns_at}. Then it comes back on its own.`
+        : `It's rated ${ratingText(at.rating ?? 0)} and your level here is about ${at.level}, so it's within your reach: `
+          + `the rating isn't what stopped you. It stays in your review log and comes back ${holdReturn(at)} for a fresh look.`)
         + onward,
       confirmLabel: 'Put on hold',
       cancelLabel: 'Keep it',
@@ -371,7 +380,7 @@ export default function Problem() {
       return;
     }
     announceAmcChanged();
-    notify('On hold', { body: `It comes back when your level reaches about ${at.returns_at}.`, tone: 'info' });
+    notify('On hold', { body: `It comes back ${holdReturn(at)}.`, tone: 'info' });
     await skipAhead();
   }
 
@@ -504,7 +513,8 @@ export default function Problem() {
               <span className="am-tag"><Difficulty value={p.difficulty} rating={p.rating} /></span>
               {p.official && <span className="am-tag">Official</span>}
               {p.ai && <span className="am-tag" title="Written by the AI; kept because an independent second solve agreed">AI practice</span>}
-              <StatusPill status={data.status} />
+              {/* In a set, whether it was solved before is not shown until it is answered. */}
+              {(!walking || answered) && <StatusPill status={data.status} />}
             </div>
 
             <MathText text={p.statement} as="p" className="am-statement" />
@@ -711,13 +721,17 @@ export default function Problem() {
               <h2>Review log</h2>
               {data.review && <ReviewStage stage={data.review.stage} />}
             </div>
-            {data.review ? (
+            {walking && !answered ? (
+              <p className="am-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+                In a set, your history with this problem stays out of sight until you answer it.
+              </p>
+            ) : data.review ? (
               <>
                 <p className="am-muted" style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5 }}>
                   {data.review.review_status === 'mastered'
                     ? 'Mastered.'
                     : data.review.review_status === 'parked'
-                      ? `On hold: too challenging for now. It comes back when your level here reaches about ${data.reach.returns_at} (now ${data.reach.level}).`
+                      ? `On hold. It comes back ${holdReturn(data.reach)}${data.reach.returns_at != null ? ` (now ${data.reach.level})` : ''}.`
                       : `Stage ${data.review.stage} of 3 · next ${shortDate(data.review.due)} · missed ${data.review.misses}×`}
                 </p>
                 <div className="am-note-box">

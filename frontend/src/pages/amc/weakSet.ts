@@ -1,7 +1,7 @@
 /**
  * The weak-topics set being walked: the Review page writes the twelve ids when
- * it loads them, and the problem page's `?weak=1` reads them to find the next
- * one. Per tab (sessionStorage), and only a convenience: when storage is
+ * the set is started, and the problem page's `?weak=1` reads them to find the
+ * next one. Per tab (sessionStorage), and only a convenience: when storage is
  * blocked the walk ends back on the Review page.
  */
 const KEY = 'amc-weak-set';

@@ -69,21 +69,34 @@ def test_a_problem_never_missed_can_be_put_on_hold_too(client, today):
     assert [v['id'] for v in client.get('/api/amc/review').json()['parked']] == [HARD]
 
 
-def test_a_problem_the_model_calls_within_reach_can_be_held_and_waits_for_growth(client, today, level):
+def test_a_problem_at_or_below_the_level_is_held_for_a_time_not_a_level(client, today, level):
     # Rated 2 against a level of 4: the model says easy, the student says too
-    # hard. It is held, and comes back once the level grows by STEP, not on
-    # the next page load.
+    # hard. Its rating is not what stopped them, so it comes back after a
+    # time, not once the level grows: a week for one this far below.
     level['theta'] = 4.0
     _miss(client, EASY)
     reply = client.post('/api/amc/review/{}/park'.format(EASY)).json()
-    assert reply['success'] and reply['reach']['returns_at'] == 4.5
+    assert reply['success'] and reply['reach']['returns_at'] is None
+    assert reply['reach']['returns_in_days'] == 7 and reply['reach']['returns_on'] == '2026-11-19'
     assert store.review('tester', EASY)['parked_level'] == 4.0
+    # The level growing does not bring it back; the days do.
+    level['theta'] = 6.0
+    today['day'] = date(2026, 11, 18)
     assert [v['id'] for v in client.get('/api/amc/review').json()['parked']] == [EASY]
-    level['theta'] = 4.4
-    assert [v['id'] for v in client.get('/api/amc/review').json()['parked']] == [EASY]
-    level['theta'] = 4.5
+    today['day'] = date(2026, 11, 19)
     queue = client.get('/api/amc/review').json()
     assert queue['parked'] == [] and [v['id'] for v in queue['due']] == [EASY]
+
+
+def test_the_wait_follows_the_rating_against_the_level():
+    # At the level: three weeks; well below it: one; above it: a level, not days.
+    assert reach.hold_days({'rating': 5.8}, 5.8) == 21
+    assert reach.hold_days({'rating': 4.5}, 5.8) == 9
+    assert reach.hold_days({'rating': 2.0}, 5.8) == 7
+    assert reach.hold_days({'rating': 6.5}, 5.8) is None
+    # Just above: back once the level reaches its rating; far above: near it.
+    assert reach.returns_at({'rating': 6.0}, 5.8) == 6.0
+    assert reach.returns_at({'rating': 9.0}, 5.8) == 8.0
 
 
 def test_it_comes_back_at_the_later_of_near_the_rating_and_grown(client, today, level):

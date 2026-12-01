@@ -23,7 +23,7 @@ import { ErrorState, Loading } from '@/components';
 import { Empty, PageHeader, ProblemRow } from '@/components/Amc/bits';
 import { SetReport } from '@/components/Amc/SetReport';
 import { useApi, useDocumentTitle } from '@/hooks';
-import { amc, shortDate, type ReviewItem, type WeakBank } from '@/services/amc';
+import { amc, holdReturn, shortDate, type ReviewItem, type WeakBank } from '@/services/amc';
 import { ReviewStage } from './Problem';
 import { writeWeakSet } from './weakSet';
 import { REVIEW_SET, writeReviewSet } from './reviewSet';
@@ -60,10 +60,13 @@ function WeakTopics() {
   const [draw, setDraw] = useState(0);
   const { data, error, loading, reload } = useApi(() => amc.weakBank(mocks, draw), [mocks, draw]);
   const ids = data?.problems.map((p) => p.id) ?? [];
-  useEffect(() => {
-    if (ids.length) writeWeakSet(ids);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the list, not its identity
-  }, [ids.join(',')]);
+  // The set is written for the walk only when it is started: written on every
+  // visit, a fresh pick (answered problems are left out of it) replaced a set
+  // half done, and the walk went on to problems that were never in it.
+  const startWeak = () => {
+    writeWeakSet(ids);
+    navigate(`/problems/${ids[0]}?weak=1`);
+  };
 
   const toggleMocks = (on: boolean) => {
     writeMocksChoice(on);
@@ -84,7 +87,7 @@ function WeakTopics() {
             New set
           </button>
           <button type="button" className="am-btn am-btn-sm am-btn-primary" disabled={!ids.length}
-                  onClick={() => navigate(`/problems/${ids[0]}?weak=1`)}>
+                  onClick={startWeak}>
             Start the {ids.length || data?.size || 12}
           </button>
         </div>
@@ -111,7 +114,8 @@ function WeakTopics() {
               </li>
             ))}
           </ul>
-          <div className="am-rows">
+          {/* Opening one starts the set from it: the walk needs the set written first. */}
+          <div className="am-rows" onClickCapture={() => writeWeakSet(ids)}>
             {data.problems.map((p) => (
               <ProblemRow
                 key={p.id}
@@ -145,9 +149,10 @@ const TAB_LABEL: Record<Tab, string> = { due: 'Due now', upcoming: 'Upcoming', p
 function whenLine(item: ReviewItem): string {
   if (item.review_status === 'mastered') return 'mastered';
   if (item.review_status === 'parked') {
-    return item.reach?.returns_at != null
+    if (!item.reach) return 'on hold';
+    return item.reach.returns_at != null
       ? `on hold · back at level ${item.reach.returns_at} (now ${item.reach.level})`
-      : 'on hold';
+      : `on hold · back ${holdReturn(item.reach)}`;
   }
   return item.overdue ? `overdue · ${shortDate(item.due)}` : `due ${shortDate(item.due)}`;
 }

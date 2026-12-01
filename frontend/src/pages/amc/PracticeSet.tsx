@@ -78,12 +78,15 @@ export default function PracticeSet() {
       confirmLabel: 'Start over',
       cancelLabel: 'Keep my place',
     });
-    if (yes) start(0);
+    if (yes) start(0, true);
   }
 
-  async function start(from = 0) {
+  async function start(from = 0, again = false) {
     if (!data || starting) return;
-    const ids = data.problems.map((p) => p.id);
+    // Starting over keeps the set's own problems: the set picked now can differ
+    // from it (problems answered since are held back), and switching sets mid-way
+    // is what sent a walk to problems that were never in it.
+    const ids = again && going ? going.ids : data.problems.map((p) => p.id);
     setStarting(true);
     // Recorded as dealt, so its report is about these problems. If it cannot be
     // saved now, the problem page records it at the first answer.
@@ -99,8 +102,8 @@ export default function PracticeSet() {
       deadline: data.total_seconds ? Date.now() + data.total_seconds * 1000 : null,
       runId: run,
     });
-    const first = data.problems[from];
-    if (first) navigate(`/problems/${first.id}?set=1`);
+    const first = ids[from];
+    if (first) navigate(`/problems/${first}?set=1`);
   }
 
   /** Back to a problem of the stored set (finished: its solution; in progress: the walk). */
@@ -197,6 +200,32 @@ export default function PracticeSet() {
                 </button>
               </li>
             ))}
+          </ol>
+        </section>
+      ) : going && !done ? (
+        <section className="am-card">
+          <div className="am-card-head"><h2>The {going.ids.length} problems in this set</h2></div>
+          <ol className="am-set-list">
+            {going.ids.map((id, i) => {
+              // The set as it was dealt; a row the page's fresh pick also has shows its details.
+              const p = data.problems.find((q) => q.id === id);
+              return (
+                <li key={id}>
+                  <button type="button" onClick={() => navigate(`/problems/${id}?set=1`)}
+                          className={`am-set-row${going.current === id ? ' is-current' : ''}${answeredIds.has(id) ? ' is-answered' : ''}`}>
+                    <span className="am-set-num">{i + 1}</span>
+                    <span className="am-set-main">
+                      <span className="am-set-source">{p?.source ?? `Problem ${i + 1}`}</span>
+                      {p && !data.hide_topic && <span className="am-muted"><CategoryDot category={p.category} /> {p.topic_name}</span>}
+                    </span>
+                    {p && <span className={`am-mode is-l${p.level_of}`}>Level {p.level_of}</span>}
+                    {answeredIds.has(id)
+                      ? <span className="am-pill am-pill-new">Answered</span>
+                      : <SetResultPill result="unanswered" going />}
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         </section>
       ) : !done && (

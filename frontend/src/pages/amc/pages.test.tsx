@@ -629,7 +629,7 @@ describe('Too challenging?', () => {
     vi.spyOn(amc, 'problem').mockResolvedValue({ ...problem, reach: far, review: held, success: true } as any);
     show('/problems/step-10-01', '/problems/:problemId', <Problem />);
     await settled(/What is the value of/);
-    expect(await screen.findByText(/On hold: too challenging for now/)).toBeInTheDocument();
+    expect(await screen.findByText(/On hold\. It comes back when your level here reaches about 8 \(now 4\)/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Too challenging?' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bring it back now' })).toBeInTheDocument();
   });

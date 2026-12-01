@@ -383,14 +383,28 @@ def list_problems(level: str = '', category: str = '', topic: str = '', difficul
                           for f in catalog.STRATEGY_FAMILIES for t, _ in f['techniques']])
 
 
+def _set_safe(view, hide):
+    """A review row for a problem inside a set not yet answered in it: its note
+    left out, since a note is often the answer or how to get it."""
+    return {**view, 'note': ''} if hide else view
+
+
 @router.get('/api/amc/problems/{problem_id}')
 def get_problem(problem_id: str, request: Request, topic: str = '', in_list: str = Query('', alias='list'),
-                username: str = Depends(current_username)):
+                fresh: str = '', run: str = '', username: str = Depends(current_username)):
+    """One problem for its page. `fresh=1` is a problem inside a set (a practice
+    set, a drill, a review set, the weak-topics set; `run` the set's stored id):
+    nothing of an earlier try is sent, not the answer key, the solution, the
+    answers given or the review note. Only what was answered in this set run
+    comes back, so a set reopened part way still shows its own answers."""
     p = pb.get(problem_id)
     if not p:
         return fail('No such problem.')
     attempts, _, hist, review_by_id = _context(username)
     mine = sorted((a for a in attempts if a['problem_id'] == problem_id), key=lambda a: a['at'])
+    in_set = fresh == '1'
+    if in_set:
+        mine = [a for a in mine if run and a.get('set_id') == run]
     revealed = bool(mine)
     rev = review_by_id.get(problem_id)
     related = [_summary(username, q['id'], hist, review_by_id) for q in pb.all_problems()
@@ -433,7 +447,8 @@ def get_problem(problem_id: str, request: Request, topic: str = '', in_list: str
                 'step': misses.next_step(reason, p, hist, review_by_id, _today()) if reason else None}
     return ok(problem=engine.public(p, reveal=revealed),
               reach=reach.view(p, theta, topic_theta,
-                               rev.get('parked_level') if rev and rev['status'] == 'parked' else None),
+                               rev.get('parked_level') if rev and rev['status'] == 'parked' else None,
+                               rev.get('parked_at') if rev and rev['status'] == 'parked' else None, _today()),
               status=engine.status_of(problem_id, hist, review_by_id),
               # `set_id`: the set run it was given in, so a set reopened (or
               # the page refreshed) part way shows what was answered in it.
@@ -442,7 +457,7 @@ def get_problem(problem_id: str, request: Request, topic: str = '', in_list: str
                          'miss_reason': a.get('miss_reason') or None}
                         for a in mine],
               miss=miss,
-              review=_review_view(rev, hist, review_by_id, _today()) if rev else None,
+              review=_set_safe(_review_view(rev, hist, review_by_id, _today()), in_set and not revealed) if rev else None,
               related=related,
               topic=topic if in_topic else None,
               prev=order[i - 1] if i > 0 else None,
@@ -813,8 +828,14 @@ def review_queue(username: str = Depends(current_username)):
     if parked:
         theta, topic_theta = reach.levels(hist, today, store.mocks(username))
         for v in parked:
-            v['reach'] = reach.view(pb.get(v['id']), theta, topic_theta, review_by_id[v['id']].get('parked_level'))
-        parked.sort(key=lambda v: ((v['reach']['returns_at'] or 0) - v['reach']['level'], v['id']))
+            row = review_by_id[v['id']]
+            v['reach'] = reach.view(pb.get(v['id']), theta, topic_theta, row.get('parked_level'),
+                                    row.get('parked_at'), today)
+        # Closest to coming back first: by level for the ones that wait for it,
+        # by days left for the ones held for a time.
+        parked.sort(key=lambda v: (
+            (v['reach']['returns_at'] - v['reach']['level']) if v['reach']['returns_at'] is not None
+            else (date.fromisoformat(v['reach']['returns_on']) - today).days / 7.0, v['id']))
     # How many come due on each of the next 14 days.
     forecast = []
     for k in range(14):
@@ -871,16 +892,18 @@ def park_review(problem_id: str, username: str = Depends(current_username)):
     theta, topic_theta = reach.levels(hist, _today(), store.mocks(username))
     existing = review_by_id.get(problem_id)
     if existing and existing['status'] == 'parked':
-        return ok(reach=reach.view(p, theta, topic_theta, existing.get('parked_level')),
+        return ok(reach=reach.view(p, theta, topic_theta, existing.get('parked_level'), existing.get('parked_at'),
+                                   _today()),
                   review=_review_view(existing, hist, review_by_id, _today()))
     level = reach.level_for(p, theta, topic_theta)
-    where = reach.view(p, theta, topic_theta, level)
+    where = reach.view(p, theta, topic_theta, level, None, _today())
     today = _today().isoformat()
     row = {'problem_id': problem_id, 'stage': int((existing or {}).get('stage') or 0)
            if (existing or {}).get('status') == 'active' else 0,
            'due': today, 'status': store.PARKED, 'note': (existing or {}).get('note', ''),
            'misses': int((existing or {}).get('misses') or 0), 'added_at': (existing or {}).get('added_at'),
-           'parked_level': round(level, 2)}
+           # The day it went on hold: a problem held for a time counts its days from it.
+           'parked_at': today, 'parked_level': round(level, 2)}
     store.write(store.review_upsert(username, row))
     saved = store.review(username, problem_id)
     return ok(reach=where, review=_review_view(saved, hist, {**review_by_id, problem_id: saved}, _today()))
