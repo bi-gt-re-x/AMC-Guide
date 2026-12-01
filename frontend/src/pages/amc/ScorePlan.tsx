@@ -8,7 +8,10 @@
  * which to answer only if sure, and where a blank beats a guess, with the
  * minutes each stretch gets from their own pace. Every timed sitting is then
  * read against the plan they had that day: what guessing cost, and which
- * banked problems got away.
+ * banked problems got away. Below the paper: how far the goal is in right
+ * answers from where the plan puts them now, the rules for the day with what
+ * each has cost in their own sittings, and the sittings' totals before the
+ * sittings one by one.
  *
  * With practice alone it shows the positions and no score; a timed sitting
  * draws the plan at the level shown under the clock and adds what following it
@@ -78,9 +81,9 @@ export default function ScorePlan() {
         </section>
       )}
 
-      <div className="am-grid am-grid-2" style={{ marginBottom: 16 }}>
+      <div className="am-grid am-grid-2 am-sp-pair" style={{ marginBottom: 16 }}>
         <Arithmetic plan={plan} />
-        <Rules plan={plan} />
+        <Rules plan={plan} sittings={data.sittings} />
       </div>
 
       <Sittings data={data} />
@@ -269,11 +272,41 @@ function SubjectRow({ s, aime }: { s: NonNullable<Plan['subjects']>[number]; aim
   );
 }
 
+/** Where the student is against what the goal takes, in right answers: the
+ *  plan's expected count now, the goal's, and the level each needs. */
+function Distance({ plan }: { plan: Plan }) {
+  const need = plan.arithmetic[0]?.right;
+  const now = plan.expected_right;
+  if (need == null || now == null || !plan.ready) return null;
+  const more = Math.max(0, Math.ceil(need - now));
+  const at = (v: number) => `${Math.min(100, (v / plan.count) * 100)}%`;
+  return (
+    <div className="am-sp-distance">
+      <div className="am-sp-distance-bar" aria-hidden="true">
+        <i style={{ width: at(now) }} />
+        <b style={{ left: at(need) }} />
+      </div>
+      <div className="am-sp-distance-labels">
+        <span>About {Math.round(now * 10) / 10} right now</span>
+        <span>{need} for {plan.goal}</span>
+      </div>
+      <p className="am-sp-means" style={{ margin: 0 }}>
+        {more
+          ? <>That is {more} more right answer{more === 1 ? '' : 's'} on a typical paper
+              {plan.needs != null && plan.theta != null ? <>, a level of about {plan.needs} against your {plan.theta}</> : null}.
+              {' '}<Link className="am-link" to="/analytics">See where the points are</Link>.</>
+          : <>Your plan already reaches it on a typical paper. Keep the bank sure.</>}
+      </p>
+    </div>
+  );
+}
+
 function Arithmetic({ plan }: { plan: Plan }) {
   const aime = plan.level === 'AIME';
   return (
     <section className="am-card">
       <div className="am-card-head"><h2>What {plan.goal} takes</h2></div>
+      <Distance plan={plan} />
       {aime ? (
         <p className="am-sp-means" style={{ marginTop: 0 }}>
           {plan.arithmetic[0]?.right} right answers. No penalty on the AIME: a blank and a wrong answer both score 0,
@@ -298,10 +331,13 @@ function Arithmetic({ plan }: { plan: Plan }) {
         </>
       )}
       {plan.needs != null ? (
-        <p className="am-muted" style={{ margin: '8px 0 0', fontSize: 13 }}>
-          On a typical paper that’s a level of about {plan.needs} on the 1–12 scale
-          {plan.theta != null ? `; your plan is drawn at ${plan.theta}.` : '.'}
-        </p>
+        // Said already, beside the student's own count, when the plan has one.
+        !(plan.ready && plan.expected_right != null) && (
+          <p className="am-muted" style={{ margin: '8px 0 0', fontSize: 13 }}>
+            On a typical paper that’s a level of about {plan.needs} on the 1–12 scale
+            {plan.theta != null ? `; your plan is drawn at ${plan.theta}.` : '.'}
+          </p>
+        )
       ) : (
         <p className="am-muted" style={{ margin: '8px 0 0', fontSize: 13 }}>That needs a perfect paper.</p>
       )}
@@ -309,54 +345,130 @@ function Arithmetic({ plan }: { plan: Plan }) {
   );
 }
 
-function Rules({ plan }: { plan: Plan }) {
+/** The numbers that came up most often in a list of sittings' numbers, as "#14, #22". */
+function often(lists: number[][], top = 3) {
+  const count = new Map<number, number>();
+  for (const n of lists.flat()) count.set(n, (count.get(n) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, top)
+    .map(([n]) => `#${n}`).join(', ');
+}
+
+/**
+ * On the day: the rules, each with what it has cost in this student's own
+ * sittings (guesses where a blank paid more, banked problems that got away),
+ * and the minutes the plan gives each stretch.
+ */
+function Rules({ plan, sittings }: { plan: Plan; sittings: ScorePlanPayload['sittings'] }) {
   const aime = plan.level === 'AIME';
   const bank = plan.stretches?.find((s) => s.zone === 'bank');
-  const rules = aime
+  const skip = plan.stretches?.find((s) => s.zone === 'skip');
+  const mine = sittings.filter((s) => s.review.level === plan.level);
+  const n = mine.length;
+  const guessed = mine.filter((s) => s.review.lost_guessing > 0);
+  const lostGuessing = mine.reduce((t, s) => t + s.review.lost_guessing, 0);
+  const slipped = mine.filter((s) => s.review.lost_slips > 0);
+  const lostSlips = mine.reduce((t, s) => t + s.review.lost_slips, 0);
+  const of = (k: number) => `${k} of your ${n} sitting${n === 1 ? '' : 's'}`;
+
+  const bankHead = bank ? `Check ${span(bank.from, bank.to)} before moving on.` : 'Check the early ones.';
+  const bankCost = !n ? null : slipped.length
+    ? `Slips there cost you ${lostSlips} points in ${of(slipped.length)}, most often on ${often(slipped.map((s) => s.review.slips.map((x) => x.number)))}.`
+    : 'None of them has got away in your sittings yet.';
+  const rules: { head: string; body: string; cost: string | null; good?: boolean }[] = aime
     ? [
-        ['Answer every problem.', 'A wrong answer costs nothing, so a blank is a point you never had a chance at.'],
-        ['The first ones are your score.', bank ? `${span(bank.from, bank.to)} are yours: check each one before moving on.` : 'Check each early answer before moving on.'],
-        ['Stop chasing at the end.', 'Time spent on the last problems pays less than time checking the ones you can do.'],
+        { head: 'Answer every problem.', body: 'A wrong answer costs nothing, so a blank is a point you never had a chance at.', cost: null },
+        { head: bankHead, body: `They are your score${bank?.minutes ? `: give them about ${bank.minutes} minutes` : ''}.`, cost: bankCost, good: !slipped.length },
+        { head: 'Stop chasing at the end.', body: 'Time spent on the last problems pays less than time checking the ones you can do.', cost: null },
       ]
     : [
-        ['Never guess blind.', 'A guess among five is right one time in five, worth 1.2 points on average. A blank is a sure 1.5.'],
-        ['Cut it to three, then guess.', 'One in three is worth 2 points on average, more than the blank. One in four is a tie.'],
-        ['Your bank is your score.', bank ? `A slip on ${span(bank.from, bank.to)} costs 6 points, as much as missing the hardest problem: check them.` : 'A slip on an easy problem costs as much as missing the hardest one: check them.'],
+        { head: bankHead, body: `A slip there costs 6 points, as much as missing the hardest problem${bank?.minutes ? `. Give them about ${bank.minutes} minutes` : ''}.`, cost: bankCost, good: !slipped.length },
+        {
+          head: 'Never guess blind.',
+          body: `A guess among five is worth 1.2 points on average; a blank is a sure 1.5${skip ? `, so leave ${span(skip.from, skip.to)} blank unless you can cut it` : ''}.`,
+          cost: !n ? null : guessed.length
+            ? `Guessing cost you ${lostGuessing} points in ${of(guessed.length)}, most often on ${often(guessed.map((s) => s.review.guesses))}.`
+            : 'You haven’t lost a point to guessing in your sittings.',
+          good: !guessed.length,
+        },
+        { head: 'Cut it to three, then guess.', body: 'One in three is worth 2 points on average, more than the blank. One in four is a tie.', cost: null },
       ];
   return (
     <section className="am-card">
-      <div className="am-card-head"><h2>On the day</h2></div>
+      <div className="am-card-head">
+        <h2>On the day</h2>
+        <span className="am-muted" style={{ fontSize: 12 }}>{n ? `with what each cost in your ${n} sitting${n === 1 ? '' : 's'}` : 'the rules that move a score'}</span>
+      </div>
       <ol className="am-sp-rules">
-        {rules.map(([head, body]) => (
-          <li key={head}><strong>{head}</strong> {body}</li>
+        {rules.map((r) => (
+          <li key={r.head}>
+            <strong>{r.head}</strong> {r.body}
+            {r.cost && <span className={`am-sp-rule-cost${r.good ? ' is-good' : ''}`}>{r.cost}</span>}
+          </li>
         ))}
       </ol>
+      {!n && (
+        <p className="am-muted am-card-note">
+          <Link className="am-link" to="/mock-contests">Sit a mock</Link> and each rule shows what it cost you.
+        </p>
+      )}
     </section>
   );
 }
 
+/** A points loss as it reads: −4.5, or 0 for none (never −0). */
+const minus = (v: number) => (v ? `−${v}` : '0');
+
+const avg = (xs: number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)) * 10) / 10;
+
 function Sittings({ data }: { data: ScorePlanPayload }) {
   const aime = data.plan.level === 'AIME';
+  const list = data.sittings;
+  const max = data.plan.max || 150;
+  const lostGuessing = list.reduce((t, s) => t + s.review.lost_guessing, 0);
+  const lostSlips = list.reduce((t, s) => t + s.review.lost_slips, 0);
   return (
     <section className="am-card">
       <div className="am-card-head">
         <h2>Your sittings against the plan</h2>
         <span className="am-muted" style={{ fontSize: 12 }}>Each read against the plan you had that day</span>
       </div>
-      {data.sittings.length ? (
+      {list.length > 0 && (
+        <>
+          <dl className="am-sp-sum">
+            <div><dt>Scored, on average</dt><dd>{avg(list.map((s) => s.review.score))}</dd></div>
+            <div><dt>Played to the plan</dt><dd>{avg(list.map((s) => s.review.banked_score))}</dd></div>
+            {!aime && <div><dt>Lost guessing</dt><dd className={lostGuessing ? 'is-bad' : ''}>{minus(lostGuessing)}</dd></div>}
+            <div><dt>Lost on banked</dt><dd className={lostSlips ? 'is-bad' : ''}>{minus(lostSlips)}</dd></div>
+          </dl>
+          <p className="am-muted am-sp-sum-note">
+            {lostGuessing + lostSlips > 0
+              ? `Across ${list.length} sitting${list.length === 1 ? '' : 's'}, playing to the plan would have added ${lostGuessing + lostSlips} points, about ${avg(list.map((s) => s.review.banked_score - s.review.score))} a sitting, without solving anything new.`
+              : 'Every sitting went to plan: the points from here come from solving more, not from how you sit it.'}
+            {' '}On each bar, the solid part is what you scored, the striped part what the plan would have added, and the tick is your goal.
+          </p>
+        </>
+      )}
+      {list.length ? (
         <ul className="am-sp-sittings">
-          {data.sittings.map((s) => {
+          {list.map((s) => {
             const r = s.review;
+            const left = Math.max(0, r.banked_score - r.score);
             return (
               <li key={s.id}>
                 <div className="am-sp-sitting-head">
                   <Link className="am-link" to={`/mocks/${s.id}`}>{s.name}</Link>
                   <span className="am-muted">{shortDate(s.at)}</span>
                 </div>
+                <div className="am-sp-sitting-bar" role="img"
+                     aria-label={`${r.score} scored of ${max}; ${left} more played to the plan; goal ${r.goal}`}>
+                  <i style={{ width: `${(r.score / max) * 100}%` }} />
+                  {left > 0 && <b style={{ width: `${(left / max) * 100}%` }} />}
+                  <u style={{ left: `${Math.min(100, (r.goal / max) * 100)}%` }} />
+                </div>
                 <div className="am-sp-sitting-nums">
                   <span><b>{r.score}</b> scored</span>
-                  {!aime && <span className={r.lost_guessing ? 'is-bad' : ''}>−{r.lost_guessing} guessing</span>}
-                  <span className={r.lost_slips ? 'is-bad' : ''}>−{r.lost_slips} on banked problems</span>
+                  {!aime && <span className={r.lost_guessing ? 'is-bad' : ''}>{minus(r.lost_guessing)} guessing</span>}
+                  <span className={r.lost_slips ? 'is-bad' : ''}>{minus(r.lost_slips)} on banked problems</span>
                   <span><b>{r.banked_score}</b> to plan</span>
                 </div>
                 <p className="am-sp-means">{r.headline}</p>

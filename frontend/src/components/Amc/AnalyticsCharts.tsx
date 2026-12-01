@@ -64,6 +64,15 @@ function smooth(points: [number, number][]): string {
   }, '');
 }
 
+/** A round step (1, 2 or 5 times a power of ten) that splits 0..top into at
+ *  most about five gaps, so a busy week never crowds the axis with labels. */
+export function niceStep(top: number, gaps = 5): number {
+  const raw = Math.max(1, top / gaps);
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const unit = raw / power;
+  return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * power;
+}
+
 function Readout({ children }: { children: ReactNode }) {
   return <figcaption className="am-an-readout" aria-live="polite">{children}</figcaption>;
 }
@@ -259,7 +268,7 @@ export function PerformanceChart({ weeks, categories }: { weeks: PerformanceWeek
   const barW = Math.min(44, slot * 0.58);
   const cx = (i: number) => pad.l + slot * i + slot / 2;
   const top = Math.max(4, ...weeks.map((w) => w.answered));
-  const step = top <= 8 ? 2 : top <= 20 ? 5 : top <= 50 ? 10 : 25;
+  const step = niceStep(top);
   const countMax = Math.ceil(top / step) * step;
   const yCount = (v: number) => pad.t + ih - (v / countMax) * ih;
   const yShare = (v: number) => pad.t + ih - v * ih;
@@ -403,11 +412,15 @@ function accTone(a: number | null): string {
   return 'bad';
 }
 
-export function DifficultyChart({ rows, ceiling }: { rows: RatingRow[]; ceiling: number | null }) {
+/**
+ * `aim` is the rating the goal needs solved (backend/amc/insights.py prepare):
+ * the ratings past `ceiling` up to it are shaded as where to practise.
+ */
+export function DifficultyChart({ rows, ceiling, aim = null }: { rows: RatingRow[]; ceiling: number | null; aim?: number | null }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [on, setOn] = useState<number | null>(null);
   const H = 260;
-  const pad = { l: 40, r: 12, t: 26, b: 46 };
+  const pad = { l: 44, r: 12, t: 26, b: 46 };
   const iw = Math.max(10, width - pad.l - pad.r);
   const ih = H - pad.t - pad.b;
   const slot = iw / Math.max(1, rows.length);
@@ -415,10 +428,27 @@ export function DifficultyChart({ rows, ceiling }: { rows: RatingRow[]; ceiling:
   const cx = (i: number) => pad.l + slot * i + slot / 2;
   const y = (v: number) => pad.t + ih - v * ih;
   const active = on == null ? null : rows[on];
+  // The practice zone: from the first rating past what is reliable up to the
+  // goal's. Nothing to shade when the goal is already within reach.
+  const zoneFrom = (ceiling ?? 0) + 1;
+  const zoneTo = aim == null ? null : Math.min(rows.length, Math.ceil(aim));
+  const zone = zoneTo != null && zoneTo >= zoneFrom
+    ? { x: pad.l + slot * (zoneFrom - 1), w: slot * (zoneTo - zoneFrom + 1) }
+    : null;
 
   return (
     <figure className="am-an-chart" ref={ref} onMouseLeave={() => setOn(null)}>
       <svg width={width} height={H} role="img" aria-label="First-try accuracy at each difficulty rating">
+        {zone && (
+          <g>
+            <rect className="am-an-zone" x={zone.x} y={pad.t} width={zone.w} height={ih} rx={6} />
+            <text className="am-an-zone-label" x={zone.x + zone.w / 2} y={pad.t - 10} textAnchor="middle">
+              {`Practise here: your goal needs ${aim}`}
+            </text>
+          </g>
+        )}
+        <text className="am-an-axis is-faint" x={pad.l - 10} y={pad.t + ih + 18} textAnchor="end">Rated</text>
+        <text className="am-an-axis is-faint" x={pad.l - 10} y={pad.t + ih + 34} textAnchor="end">Tried</text>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line className="am-an-grid" x1={pad.l} x2={pad.l + iw} y1={y(f)} y2={y(f)} />
@@ -448,7 +478,7 @@ export function DifficultyChart({ rows, ceiling }: { rows: RatingRow[]; ceiling:
                 {r.rating}
               </text>
               <text className="am-an-axis is-faint" x={cx(i)} y={pad.t + ih + 34} textAnchor="middle">
-                {tried ? `${r.attempted}` : ''}
+                {tried ? `${r.attempted}` : '–'}
               </text>
             </g>
           );
@@ -459,7 +489,7 @@ export function DifficultyChart({ rows, ceiling }: { rows: RatingRow[]; ceiling:
           ? active.attempted
             ? `Rated ${active.rating}/${RATING_TOP} · ${active.first_right} of ${active.attempted} right first time (${pct(active.accuracy)})${active.avg_seconds ? ` · ${clock(active.avg_seconds)} each` : ''}`
             : `Rated ${active.rating}/${RATING_TOP} · not tried yet`
-          : `Rating 1 to ${RATING_TOP} along the bottom, problems tried under each.${ceiling != null ? ` Reliable up to ${ceiling}.` : ''}`}
+          : `First-try accuracy at each rating, 1 to ${RATING_TOP}.${ceiling != null ? ` Reliable (70%) up to ${ceiling}.` : ''}${zone ? ` Shaded: ${zoneFrom === zoneTo ? `rating ${zoneFrom}` : `ratings ${zoneFrom}–${zoneTo}`}, where the goal’s points are.` : ''} Point at a bar for its numbers.`}
       </Readout>
     </figure>
   );

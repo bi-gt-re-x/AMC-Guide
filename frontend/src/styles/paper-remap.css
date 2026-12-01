@@ -1044,7 +1044,7 @@ html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-nav-link:hover 
 }
 html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-nav-link.is-on {
     background: color-mix(in srgb, var(--st-violet) 12%, transparent);
-    color: var(--st-violet)
+    color: color-mix(in srgb, var(--st-violet) 75%, var(--st-text))
 }
 html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-empty {
     color: var(--st-muted)

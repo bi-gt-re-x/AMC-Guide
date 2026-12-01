@@ -488,11 +488,18 @@ def takeaways(level, goal, projected, study):
                 'to': '/problems?level={}&rating={}'.format(level.replace(' ', '+'), ','.join(
                     str(r) for L in main for r in next(x['ratings'] for x in planning.LEVELS if x['level'] == L)))})
     top = study['topics'][0] if study['topics'] else None
-    if top:
-        out.append({'id': 'next', 'label': 'Study next', 'value': top['name'], 'tone': '',
-                    'note': '+{:g} pts · {}'.format(top['gain'], SHORT_MODE[top['mode']]), 'to': '/topics/' + top['id']})
-    found = [k for k in study['kinds'] if k['topics']]
     worst = (study.get('mock') or {}).get('topics') or []
+    if top:
+        note = '+{:g} pts · {}'.format(top['gain'], SHORT_MODE[top['mode']])
+        if worst and worst[0]['id'] == top['id']:
+            # The topic to study next is the one costing the most in mocks: say
+            # so here, and let the last tile name the next one rather than the
+            # same topic twice.
+            note = '+{:g} pts · −{:g} in mocks'.format(top['gain'], worst[0]['lost'])
+            worst = worst[1:]
+        out.append({'id': 'next', 'label': 'Study next', 'value': top['name'], 'tone': '',
+                    'note': note, 'to': '/topics/' + top['id']})
+    found = [k for k in study['kinds'] if k['topics']]
     if worst:
         # Points lost under exam conditions outrank what practice suggests.
         w = worst[0]

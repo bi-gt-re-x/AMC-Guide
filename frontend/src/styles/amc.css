@@ -2031,6 +2031,10 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
 .am-an-toggle.is-on.is-difficulty i { border-top-style: dashed; border-color: var(--am-warn); opacity: 1; }
 .am-an-toggle.is-tests i { width: 9px; height: 9px; border: 2px solid currentColor; transform: rotate(45deg); }
 .am-an-toggle.is-on.is-tests i { border-color: var(--am-bad); opacity: 1; }
+/* The ratings between what is reliable now and what the goal needs. */
+.am-an-zone { fill: color-mix(in srgb, var(--am-sage) 10%, transparent); stroke: color-mix(in srgb, var(--am-sage) 40%, transparent);
+    stroke-width: 1; stroke-dasharray: 4 4; }
+.am-an-zone-label { fill: var(--am-sage); font-size: 11px; font-weight: 600; }
 
 .am-an-weak-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
 .am-an-weak-list li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
@@ -2039,7 +2043,9 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
 .am-an-weak-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); font-size: var(--text-sm); }
 .am-an-weak-head .am-muted { font-size: var(--text-xs); white-space: nowrap; }
 .am-an-weak-name { color: var(--am-ink); font-weight: 500; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.am-an-weak-misses { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--am-line); }
+.am-an-weak-misses { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--am-line);
+    display: grid; gap: var(--space-3); justify-items: start; }
+.am-an-weak-misses .am-mini-stats { margin: 0; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .am-an-weak-go { font-size: var(--text-xs); white-space: nowrap; }
 .am-an-weak-sub { margin: 0 0 var(--space-3); font-size: 13px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .am-an-weak-sub .am-muted { font-weight: 500; font-size: 12px; }
@@ -2048,10 +2054,39 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
 .am-an-lost { color: var(--am-rose); font-weight: 600; font-size: var(--text-xs); white-space: nowrap; }
 .am-an-lost-detail { font-size: 12px; }
 /* By difficulty beside Weaknesses: the list gets enough room for a topic name
-   on one line, and the two cards end level. */
-.am-an-split { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: stretch; }
+   on one line. Each card is as tall as what it holds, so a long list beside a
+   short one never leaves a card of empty space. */
+.am-an-split { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; }
 @media (max-width: 1100px) { .am-an-split { grid-template-columns: minmax(0, 1fr); } }
-.am-mini-stats.am-an-weak-misses { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Under the difficulty chart (pages/amc/Analytics.tsx DifficultyDetail): what
+   the goal needs against what is reliable, then the five levels as a table. */
+.am-an-diff-detail { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.am-an-reach { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-4);
+    border: 1px solid var(--am-line); border-radius: 12px; background: color-mix(in srgb, var(--am-sage) 5%, transparent); }
+.am-an-reach-stats { margin: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.am-an-reach-stats dt { color: var(--am-muted); font-size: 12px; }
+.am-an-reach-stats dd { margin: 2px 0 0; font-family: var(--am-serif); font-size: 24px; color: var(--am-ink); }
+.am-an-reach-stats dd.is-short { color: var(--am-warn); }
+.am-an-reach-stats dd.is-there { color: var(--am-good); }
+.am-an-reach-text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--am-body); }
+.am-an-bands th.num { text-align: right; }
+.am-an-bands td { vertical-align: middle; }
+.am-an-bands tr.is-zone td { background: color-mix(in srgb, var(--am-sage) 8%, transparent); }
+.am-an-bands tr.is-zone td:first-child strong { color: var(--am-sage); }
+.am-an-bands td.is-slow { color: var(--am-bad); }
+.am-an-band-sub { display: block; font-size: 11px; }
+.am-an-band-acc { display: grid; grid-template-columns: minmax(40px, 1fr) auto; gap: 8px; align-items: center;
+    font-size: 12px; font-variant-numeric: tabular-nums; }
+/* On a phone: First try already says how many were tried, and where a level
+   sits on the paper is the column to lose. */
+@media (max-width: 600px) {
+  .am-an-bands th:nth-child(2), .am-an-bands td:nth-child(2),
+  .am-an-bands th:nth-child(3), .am-an-bands td:nth-child(3) { display: none; }
+  .am-an-reach-stats dd { font-size: 20px; }
+  .am-an-bands th, .am-an-bands td { padding-left: 4px; padding-right: 4px; }
+  .am-an-band-acc { grid-template-columns: minmax(24px, 1fr) auto; gap: 6px; }
+}
 
 /* What to study and how (components/Amc/Study.tsx): topics by expected points,
    and the five kinds of weakness, each tagged with the training it wants. */
@@ -2063,9 +2098,19 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
 .am-mode.is-mixed { background: color-mix(in srgb, var(--am-green) 26%, transparent); }
 .am-mode.is-spaced { background: color-mix(in srgb, var(--am-slate) 26%, transparent); }
 .am-mode.is-challenge { background: color-mix(in srgb, var(--am-ink) 14%, transparent); }
-.am-priorities { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.am-priorities { list-style: none; margin: 0; padding: 0; display: grid; }
+.am-priorities > li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--space-3); padding: 14px 0;
+    border-top: 1px solid var(--am-line-soft); }
+.am-priorities > li:first-child { border-top: 0; padding-top: 0; }
+.am-priority-rank { color: var(--am-faint); font-family: var(--am-serif); font-size: 18px; text-align: center; line-height: 1.3; }
+.am-priority-main { display: grid; gap: 8px; min-width: 0; }
 .am-priority-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.am-priority-why { display: flex; gap: 8px; align-items: baseline; margin-top: 3px; font-size: 12px; line-height: 1.5; }
+.am-priority-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.am-priority-facts li { font-size: 12px; line-height: 1.4; color: var(--am-body); padding: 2px 8px; border-radius: 999px;
+    background: var(--am-hover); }
+.am-priority-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.am-priority-mix { display: flex; align-items: center; gap: 8px; font-size: 11px; flex: 1 1 200px; max-width: 320px; }
+.am-priority-mix .am-mix { flex: 1; }
 .am-kinds { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .am-kind { border: 1px solid var(--am-line); border-radius: 12px; padding: 12px; }
 .am-kind.is-clear { opacity: 0.72; }
@@ -2098,9 +2143,17 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-take-value.is-bad { color: var(--am-bad); }
 .am-take-note { font-size: 12px; }
 .am-take-value.is-long { font-size: 18px; }
-.am-kind-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
-.am-kind-lines li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; }
-.am-kind-lines li .am-muted { grid-column: 2; font-size: 12px; }
+/* Analytics' Kinds of weakness: one block per kind found. */
+.am-kind-blocks { list-style: none; margin: 0; padding: 0; display: grid; }
+.am-kind-blocks > li { display: grid; gap: 6px; padding: 14px 0; border-top: 1px solid var(--am-line-soft); font-size: 13px; }
+.am-kind-blocks > li:first-child { border-top: 0; padding-top: 0; }
+.am-kind-block-head { display: grid; gap: 4px; }
+.am-kind-block-head .am-mode { justify-self: start; }
+.am-kind-block-head .am-muted { font-size: 12px; }
+.am-kind-block-topics, .am-kind-block-how { margin: 0; line-height: 1.5; }
+.am-kind-block-how { color: var(--am-body); font-size: 12px; }
+.am-kind-block-how b { color: var(--am-ink); font-weight: 600; }
+.am-kind-block-go { justify-self: start; font-size: 12px; font-weight: 600; }
 .am-timer.is-over { color: var(--am-bad); font-weight: 600; }
 /* A timed set's one clock: in the breadcrumb and the answer bar. */
 /* What a rating comes to, scorewise (pages/amc/RatingScale.tsx). */
@@ -2422,6 +2475,30 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-sp-rules { margin: 0; padding-left: 20px; display: grid; gap: 10px; font-size: 14px; line-height: 1.55; color: var(--am-body); }
 .am-sp-rules strong { color: var(--am-ink); font-weight: 600; }
 
+.am-sp-rule-cost { display: block; margin-top: 4px; font-size: 13px; color: var(--am-bad); }
+.am-sp-rule-cost.is-good { color: var(--am-good); }
+/* The two cards side by side end at their own height. */
+.am-sp-pair { align-items: start; }
+/* What the goal takes: right answers now against the goal's, on one bar. */
+.am-sp-distance { display: grid; gap: 6px; margin-bottom: var(--space-4); padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--am-line-soft); }
+.am-sp-distance-bar { position: relative; height: 10px; border-radius: 999px; background: var(--am-line); }
+.am-sp-distance-bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--am-sage); }
+.am-sp-distance-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--am-ink); }
+.am-sp-distance-labels { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--am-muted);
+    font-variant-numeric: tabular-nums; }
+/* Sittings: the totals first, then each sitting with its bar (scored, then
+   what the plan would have added, and a tick at the goal). */
+.am-sp-sum { margin: 0 0 var(--space-2); display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-3); }
+.am-sp-sum dt { color: var(--am-muted); font-size: 12px; }
+.am-sp-sum dd { margin: 2px 0 0; font-family: var(--am-serif); font-size: 24px; color: var(--am-ink); font-variant-numeric: tabular-nums; }
+.am-sp-sum dd.is-bad { color: var(--am-bad); }
+.am-sp-sum-note { margin: 0 0 var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--am-line); font-size: 13px; line-height: 1.5; }
+.am-sp-sitting-bar { position: relative; display: flex; height: 8px; margin-top: 8px; border-radius: 999px; background: var(--am-line); }
+.am-sp-sitting-bar i { display: block; height: 100%; border-radius: 999px 0 0 999px; background: var(--am-sage); }
+.am-sp-sitting-bar b { display: block; height: 100%; background: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--am-warn) 70%, transparent) 0 4px, transparent 4px 7px); }
+.am-sp-sitting-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--am-ink); }
 .am-sp-sittings { list-style: none; margin: 0; padding: 0; display: grid; }
 .am-sp-sittings li { padding: 14px 0; border-top: 1px solid var(--am-line-soft); }
 .am-sp-sittings li:first-child { border-top: 0; padding-top: 0; }

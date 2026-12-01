@@ -210,6 +210,43 @@ describe('AMC pages render the API as it is', () => {
     expect(document.querySelector('a[href="/practice/circles?mode=timed"]')).not.toBeNull();
   });
 
+  it('Analytics: the goal against what is reliable, the five levels, and a set for each priority and weakness', async () => {
+    const levels = [
+      { level: 1, name: 'Fundamental', means: '', ratings: [1, 2], top: 2.5, typical: 2 },
+      { level: 2, name: 'Standard', means: '', ratings: [3, 4], top: 4.5, typical: 3.75 },
+      { level: 3, name: 'Challenging', means: '', ratings: [5, 6], top: 6.5, typical: 5.75 },
+      { level: 4, name: 'Very hard', means: '', ratings: [7, 8], top: 8.5, typical: 7.75 },
+      { level: 5, name: 'Advanced', means: '', ratings: [9, 10, 11, 12], top: 12, typical: 10 },
+    ];
+    vi.spyOn(amc, 'analytics').mockResolvedValue({
+      ...analytics,
+      difficulty: { ceiling: 3, mix: [{ level: 2, share: 1 }], levels },
+      priorities: [{
+        id: 'circles', name: 'Circles', category: 'geometry', priority: 1, gain: 1.3, factors: {}, kinds: {},
+        kind: 'execution', mode: 'accuracy', mode_label: 'accuracy drill',
+        why: 'lost 27 pts in your last 2 mocks; 6/17 right first try', mix: [{ level: 2, share: 1 }],
+      }],
+      kinds: [
+        { id: 'execution', name: 'Execution', mode: 'accuracy', means: 'Slips.', approach: 'Accuracy practice.',
+          topics: [{ id: 'circles', name: 'Circles', category: 'geometry', evidence: '8 slips', score: 1 }] },
+        { id: 'speed', name: 'Speed', mode: 'timed', means: 'Slow.', approach: 'Timed sets.', topics: [] },
+      ],
+    } as any);
+    show('/analytics', '/analytics', <Analytics />);
+    // The goal's rating against the reliable one, with a way to practise the gap.
+    const need = (analytics as any).prepare.need_rating as number;
+    expect((await screen.findByText('Up to rating')).nextElementSibling).toHaveTextContent(String(need));
+    // The five levels, each with a link to its ratings.
+    expect(screen.getByText('Standard')).toBeInTheDocument();
+    expect(document.querySelector('a[href="/problems?level=AMC%2010&rating=3,4"]')).not.toBeNull();
+    // The priority's reasons one by one, and its set.
+    expect(screen.getByText('6/17 right first try')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Accuracy drill' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
+    // A kind of weakness found trains its worst topic; one not found is said once.
+    expect(screen.getByRole('link', { name: 'Accuracy drill: Circles →' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
+    expect(screen.getByText('No sign of speed weakness yet.')).toBeInTheDocument();
+  });
+
   it('Study plan', async () => {
     show('/study-plan', '/study-plan', <StudyPlan />);
     await settled(/AMC 10/);
@@ -918,6 +955,16 @@ describe('The score plan', () => {
     expect(screen.getByText(/every three of them cost you one right answer/)).toBeInTheDocument();
     expect(screen.getByText(scoreplan.sittings[0]!.review.headline)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: scoreplan.sittings[0]!.name })).toHaveAttribute('href', `/mocks/${scoreplan.sittings[0]!.id}`);
+  });
+
+  it('says what each rule for the day has cost in the sittings, and their totals', async () => {
+    show('/score-plan', '/score-plan', <ScorePlan />);
+    await settled(scoreplan.plan.headline);
+    const r = scoreplan.sittings[0]!.review;
+    expect(screen.getByText(new RegExp(`Guessing cost you ${r.lost_guessing} points in 1 of your 1 sitting`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`Slips there cost you ${r.lost_slips} points`))).toBeInTheDocument();
+    expect(screen.getByText('Played to the plan')).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`would have added ${r.lost_guessing + r.lost_slips} points`))).toBeInTheDocument();
   });
 
   it('asks for that goal, or that contest, when one is picked', async () => {

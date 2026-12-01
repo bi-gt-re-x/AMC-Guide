@@ -14,9 +14,14 @@
  *                        (backend/amc/setreport.py), and accuracy by kind of
  *                        set: which training is landing. Each opens its report.
  *   By difficulty        first-try accuracy at each point of the 1-12 rating,
- *                        beside the list of topics costing you the most.
- *   Where the points are topics by the points studying them would add, and the
- *                        five kinds of weakness with the training each wants
+ *                        the ratings the goal needs against what is reliable
+ *                        now, and the five difficulty levels with where each
+ *                        sits on the paper, accuracy, time against contest
+ *                        pace and a link to practise it; beside the topics
+ *                        costing you the most, in mocks and then in practice.
+ *   Where the points are topics by the points studying them would add, each
+ *                        with the set to start, and the kinds of weakness
+ *                        found, each with the set that trains it
  *                        (backend/amc/planning.py).
  *   AI coach             the model (Grok when XAI_API_KEY is set) reads all of
  *                        it and says what to do this week.
@@ -30,10 +35,11 @@ import { ErrorState, Loading } from '@/components';
 import { DifficultyChart, PerformanceChart, ScoreChart } from '@/components/Amc/AnalyticsCharts';
 import { Coach } from '@/components/Amc/Insights';
 import { PrioritiesCard, Takeaways, WeaknessLines } from '@/components/Amc/Study';
-import { CategoryDot, Empty, Meter, PageHeader, ratingText } from '@/components/Amc/bits';
+import { CategoryDot, Empty, Meter, PageHeader, clock, ratingText } from '@/components/Amc/bits';
 import { useApi, useDocumentTitle } from '@/hooks';
 import {
-  amc, pct, shortDate, type Analytics as AnalyticsData, type CategoryId, type MissProfile, type SetBrief,
+  amc, pct, shortDate, type Analytics as AnalyticsData, type CategoryId, type DifficultyLevel, type MissProfile,
+  type SetBrief,
 } from '@/services/amc';
 import '@/styles/amc.css';
 
@@ -42,17 +48,22 @@ function tone(accuracy: number | null): 'good' | 'warn' | 'bad' {
   return accuracy >= 0.75 ? 'good' : 'warn';
 }
 
+/** How many topics each list in the Weaknesses card shows. */
+const WEAK_ROWS = 5;
+
 function Weaknesses({ data }: { data: AnalyticsData }) {
   const p = data.performance;
-  // The API sends tried topics weakest first; a topic with no misses is not a weakness.
-  const weak = p.topics.filter((t) => t.accuracy != null && t.accuracy < 1).slice(0, 8);
   const r = p.recovery;
   const lost = data.mock_mistakes;
+  const inMocks = new Set((lost?.topics ?? []).slice(0, WEAK_ROWS).map((t) => t.id));
+  // The API sends tried topics weakest first; a topic with no misses is not a
+  // weakness, and one already listed under the mocks is not said twice.
+  const weak = p.topics.filter((t) => t.accuracy != null && t.accuracy < 1 && !inMocks.has(t.id)).slice(0, WEAK_ROWS);
   return (
     <section className="am-card am-an-weak">
       <div className="am-card-head"><h2>Weaknesses</h2><Link to="/review">Review</Link></div>
       <MockLosses lost={lost} />
-      <h3 className="am-an-weak-sub">In practice</h3>
+      <h3 className="am-an-weak-sub">{inMocks.size ? 'Also weak in practice' : 'In practice'}</h3>
       {weak.length ? (
         <ol className="am-an-weak-list">
           {weak.map((t, i) => {
@@ -69,20 +80,147 @@ function Weaknesses({ data }: { data: AnalyticsData }) {
                   </div>
                   <Meter value={t.accuracy ?? 0} tone={tone(t.accuracy)} />
                 </div>
-                <Link className="am-link am-an-weak-go" to={`/problems?topic=${t.id}`}>Practice</Link>
+                <Link className="am-link am-an-weak-go" to={`/practice/${t.id}`}>Practice set</Link>
               </li>
             );
           })}
         </ol>
       ) : (
-        <Empty title="No weak spots yet">Every topic you have tried, you got right first time.</Empty>
+        <p className="am-muted am-an-weak-note">
+          {inMocks.size ? 'No other topic is short of first-try right in practice.' : 'Every topic you have tried, you got right first time.'}
+        </p>
       )}
-      <dl className="am-mini-stats am-an-weak-misses">
-        <div><dt>Missed</dt><dd>{r.missed_first}</dd></div>
-        <div><dt>Fixed since</dt><dd>{r.recovered}</dd></div>
-        <div><dt>Still open</dt><dd>{r.open}</dd></div>
-      </dl>
+      <div className="am-an-weak-misses">
+        <dl className="am-mini-stats">
+          <div><dt>Missed first try</dt><dd>{r.missed_first}</dd></div>
+          <div><dt>Fixed since</dt><dd>{r.recovered}</dd></div>
+          <div><dt>Still open</dt><dd>{r.open}</dd></div>
+        </dl>
+        {r.open > 0 && (
+          <Link className="am-btn am-btn-sm" to="/review">Clear the {r.open} open in Review</Link>
+        )}
+      </div>
     </section>
+  );
+}
+
+/** The numbers on the paper whose usual rating falls in each difficulty level,
+ *  from the contest's position bands (backend/amc/catalog.py). */
+function paperSpans(levels: DifficultyLevel[], bands: { last: number; rating: number }[]) {
+  const out = new Map<number, [number, number]>();
+  let first = 1;
+  for (const b of bands) {
+    const level = levels.find((l) => b.rating <= l.top) ?? levels[levels.length - 1];
+    if (level && b.last >= first) {
+      const had = out.get(level.level);
+      out.set(level.level, had ? [had[0], b.last] : [first, b.last]);
+    }
+    first = b.last + 1;
+  }
+  return out;
+}
+
+const ratingList = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i).join(',');
+
+/**
+ * Under the difficulty chart: what the goal needs on the rating scale against
+ * what is reliable now, then the five difficulty levels, each with where it
+ * sits on the paper, how it goes, how long it takes against contest pace, and
+ * a link to practise it.
+ */
+function DifficultyDetail({ data }: { data: AnalyticsData }) {
+  const prep = data.prepare;
+  const ceiling = data.performance.ceiling;
+  const levels = data.difficulty?.levels ?? [];
+  const guide = data.contests?.[data.target];
+  const pace = guide ? (guide.minutes * 60) / guide.count : null;
+  const level = encodeURIComponent(data.target);
+  const aim = prep?.need_rating ?? null;
+  const from = (ceiling ?? 0) + 1;
+  const to = aim == null ? null : Math.min(12, Math.ceil(aim));
+  const gap = to != null && to >= from;
+  const spans = paperSpans(levels, guide?.bands ?? []);
+
+  const rows = levels.map((l) => {
+    const rated = data.performance.ratings.filter((r) => l.ratings.includes(r.rating));
+    const tried = rated.reduce((s, r) => s + r.attempted, 0);
+    const right = rated.reduce((s, r) => s + r.first_right, 0);
+    const timed = rated.filter((r) => r.avg_seconds != null && r.attempted);
+    const seconds = timed.length
+      ? timed.reduce((s, r) => s + (r.avg_seconds ?? 0) * r.attempted, 0) / timed.reduce((s, r) => s + r.attempted, 0)
+      : null;
+    const zone = gap && l.ratings.some((x) => x >= from && x <= (to ?? 0));
+    return { l, tried, right, accuracy: tried ? right / tried : null, seconds, zone, span: spans.get(l.level) };
+  });
+
+  return (
+    <div className="am-an-diff-detail">
+      {prep && aim != null && (
+        <div className="am-an-reach">
+          <dl className="am-an-reach-stats">
+            <div><dt>{prep.goal} needs</dt><dd>{prep.right_needed} right</dd></div>
+            <div><dt>Up to rating</dt><dd>{aim}</dd></div>
+            <div><dt>Reliable to</dt><dd className={gap ? 'is-short' : 'is-there'}>{ceiling ?? '—'}</dd></div>
+          </dl>
+          <p className="am-an-reach-text">
+            {gap
+              ? <>The goal’s points run to rating {aim}, and you are reliable to {ceiling ?? 'none yet'}. Ratings {from === to ? from : `${from}–${to}`} are where to practise.</>
+              : <>You are reliable past what {prep.goal} needs. Keep those ratings sure under the clock.</>}
+          </p>
+          {gap && (
+            <Link className="am-btn am-btn-primary am-btn-sm" to={`/problems?level=${level}&rating=${ratingList(from, to ?? from)}`}>
+              Practise rated {from === to ? from : `${from}–${to}`}
+            </Link>
+          )}
+        </div>
+      )}
+      {rows.length > 0 && (
+        <table className="am-table am-an-bands">
+          <thead>
+            <tr>
+              <th>Level</th>
+              <th>On the {data.target}</th>
+              <th className="num">Tried</th>
+              <th>First try</th>
+              <th className="num" title={pace ? `Contest pace is ${clock(pace)} a problem` : undefined}>Time each</th>
+              <th aria-label="Practise" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ l, tried, right, accuracy, seconds, zone, span }) => (
+              <tr key={l.level} className={zone ? 'is-zone' : ''}>
+                <td>
+                  <strong>{l.name}</strong>
+                  <span className="am-muted am-an-band-sub">rated {l.ratings[0]}–{l.ratings[l.ratings.length - 1]}</span>
+                </td>
+                <td className="am-muted">{span ? (span[0] === span[1] ? `#${span[0]}` : `#${span[0]}–${span[1]}`) : '—'}</td>
+                <td className="num">{tried || '—'}</td>
+                <td>
+                  {accuracy == null ? <span className="am-muted">not tried</span> : (
+                    <div className="am-an-band-acc">
+                      <Meter value={accuracy} tone={tone(accuracy)} />
+                      <span>{right}/{tried}</span>
+                    </div>
+                  )}
+                </td>
+                <td className={`num${seconds != null && pace != null && seconds > pace ? ' is-slow' : ''}`}>
+                  {seconds == null ? '—' : clock(seconds)}
+                </td>
+                <td className="num">
+                  <Link className="am-link" to={`/problems?level=${level}&rating=${l.ratings.join(',')}`}>Practise</Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {pace != null && rows.length > 0 && (
+        <p className="am-muted am-card-note">
+          First try right of tried. Time each is red past contest pace, {clock(pace)} a problem.
+          {gap ? ' Highlighted: the levels where your goal’s points are.' : ''}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -100,7 +238,7 @@ function MockLosses({ lost }: { lost?: AnalyticsData['mock_mistakes'] }) {
       </p>
     );
   }
-  const top = lost.topics.slice(0, 6);
+  const top = lost.topics.slice(0, WEAK_ROWS);
   const most = top[0]?.lost ?? 1;
   return (
     <>
@@ -310,7 +448,11 @@ export default function Analytics() {
                 </span>
               </div>
               {data.performance.attempted ? (
-                <DifficultyChart rows={data.performance.ratings} ceiling={data.performance.ceiling} />
+                <>
+                  <DifficultyChart rows={data.performance.ratings} ceiling={data.performance.ceiling}
+                                   aim={data.prepare?.need_rating ?? null} />
+                  <DifficultyDetail data={data} />
+                </>
               ) : (
                 <p className="am-muted" style={{ margin: 0 }}>No rated problems answered yet.</p>
               )}
@@ -319,7 +461,7 @@ export default function Analytics() {
           </div>
 
           <div className="am-grid am-an-split">
-            <PrioritiesCard priorities={data.priorities} />
+            <PrioritiesCard priorities={data.priorities} limit={5} />
             <WeaknessLines kinds={data.kinds} />
           </div>
 

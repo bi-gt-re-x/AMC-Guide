@@ -20,7 +20,17 @@ export function ModeTag({ mode, label }: { mode?: StudyMode; label?: string }) {
 
 const pts = (v: number) => (v >= 0.995 ? v.toFixed(1) : v.toFixed(2));
 
-/** Topics by expected score gain, with what puts each where it is. */
+/** What a practice mode's set is called on a button. */
+export const MODE_ACTION: Record<StudyMode, string> = {
+  learn: 'Learn the ideas', accuracy: 'Accuracy drill', timed: 'Timed set', mixed: 'Mixed set',
+  spaced: 'Spaced review', practice: 'Practice set', challenge: 'Challenge set',
+};
+
+/** A topic's handpicked set in the given mode (pages/amc/PracticeSet.tsx). */
+export const practiceHref = (topic: string, mode?: StudyMode) =>
+  `/practice/${topic}${mode && mode !== 'practice' ? `?mode=${mode}` : ''}`;
+
+/** Topics by expected score gain: what puts each where it is, and the set to start. */
 export function PrioritiesCard({ priorities, limit = 6, title = 'Where the points are' }: {
   priorities?: StudyPriority[]; limit?: number; title?: string;
 }) {
@@ -28,23 +38,39 @@ export function PrioritiesCard({ priorities, limit = 6, title = 'Where the point
   if (!rows.length) return null;
   return (
     <section className="am-card">
-      <div className="am-card-head"><h2>{title}</h2></div>
+      <div className="am-card-head"><h2>{title}</h2><span className="am-muted" style={{ fontSize: 12 }}>points a few weeks would add</span></div>
       <ol className="am-priorities">
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <li key={r.id}>
-            <div className="am-priority-head">
-              <Link className="am-link" to={`/topics/${r.id}`}><CategoryDot category={r.category} /> {r.name}</Link>
-              <strong className="am-points">+{pts(r.gain)} pts</strong>
+            <span className="am-priority-rank">{i + 1}</span>
+            <div className="am-priority-main">
+              <div className="am-priority-head">
+                <Link className="am-link" to={`/topics/${r.id}`}><CategoryDot category={r.category} /> {r.name}</Link>
+                <strong className="am-points">+{pts(r.gain)} pts</strong>
+              </div>
+              {/* The reasons, one fact each, rather than one long run-on line. */}
+              <ul className="am-priority-facts">
+                {r.why.split(/;\s*/).filter(Boolean).map((fact) => <li key={fact}>{fact}</li>)}
+              </ul>
+              <div className="am-priority-foot">
+                {r.mix?.length ? (
+                  <div className="am-priority-mix">
+                    <span className="am-muted">Practise at</span>
+                    <MixBar mix={r.mix} />
+                  </div>
+                ) : <span />}
+                <Link className="am-btn am-btn-sm" to={practiceHref(r.id, r.mode)}>
+                  {r.mode ? MODE_ACTION[r.mode] : 'Practice set'}
+                </Link>
+              </div>
             </div>
-            <div className="am-priority-why">
-              <ModeTag mode={r.mode} label={r.mode_label} />
-              <span className="am-muted">{r.why}</span>
-            </div>
-            <MixBar mix={r.mix} labels={false} />
           </li>
         ))}
       </ol>
-      <p className="am-muted am-card-note">Ranked by the points a few weeks on each would add. Bars: the difficulty mix to practise it at.</p>
+      <p className="am-muted am-card-note">
+        Ranked by the points a few weeks on each would add. The bar is the mix of difficulty to practise it at, from
+        L1 (fundamental) to L5 (advanced).
+      </p>
     </section>
   );
 }
@@ -147,25 +173,51 @@ export function Takeaways({ items }: { items?: Takeaway[] }) {
   );
 }
 
-/** Only the kinds of weakness found, one line each: for Analytics, where the
- *  study plan has the full card. */
+/** The kinds of weakness found, for Analytics (the study plan has the full
+ *  card): what each means, the topics showing it, how to train it, and the set
+ *  that trains it in its worst topic. The kinds not found get one line. */
 export function WeaknessLines({ kinds }: { kinds?: WeaknessKind[] }) {
-  const found = (kinds ?? []).filter((k) => k.topics.length);
+  const all = kinds ?? [];
+  const found = all.filter((k) => k.topics.length);
+  const clear = all.filter((k) => !k.topics.length);
   return (
     <section className="am-card">
       <div className="am-card-head"><h2>Kinds of weakness</h2><Link to="/study-plan">Plan</Link></div>
       {found.length ? (
-        <ul className="am-kind-lines">
-          {found.map((k) => (
-            <li key={k.id} title={k.means}>
-              <ModeTag mode={k.mode} label={k.name} />
-              <span>{k.topics.slice(0, 2).map((t) => t.name).join(', ')}{k.topics.length > 2 ? ` +${k.topics.length - 2}` : ''}</span>
-              <span className="am-muted">{k.approach.split(/[:.]/)[0] ?? k.approach}</span>
-            </li>
-          ))}
+        <ul className="am-kind-blocks">
+          {found.map((k) => {
+            const first = k.topics[0]!;
+            const more = k.topics.length - 3;
+            return (
+              <li key={k.id}>
+                <div className="am-kind-block-head">
+                  <ModeTag mode={k.mode} label={k.name} />
+                  <span className="am-muted">{k.means}</span>
+                </div>
+                <p className="am-kind-block-topics">
+                  {k.topics.slice(0, 3).map((t, i) => (
+                    <span key={t.id}>
+                      {i > 0 && ', '}
+                      <Link className="am-link" to={`/topics/${t.id}`} title={t.evidence}>{t.name}</Link>
+                    </span>
+                  ))}
+                  {more > 0 && <span className="am-muted"> and {more} more</span>}
+                </p>
+                <p className="am-kind-block-how"><b>Train it:</b> {k.approach}</p>
+                <Link className="am-link am-kind-block-go" to={practiceHref(first.id, k.mode)}>
+                  {MODE_ACTION[k.mode]}: {first.name} →
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="am-muted" style={{ margin: 0, fontSize: 13 }}>Too early to tell: a few answers per topic first.</p>
+      )}
+      {found.length > 0 && clear.length > 0 && (
+        <p className="am-muted am-card-note">
+          No sign of {clear.map((k) => k.name.toLowerCase()).join(clear.length === 2 ? ' or ' : ', ')} weakness yet.
+        </p>
       )}
     </section>
   );

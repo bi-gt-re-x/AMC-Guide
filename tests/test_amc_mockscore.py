@@ -57,7 +57,10 @@ def test_mock_mistakes_reach_analytics_and_the_plan(client):
     score = results.mock_adjusted('step-mock-10', 150 - 6 * asked)
     assert score < 150 - 6 * asked
     assert abs(body['performance']['projected']['AMC 10'] - score) <= 0.05 * 150
-    assert body['takeaways'][-1]['value'] == lost['topics'][0]['name']
+    # The costliest mock topic is named by one tile, with what it cost: the last
+    # tile, or "Study next" when it is also the topic to study next.
+    named = [t for t in body['takeaways'] if t['value'] == lost['topics'][0]['name']]
+    assert len(named) == 1 and '{:g}'.format(lost['topics'][0]['lost']) in named[0]['note']
 
     plan = client.get('/api/amc/plan').json()
     row = next(r for r in plan['priorities'] if r['id'] == topic)

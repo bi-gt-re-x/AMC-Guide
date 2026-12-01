@@ -79,6 +79,12 @@ def wrong_choice(p, rng):
     return rng.choice([c for c in 'ABCDE' if c != str(p['answer'])])
 
 
+def dated(row, at):
+    """An attempt INSERT with its `at` (the eighth column, before set_id) set to the day it happened."""
+    sql, params = row
+    return sql, params[:7] + (at,) + params[8:]
+
+
 class Student:
     def __init__(self, user, today, rng):
         self.user, self.today, self.rng = user, today, rng
@@ -99,7 +105,7 @@ class Student:
         seconds = int(max(25, self.rng.gauss(45 + 32 * p['rating'], 25)))
         given = str(p['answer']) if right else wrong_choice(p, self.rng)
         self.rows.append(store.attempt_rows(self.user, p['id'], given, right, seconds, source))
-        self.rows[-1] = (self.rows[-1][0], self.rows[-1][1][:-1] + (self.stamp(day, minute),))
+        self.rows[-1] = dated(self.rows[-1], self.stamp(day, minute))
         self.schedule(day, p['id'], right)
         if right:
             self.solved.add(p['id'])
@@ -113,7 +119,7 @@ class Student:
 
     def reveal(self, day, minute, p):
         self.rows.append(store.attempt_rows(self.user, p['id'], '', False, 0, 'reveal'))
-        self.rows[-1] = (self.rows[-1][0], self.rows[-1][1][:-1] + (self.stamp(day, minute),))
+        self.rows[-1] = dated(self.rows[-1], self.stamp(day, minute))
         self.schedule(day, p['id'], False)
 
     def sit(self, day, contest_id, mock):
@@ -129,7 +135,7 @@ class Student:
             given = str(p['answer']) if right else wrong_choice(p, self.rng)
             answers[str(number)] = given
             self.rows.append(store.attempt_rows(self.user, pid, given, right, 0, 'mock'))
-            self.rows[-1] = (self.rows[-1][0], self.rows[-1][1][:-1] + (self.stamp(day, 75),))
+            self.rows[-1] = dated(self.rows[-1], self.stamp(day, 75))
             self.schedule(day, pid, right)
             if right:
                 self.solved.add(pid)
@@ -210,7 +216,7 @@ def seed(user):
         # Keep the day the miss happened as both added_at and updated_at.
         delete, insert = sql
         params = list(insert[1])
-        params[-1] = row['added_at']
+        params[8] = row['added_at']  # updated_at: the columns after it are the hold's
         s.rows += [delete, (insert[0], tuple(params))]
     store.write(s.rows)
     exam = date(2027, 11, 4)
