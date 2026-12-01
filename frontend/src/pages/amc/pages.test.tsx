@@ -6,7 +6,7 @@
  * keep them small), so a page that reads a field the server no longer sends,
  * or crashes on a shape it really gets, fails here rather than in the browser.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NoticesProvider } from '@/components';
@@ -57,6 +57,12 @@ vi.mock('@/hooks/useNametag', () => ({
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const reply = (body: unknown) => vi.fn().mockResolvedValue(body as any);
 
+/** The four position drills, as GET /api/amc/drills sends them. */
+const DRILLS = [[1, 10, 42, 15], [11, 15, 57, 10], [16, 20, 70, 6], [21, 25, 100, 2]].map(([from, to, minutes, expected]) => ({
+  id: `positions-${from}-${to}`, name: `Problems ${from}–${to}`, from, to, level: 'AMC 10', count: 20, about: 'About it.',
+  total_seconds: minutes! * 60, minutes, contest_minutes: 60, expected, rating: [2, 4],
+}));
+
 beforeEach(() => {
   const stubs: Partial<Record<keyof typeof amc, unknown>> = {
     dashboard: reply(dashboard),
@@ -82,6 +88,8 @@ beforeEach(() => {
     check: reply({ success: false, message: 'stub' }),
     markDay: reply({ success: false, message: 'stub' }),
     sets: reply({ success: true, sets: [], by_mode: [] }),
+    drills: reply({ success: true, level: 'AMC 10', drills: DRILLS }),
+    editDay: reply({ success: false, message: 'stub' }),
   };
   const target = amc as unknown as Record<string, (...args: unknown[]) => unknown>;
   for (const [name, fn] of Object.entries(stubs)) vi.spyOn(target, name).mockImplementation(fn as any);
@@ -253,6 +261,38 @@ describe('AMC pages render the API as it is', () => {
     expect(amc.plan).toHaveBeenCalled();
   });
 
+  it('Study plan: clicking a day offers what it can become, and changes it', async () => {
+    const block = { kind: 'review', label: 'Review set', detail: '', minutes: 15, count: 5, to: '/review?start=1' };
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((weekday, i) => ({
+      date: `2030-01-${String(7 + i).padStart(2, '0')}`, weekday, rest: weekday === 'Wed', planned_rest: weekday === 'Wed',
+      edit: null, minutes: weekday === 'Wed' ? 0 : 15, blocks: weekday === 'Wed' ? [] : [block], today: i === 0, past: false,
+    }));
+    const withDays = (ds: typeof days) => ({
+      ...plan, weeks: plan.weeks.map((w) => (w.current ? { ...w, days: ds } : w)),
+    });
+    vi.spyOn(amc, 'plan').mockResolvedValue(withDays(days) as any);
+    const changed = days.map((d) => (d.weekday === 'Wed'
+      ? { ...d, rest: false, minutes: 15, blocks: [block], edit: { kind: 'study' as const, extra: 0 } } : d));
+    vi.spyOn(amc, 'editDay').mockResolvedValue(withDays(changed as any) as any);
+    show('/study-plan', '/study-plan', <StudyPlan />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Change Wed/ }));
+    const menu = screen.getByRole('menu');
+    // A rest day can become a study day, a full one, or a mock day.
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual([
+      expect.stringContaining('Make it a study day'), expect.stringContaining('Fill it up'),
+      expect.stringContaining('Sit a mock this day'),
+    ]);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Make it a study day/ }));
+    await waitFor(() => expect(amc.editDay).toHaveBeenCalledWith('2030-01-09', 'study'));
+    expect(await screen.findByText('Study day')).toBeInTheDocument();
+    // A study day offers one more set, rest, a mock, and (once changed) back to the plan.
+    fireEvent.click(screen.getByRole('button', { name: /^Change Wed/ }));
+    const names = within(screen.getByRole('menu')).getAllByRole('menuitem').map((b) => b.textContent ?? '');
+    expect(names.some((n) => n.includes('Add one more set'))).toBe(true);
+    expect(names.some((n) => n.includes('Make it a rest day'))).toBe(true);
+    expect(names.some((n) => n.includes('Back to the plan'))).toBe(true);
+  });
+
   it('Problems list', async () => {
     show('/problems', '/problems', <Problems />);
     await waitFor(() => expect(amc.problems).toHaveBeenCalled());
@@ -284,6 +324,15 @@ describe('AMC pages render the API as it is', () => {
     expect(link?.getAttribute('href')).toContain('list=1');
     expect(link?.getAttribute('href')).toContain('topic=circles');
     expect(link?.getAttribute('href')).toContain('level=AMC+10');
+  });
+
+  it('Topics: the four position drills lead the page, each timed and a link to its set', async () => {
+    show('/topics', '/topics', <Topics />);
+    expect(await screen.findByRole('heading', { name: 'Drills by position' })).toBeInTheDocument();
+    for (const d of DRILLS) {
+      expect(screen.getByRole('link', { name: `Start the ${d.name} drill` })).toHaveAttribute('href', `/practice/${d.id}?mode=timed`);
+      expect(screen.getByText(`${d.minutes} min`)).toBeInTheDocument();
+    }
   });
 
   it('Topics: a card per topic, no problem pills, and a dropdown to jump', async () => {
@@ -955,6 +1004,16 @@ describe('The score plan', () => {
     expect(screen.getByText(/every three of them cost you one right answer/)).toBeInTheDocument();
     expect(screen.getByText(scoreplan.sittings[0]!.review.headline)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: scoreplan.sittings[0]!.name })).toHaveAttribute('href', `/mocks/${scoreplan.sittings[0]!.id}`);
+  });
+
+  it('says the level is read from the scores and from which problems were right', async () => {
+    vi.spyOn(amc, 'scorePlan').mockResolvedValue({
+      ...scoreplan, plan: { ...scoreplan.plan, source: 'sittings', reading: { scores: 3.7, shift: 0.3, answers: 50 } },
+    } as any);
+    show('/score-plan', '/score-plan', <ScorePlan />);
+    await settled(scoreplan.plan.headline);
+    expect(screen.getByText(/on the latest A and B papers for how hard its own paper was, show 3\.7/)).toBeInTheDocument();
+    expect(screen.getByText(/each at its own difficulty, lifts that by 0\.3/)).toBeInTheDocument();
   });
 
   it('says what each rule for the day has cost in the sittings, and their totals', async () => {

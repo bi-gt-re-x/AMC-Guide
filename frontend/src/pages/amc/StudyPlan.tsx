@@ -6,8 +6,13 @@
  * in the exam's own week. Topics are scheduled by the points studying them
  * would add, each trained the way its kind of weakness wants
  * (backend/amc/planning.py).
+ *
+ * Any day from today on can be changed by clicking it (`DayMenu`): made a rest
+ * day or a study day, filled up, given one set more or one fewer, made the
+ * day of a mock, or put back to what the plan dealt
+ * (POST /api/amc/plan/day/edit; backend/amc/engine.py week_days applies it).
  */
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useNotice, ErrorState, Loading } from '@/components';
 import { CategoryDot, Meter, PageHeader } from '@/components/Amc/bits';
@@ -22,6 +27,7 @@ import {
   type PlanPayload,
   type PlanSettings,
   type PlanLevel,
+  type DayAction,
   type PlanBlock,
   type PlanDay,
   type PlanWeek,
@@ -543,7 +549,7 @@ function BlockPill({ b, active }: { b: PlanBlock; active: boolean }) {
     <li>
       <Link className={`am-set-pill is-${kind}${active ? ' is-active' : ''}${b.done ? ' is-done' : ''}`} to={b.to}
             title={b.detail} aria-label={`${b.label}, ${b.minutes} minutes${active ? ', in progress' : ''}`}>
-        <span className="am-set-pill-kind">{PILL_KIND[kind] ?? 'Set'}</span>
+        <span className="am-set-pill-kind">{b.added ? '+ ' : ''}{PILL_KIND[kind] ?? 'Set'}</span>
         {b.name && <span className="am-set-pill-name">{b.name}</span>}
         <span className="am-set-pill-meta">{meta}</span>
         {active && <span className="am-set-pill-now">In progress</span>}
@@ -552,14 +558,99 @@ function BlockPill({ b, active }: { b: PlanBlock; active: boolean }) {
   );
 }
 
-/** One day of a week: its pills and its minutes, or a rest day. */
-function DayRow({ d, active }: { d: PlanDay; active: PracticeSetState | null }) {
+/** Changes a day of the plan (the page's `editDay`), or null where days are read-only. */
+const DayEditContext = createContext<((date: string, action: DayAction) => Promise<void>) | null>(null);
+
+/** What a day can be changed to from what it is now, in the order offered. */
+export function dayActions(d: PlanDay): { action: DayAction; label: string; hint: string }[] {
+  const mock = d.blocks.some((b) => b.kind === 'mock');
+  const out: { action: DayAction; label: string; hint: string }[] = [];
+  if (d.rest) {
+    out.push({ action: 'study', label: 'Make it a study day', hint: 'A usual day of sets' });
+    out.push({ action: 'fill', label: 'Fill it up', hint: 'About twice a usual day' });
+    out.push({ action: 'mock', label: 'Sit a mock this day', hint: 'A full timed paper' });
+  } else {
+    out.push({ action: 'more', label: 'Add one more set', hint: 'Five more problems' });
+    if (d.blocks.length > 1) out.push({ action: 'less', label: 'One set fewer', hint: 'The last set comes off' });
+    if (!mock && d.edit?.kind !== 'fill') out.push({ action: 'fill', label: 'Fill it up', hint: 'About twice a usual day' });
+    if (mock) out.push({ action: 'study', label: 'No mock this day', hint: 'A usual study day; the mock moves' });
+    else out.push({ action: 'mock', label: 'Sit a mock this day', hint: 'A full timed paper' });
+    out.push({ action: 'rest', label: 'Make it a rest day', hint: mock ? 'Its mock moves to another day' : 'Nothing on it' });
+  }
+  if (d.edit) out.push({ action: 'reset', label: 'Back to the plan', hint: 'As the plan dealt it' });
+  return out;
+}
+
+/** What the student changed a day to, in a word, for its head. */
+function editNote(d: PlanDay): string | null {
+  const e = d.edit;
+  if (!e) return null;
+  const kind = { rest: 'Rest day', study: 'Study day', fill: 'Filled up', mock: 'Mock day', '': '' }[e.kind];
+  const extra = e.extra ? `${e.extra > 0 ? '+' : '−'}${Math.abs(e.extra)} set${Math.abs(e.extra) === 1 ? '' : 's'}` : '';
+  return [kind, extra].filter(Boolean).join(', ') || null;
+}
+
+/**
+ * A day's head as a button that opens what the day can be changed to. A day
+ * gone by, or a page without the plan's edit action, shows the head alone.
+ */
+function DayMenu({ d, className, children }: { d: PlanDay; className: string; children: ReactNode }) {
+  const edit = useContext(DayEditContext);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const esc = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  if (!edit || d.past) return <div className={className}>{children}</div>;
+  const name = `${d.weekday} ${d.today ? 'today' : shortDate(d.date)}`;
   return (
-    <li className={`am-day${d.today ? ' is-today' : ''}${d.past ? ' is-past' : ''}${d.rest ? ' is-rest' : ''}`}>
-      <div className="am-day-when">
+    <div className="am-daymenu" ref={ref}>
+      <button type="button" className={`${className} am-daymenu-btn`} aria-haspopup="menu" aria-expanded={open}
+              aria-label={`Change ${name}`} onClick={() => setOpen((v) => !v)}>
+        {children}
+        <span className="am-daymenu-caret" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <ul className="am-daymenu-list" role="menu" aria-label={`Change ${name}`}>
+          {dayActions(d).map((a) => (
+            <li key={a.action} role="none">
+              <button type="button" role="menuitem" disabled={busy}
+                      className={a.action === 'reset' ? 'is-reset' : ''}
+                      onClick={async () => {
+                        setBusy(true);
+                        await edit(d.date, a.action);
+                        setBusy(false);
+                        setOpen(false);
+                      }}>
+                <span>{a.label}</span>
+                <small>{a.hint}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One day of a week: its pills and its minutes, or a rest day. Its head changes the day. */
+function DayRow({ d, active }: { d: PlanDay; active: PracticeSetState | null }) {
+  const note = editNote(d);
+  return (
+    <li className={`am-day${d.today ? ' is-today' : ''}${d.past ? ' is-past' : ''}${d.rest ? ' is-rest' : ''}${d.edit ? ' is-edited' : ''}`}>
+      <DayMenu d={d} className="am-day-when">
         <strong>{d.weekday}</strong>
         <span>{d.today ? 'Today' : shortDate(d.date)}</span>
-      </div>
+        {note && <span className="am-day-edited">{note}</span>}
+      </DayMenu>
       {d.rest ? (
         <span className="am-day-rest">Rest</span>
       ) : (
@@ -588,6 +679,7 @@ function ThisWeek({ w, total }: { w: PlanWeek; total: number }) {
         <div>
           <p className="am-wk-kicker">This week · Week {w.number} of {total} · {w.phase}</p>
           <h2 className="am-wk-title">{shortDate(w.start)} – {shortDate(w.end)}</h2>
+          <p className="am-wk-hint">Click a day to change it: fill it up, add a set, rest, or move the mock.</p>
         </div>
         <dl className="am-wk-facts">
           <div><dt>Study days</dt><dd>{study.length} · {hours(study.reduce((n, d) => n + d.minutes, 0))}</dd></div>
@@ -599,12 +691,13 @@ function ThisWeek({ w, total }: { w: PlanWeek; total: number }) {
       </div>
       <ol className="am-wk-grid">
         {days.map((d) => (
-          <li key={d.date} className={`am-wk-day${d.today ? ' is-today' : ''}${d.past ? ' is-past' : ''}${d.rest ? ' is-rest' : ''}`}>
-            <div className="am-wk-day-head">
+          <li key={d.date} className={`am-wk-day${d.today ? ' is-today' : ''}${d.past ? ' is-past' : ''}${d.rest ? ' is-rest' : ''}${d.edit ? ' is-edited' : ''}`}>
+            <DayMenu d={d} className="am-wk-day-head">
               <strong>{d.weekday}</strong>
               <span>{d.today ? 'Today' : shortDate(d.date)}</span>
               {!d.rest && <span className="am-wk-day-min">{hours(d.minutes)}</span>}
-            </div>
+              {editNote(d) && <span className="am-wk-day-edited">{editNote(d)}</span>}
+            </DayMenu>
             {d.rest ? <p className="am-wk-rest">Rest</p> : (
               <ul className="am-wk-blocks">
                 {d.blocks.map((b, i) => <WeekBlock key={i} b={b} active={d.today && isActiveSetLink(b.to, active)} />)}
@@ -625,7 +718,7 @@ function WeekBlock({ b, active }: { b: PlanBlock; active: boolean }) {
     <li>
       <Link className={`am-wk-block is-${kind}${b.done ? ' is-done' : ''}${active ? ' is-active' : ''}`} to={b.to} title={b.detail}>
         <span className="am-wk-block-kind">
-          {mock ? (b.official ? 'Official mock' : 'Mock contest') : PILL_KIND[kind] ?? 'Set'}
+          {b.added ? '+ ' : ''}{mock ? (b.official ? 'Official mock' : 'Mock contest') : PILL_KIND[kind] ?? 'Set'}
           {b.done && <span aria-label="done"> ✓</span>}
           {active && <span className="am-wk-block-now"> · in progress</span>}
         </span>
@@ -679,7 +772,12 @@ function WeekRow({ w }: { w: PlanWeek }) {
           <button type="button" className="am-week-days-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
             {open ? 'Hide days' : `Day by day · ${studyDays.length} study day${studyDays.length === 1 ? '' : 's'}, ${hours(studyDays.reduce((n, d) => n + d.minutes, 0))}`}
           </button>
-          {open && <ol className="am-days">{days.map((d) => <DayRow key={d.date} d={d} active={active} />)}</ol>}
+          {open && (
+            <>
+              <p className="am-wk-hint">Click a day to change it.</p>
+              <ol className="am-days">{days.map((d) => <DayRow key={d.date} d={d} active={active} />)}</ol>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -933,6 +1031,21 @@ export default function StudyPlan() {
   // Today's first set, practice or challenge, for the plan's "Start today's set".
   const practice = (payload.today ?? []).find((i) => i.key === 'practice' || i.key === 'challenge');
 
+  /** Change a day of the plan (`DayMenu`), and redraw the plan from the reply. */
+  async function editDay(date: string, action: DayAction) {
+    try {
+      const reply = await amc.editDay(date, action);
+      if (reply.success) {
+        setPayload(reply);
+        announceAmcChanged();
+      } else {
+        notify('Could not change the day', { body: reply.message, tone: 'bad' });
+      }
+    } catch (cause) {
+      notify('Could not change the day', { body: cause instanceof Error ? cause.message : 'Try again.', tone: 'bad' });
+    }
+  }
+
   async function toggle(key: string, done: boolean) {
     const reply = await amc.check(key, done);
     if (reply.success) {
@@ -970,6 +1083,7 @@ export default function StudyPlan() {
   }
 
   return (
+    <DayEditContext.Provider value={editDay}>
     <div className="amc-page">
       <PageHeader
         kicker={`${plan.target} · ${shortDate(plan.exam_date)}`}
@@ -1032,5 +1146,6 @@ export default function StudyPlan() {
         </aside>
       </div>
     </div>
+    </DayEditContext.Provider>
   );
 }

@@ -400,15 +400,15 @@ def prepare(level, goal, hours, days_left, projected, rating_rows, tstats, due, 
     if need_rating is None:
         reach = 'Your goal is very low. Raise it on Study Plan.'
     elif top is None:
-        reach = ('You need to solve up to about #{} (AoPS {:g}). Answer more problems to see where you '
+        reach = ('You need to solve up to about #{} (rated {:g}). Answer more problems to see where you '
                  'stand.').format(right, need_rating)
     elif top >= need_rating:
-        reach = ('You need to solve up to about #{} (AoPS {:g}). You already get {:g} problems right, so work '
+        reach = ('You need to solve up to about #{} (rated {:g}). You are already solid up to {:g}, so work '
                  'on speed and fewer mistakes.').format(right, need_rating, top)
     else:
         lo = min(need_rating, top + 1)
         band = '{:g}'.format(lo) if lo == need_rating else '{:g}–{:g}'.format(lo, need_rating)
-        reach = ('You need to solve up to about #{} (AoPS {:g}). You are solid up to {:g}, so practice '
+        reach = ('You need to solve up to about #{} (rated {:g}). You are solid up to {:g}, so practice '
                  'problems rated {}.').format(right, need_rating, top, band)
 
     gap = None if projected is None else round(goal - projected, 1)

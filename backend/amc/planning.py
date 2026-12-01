@@ -659,8 +659,13 @@ def starting_point(level, goal, projected, mocks, details, today):
     recent = mockscore.sittings(mocks, level, today)
     current, sources = None, []
     if recent:
-        current = mockscore.blend(projected, recent)
-        sources.append('{} recent sitting{} (adjusted for difficulty)'.format(len(recent), '' if len(recent) == 1 else 's'))
+        # Their totals on the latest papers, and their answers read problem by
+        # problem at each one's own difficulty (mockscore.combined).
+        items = mockscore.item_reading(mocks, level, today)
+        current = mockscore.combined(projected, recent, items, level)
+        sources.append('{} recent sitting{} (adjusted for difficulty{})'.format(
+            len(recent), '' if len(recent) == 1 else 's',
+            ', and read problem by problem' if items else ''))
         if projected is not None:
             sources.append('{:.0%} your answers'.format(mockscore.MODEL_SHARE))
     elif (details or {}).get('last_score') not in (None, ''):

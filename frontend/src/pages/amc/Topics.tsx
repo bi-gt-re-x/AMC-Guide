@@ -8,10 +8,16 @@
  *
  * The view and the filter live in the URL (`?view=strategy&q=...`), and a
  * sticky dropdown jumps to any section.
+ *
+ * Above both: the four position drills (backend/amc/drills.py), twenty
+ * problems from one stretch of real papers (#1-10, 11-15, 16-20, 21-25) on
+ * one clock timed at the student's own pace for them, run through the
+ * practice set page (`/practice/positions-11-15`).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ErrorState, Loading } from '@/components';
+import { Timer } from 'lucide-react';
 import { CategoryDot, Meter, PageHeader } from '@/components/Amc/bits';
 import { useApi, useDocumentTitle } from '@/hooks';
 import { accuracyBand, amc, pct } from '@/services/amc';
@@ -243,6 +249,45 @@ function StrategyView({ query }: { query: string }) {
   );
 }
 
+/** The four position drills, each with its clock at the student's pace and what to expect. */
+function Drills() {
+  const { data, error, loading, reload } = useApi(() => amc.drills(), []);
+  if (loading && !data) return <section className="am-card am-drills-loading"><Loading label="Timing your drills" /></section>;
+  if (error || !data) return <ErrorState message={error ?? 'Could not load the drills.'} onRetry={reload} />;
+  return (
+    <section className="am-drills" aria-labelledby="drills-title">
+      <div className="am-drills-head">
+        <h2 id="drills-title">Drills by position</h2>
+        <p className="am-muted">
+          Twenty problems from one stretch of real {data.level} papers, on one clock: the time your own pace gives
+          each of them at your level.
+        </p>
+      </div>
+      <div className="am-drills-grid">
+        {data.drills.map((d) => (
+          <article key={d.id} className="am-card am-drill">
+            <span className="am-kicker">#{d.from}–{d.to}</span>
+            <h3 className="am-drill-name">{d.name}</h3>
+            <p className="am-drill-about">{d.about}</p>
+            <dl className="am-drill-facts">
+              <div><dt>Problems</dt><dd>{d.count}</dd></div>
+              <div><dt>Your clock</dt><dd><Timer size={14} aria-hidden="true" /> {d.minutes} min</dd></div>
+              <div><dt>Expect</dt><dd>~{Math.round(d.expected)} right</dd></div>
+            </dl>
+            <p className="am-drill-note">
+              Contest pace {d.contest_minutes} min{d.rating ? ` · rated ${d.rating[0]}–${d.rating[1]}` : ''}
+            </p>
+            <Link className="am-btn am-btn-primary am-btn-sm am-drill-go" to={`/practice/${d.id}?mode=timed`}
+                  aria-label={`Start the ${d.name} drill`}>
+              Start drill
+            </Link>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function Topics() {
   useDocumentTitle('Topics');
   const [params, setParams] = useSearchParams();
@@ -268,6 +313,8 @@ export default function Topics() {
       <PageHeader title="Topics">
         <p>{intro} Open one for its ideas and problems.</p>
       </PageHeader>
+
+      <Drills />
 
       <div className="am-topics-bar">
         <div className="am-seg" role="tablist" aria-label="Organise by">

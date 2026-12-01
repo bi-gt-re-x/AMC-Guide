@@ -545,7 +545,7 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
                       for t, mode in zip(focus, modes)],
             'revisit': revisit,
             'problems': 0 if phase == 'Taper' else per_week,
-            'mock': mocks > 0, 'mocks': mocks, 'mocks_done': min(sat, mocks),
+            'mock': mocks > 0, 'mocks': mocks, 'mocks_done': min(sat, mocks), 'sat': sat,
             'mock_done': mocks > 0 and sat >= mocks,
             'current': week_start <= today <= week_end,
             'past': week_end < today,
@@ -555,9 +555,17 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
     # From this week on, each day's minutes are scaled to how often the plan
     # has been kept (backend/amc/consistency.py `load`); weeks gone keep theirs.
     load = settings.get('load') or 1.0
+    edits = settings.get('day_edits') or {}
     for w in weeks:
         day_minutes = minutes if w['past'] else max(15, int(round(minutes * load / 5.0)) * 5)
-        w['days'] = week_days(w, weekdays, day_minutes, level, today)
+        w['days'] = week_days(w, weekdays, day_minutes, level, today, edits)
+        # A mock moved, added or taken off by a changed day: the week counts
+        # the mocks its days now hold.
+        held = sum(1 for d in w['days'] for b in d['blocks'] if b['kind'] == 'mock')
+        if held != w['mocks']:
+            w['mocks'], w['mock'] = held, held > 0
+            w['mocks_done'] = min(w['sat'], held)
+            w['mock_done'] = held > 0 and w['sat'] >= held
         # Days too short to hold it alongside the week's own sets: no revisit.
         if w['revisit'] and not any(b.get('topic') == w['revisit']['id'] for d in w['days'] for b in d['blocks']):
             w['revisit'] = None
@@ -798,30 +806,103 @@ def mock_days(week, weekdays):
     return sorted([main, min(others, key=lambda d: (abs(d - (main - 3)), d))])
 
 
-def week_days(week, weekdays, minutes, level, today):
-    """The week's seven days: {'date', 'weekday', 'rest', 'minutes', 'blocks', 'today', 'past'}.
+#: A filled-up day holds about this many times the usual day's minutes, up to FILL_MAX.
+FILL = 2.0
+FILL_MAX = 180
+#: How many sets a day can be given beyond the plan's, or taken off it.
+EXTRA_MAX = 3
+#: An added set's size: a short one, on top of what the day already holds.
+EXTRA_SET = 5
+
+
+def _extra_set(week, k, i, level):
+    """The `i`-th set added to a day beyond the plan's: the week's focus topics
+    in turn, starting with the one the day did not have, in each one's mode."""
+    pace = PACE.get(level, 3)
+    focus = week['focus']
+    if not focus:
+        per = pace + UNTIMED_EXTRA
+        return {'kind': 'practice', 'label': 'Practice set', 'detail': '{} problems at your level.'.format(EXTRA_SET),
+                'minutes': EXTRA_SET * per, 'count': EXTRA_SET, 'to': '/problems', 'added': True}
+    topic = focus[(k + 1 + i) % len(focus)]
+    mode = topic.get('mode', 'practice')
+    if mode == 'challenge':
+        mode = 'practice'
+    per = pace if mode == 'timed' else pace + UNTIMED_EXTRA
+    return {**_set_block(topic, mode, EXTRA_SET, per), 'added': True}
+
+
+def _apply_extra(blocks, week, k, level, extra):
+    """The day's blocks with `extra` sets added (or, below zero, its last sets
+    taken off, never the day's only block or its mock)."""
+    if extra > 0:
+        return blocks + [_extra_set(week, k, i, level) for i in range(extra)]
+    out = list(blocks)
+    for _ in range(-extra):
+        removable = [i for i, b in enumerate(out) if b['kind'] != 'mock']
+        if len(out) <= 1 or not removable:
+            break
+        out.pop(removable[-1])
+    return out
+
+
+def week_days(week, weekdays, minutes, level, today, edits=None):
+    """The week's seven days: {'date', 'weekday', 'rest', 'minutes', 'blocks',
+    'today', 'past', 'edit', 'planned_rest'}.
 
     The mocks go where `mock_days` puts them, the challenge set on the last
     study day before the last mock, and the week's revisit set (a topic from an
-    earlier week) on one of the other days, a different weekday each week."""
+    earlier week) on one of the other days, a different weekday each week.
+
+    `edits` ({date: {'kind', 'extra'}}, store.day_edits) are the days the
+    student changed. A day made a rest day is one; a rest day made a study
+    day ('study') or a full one ('fill': about twice the minutes, topped up
+    with sets) is studied; a day made a mock day ('mock') has one of the
+    week's mocks, and a day made a normal study day ('study' or 'fill') never
+    does, so a mock moved off its day goes to another study day. `extra` adds
+    sets on top, or takes the last ones off."""
+    edits = edits or {}
     start = date.fromisoformat(week['start'])
-    studied = [d for d in range(7) if d in weekdays]
-    mocks_on = mock_days(week, weekdays)
+    dates = [(start + timedelta(days=d)).isoformat() for d in range(7)]
+    edit_of = {d: edits.get(dates[d]) or {} for d in range(7)}
+    kind_of = {d: edit_of[d].get('kind') or '' for d in range(7)}
+    studied = [d for d in range(7)
+               if (d in weekdays and kind_of[d] != 'rest') or kind_of[d] in ('study', 'fill', 'mock')]
+    forced = [d for d in studied if kind_of[d] == 'mock']
+    count = week.get('mocks', 1 if week.get('mock') else 0)
+    # The plan's mocks fall on study days the student did not make normal days;
+    # a mock day they chose counts as one of them.
+    free = [d for d in studied if kind_of[d] not in ('study', 'fill', 'mock')]
+    planned = mock_days({**week, 'mocks': max(0, count - len(forced))}, free) if count > len(forced) else []
+    mocks_on = sorted(set(planned) | set(forced))
     rest_of = [d for d in studied if d not in mocks_on]
     challenge_day = rest_of[-1] if len(rest_of) >= 2 and week['phase'] != 'Taper' else None
     open_days = [d for d in rest_of if d != challenge_day]
     revisit_day = open_days[week['number'] % len(open_days)] if week.get('revisit') and open_days else None
-    sat = week.get('mocks_done', 1 if week.get('mock_done') else 0)
+    sat = week.get('sat', week.get('mocks_done', 1 if week.get('mock_done') else 0))
     days, k, met = [], 0, set()
     for d in range(7):
         day = start + timedelta(days=d)
-        entry = {'date': day.isoformat(), 'weekday': WEEKDAY[d], 'rest': d not in weekdays,
-                 'today': day == today, 'past': day < today, 'blocks': []}
-        if d in weekdays:
+        edit = edit_of[d]
+        entry = {'date': dates[d], 'weekday': WEEKDAY[d], 'rest': d not in studied,
+                 'today': day == today, 'past': day < today, 'blocks': [],
+                 'planned_rest': d not in weekdays,
+                 'edit': {'kind': edit.get('kind') or '', 'extra': int(edit.get('extra') or 0)} if edit else None}
+        if d in studied:
             topic = week['focus'][k % len(week['focus'])] if week['focus'] else None
             read = bool(topic) and topic.get('mode') == 'learn' and topic['id'] not in met
-            entry['blocks'] = _study_day(week, minutes, k, level, d == challenge_day, d in mocks_on, read,
-                                         week.get('revisit') if d == revisit_day else None)
+            full = kind_of[d] == 'fill'
+            day_minutes = min(FILL_MAX, int(round(minutes * FILL))) if full else minutes
+            blocks = _study_day(week, day_minutes, k, level, d == challenge_day, d in mocks_on, read,
+                                week.get('revisit') if d == revisit_day else None)
+            if full and d not in mocks_on:
+                # A full day: sets on top of the day's own until its time is used.
+                i = 0
+                while i < 2 * EXTRA_MAX and day_minutes - sum(b['minutes'] for b in blocks) >= \
+                        EXTRA_SET * PACE.get(level, 3):
+                    blocks.append(_extra_set(week, k, i, level))
+                    i += 1
+            entry['blocks'] = _apply_extra(blocks, week, k, level, int(edit.get('extra') or 0))
             for b in entry['blocks']:
                 if b['kind'] == 'mock':
                     # The week's first mock is done once one is sat, the second once two are.

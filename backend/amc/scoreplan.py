@@ -31,7 +31,11 @@ time the ones that pay least per minute are moved to the end.
 Practice flatters (backend/amc/mockscore.py says why), so where there are
 timed sittings or logged scores at the contest, the plan is drawn at the level
 that would score what they did (the projected score, turned back into a level
-on the 1-12 scale), and it shows what following it scores and the chance it
+on the 1-12 scale). That score reads the sittings two ways: their totals, each
+put on the latest A and B papers for how hard its own paper was, and their
+answers problem by problem, each right, wrong or blank at its own rating, so
+two sittings with the same total but different problems right read as the
+levels they are (mockscore.combined; `reading` keeps both), and it shows what following it scores and the chance it
 reaches the goal. With practice alone it is drawn at the practice level and
 shows the positions, but no score: a projected score comes from a sitting.
 
@@ -195,9 +199,16 @@ def standing(hist, level, mocks, today):
     practice, se = smart.fit([(r, ok, w) for r, ok, w, _ in pts])
     pace = smart.pace_model(hist, practice)
     if projection['score'] is not None:
+        # The projected score reads the sittings two ways (mockscore.combined):
+        # their totals on the latest papers, and which problems were right at
+        # each one's own difficulty. Both are kept to say so on the page.
         theta = _level_for_score(level, projection['score'])
+        items = projection.get('items')
+        reading = {'scores': round(_level_for_score(level, projection['mock']), 1),
+                   'shift': items['shift'] if items else 0.0,
+                   'answers': items['answers'] if items else 0}
         return {'theta': theta, 'practice': practice, 'se': max(se, 0.4), 'practice_se': se, 'source': 'sittings',
-                'sittings': projection['sittings'], 'pace': pace}
+                'sittings': projection['sittings'], 'pace': pace, 'reading': reading}
     return {'theta': practice, 'practice': practice, 'se': se, 'practice_se': se, 'source': 'practice',
             'sittings': 0, 'pace': pace}
 
@@ -537,6 +548,9 @@ def build(hist, level, goal, mocks, today=None):
     worked = [r['number'] for r in rows if r['zone'] in ('bank', 'work')]
     plan = {
         **base, 'ready': True, 'source': found['source'], 'sittings': found['sittings'],
+        # How the level was read from the sittings: their totals, and their
+        # answers problem by problem at each one's own difficulty.
+        'reading': found.get('reading'),
         'theta': round(theta, 1), 'practice': round(found['practice'], 1),
         'positions': [{'number': r['number'], 'zone': r['zone'], 'chance': round(r['chance'], 2),
                        'minutes': round(r['minutes'], 1)} for r in rows],

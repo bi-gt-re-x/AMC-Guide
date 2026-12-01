@@ -306,6 +306,9 @@ def plan(user):
     # from (backend/amc/engine.py plan_weeks), and whose plan it is, so the
     # builder can keep this week's (backend/amc/plan_view.py).
     row['kept'] = kept_weeks(user)
+    # The days the student changed (rest, fill, one more set...), which the
+    # builder applies over what the plan dealt (backend/amc/engine.py week_days).
+    row['day_edits'] = day_edits(user)
     row['user'] = user
     return row
 
@@ -332,6 +335,8 @@ def save_plan(user, target, exam_date, goal_score, hours, checks, details=None, 
     ]
     if not keep:
         statements.append(('DELETE FROM amc_plan_weeks WHERE user_id = ?', (user,)))
+        # Another contest's (or a finished plan's) days are not this plan's.
+        statements.append(('DELETE FROM amc_plan_day_edits WHERE user_id = ?', (user,)))
     _write(statements)
 
 
@@ -367,6 +372,26 @@ def reopen_day(user, day):
     _write([('DELETE FROM amc_plan_days WHERE user_id = ? AND day = ?', (user, day))])
 
 
+#: What a changed day can become (data/sql/amc.sql amc_plan_day_edits).
+DAY_KINDS = ('', 'rest', 'study', 'fill', 'mock')
+
+
+def day_edits(user):
+    """{date: {'kind', 'extra'}}: the study plan days the student changed."""
+    return {r['day']: {'kind': r['kind'] or '', 'extra': int(r['extra'] or 0)}
+            for r in _read('SELECT day, kind, extra FROM amc_plan_day_edits WHERE user_id = ?', (user,))}
+
+
+def set_day_edit(user, day, kind, extra):
+    """Change one day of the plan; a day changed back to the plan's own is deleted."""
+    kind = kind if kind in DAY_KINDS else ''
+    statements = [('DELETE FROM amc_plan_day_edits WHERE user_id = ? AND day = ?', (user, day))]
+    if kind or extra:
+        statements.append(('INSERT INTO amc_plan_day_edits (user_id, day, kind, extra, updated_at) VALUES (?, ?, ?, ?, ?)',
+                           (user, day, kind, int(extra), _now())))
+    _write(statements)
+
+
 def save_coach(user, coach, by):
     _write([('UPDATE amc_plans SET coach = ?, coach_at = ?, coach_by = ?, updated_at = ? WHERE user_id = ?',
              (json.dumps(coach), _now(), by, _now(), user))])
@@ -374,7 +399,8 @@ def save_coach(user, coach, by):
 
 def delete_plan(user):
     _write([('DELETE FROM amc_plans WHERE user_id = ?', (user,)),
-            ('DELETE FROM amc_plan_weeks WHERE user_id = ?', (user,))])
+            ('DELETE FROM amc_plan_weeks WHERE user_id = ?', (user,)),
+            ('DELETE FROM amc_plan_day_edits WHERE user_id = ?', (user,))])
 
 
 # -- Sittings in progress ---------------------------------------------------

@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Union
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
-from backend.amc import catalog, coach, engine, insights, misses, mockscore, planning, practice, results, store, weak
+from backend.amc import catalog, coach, drills, engine, insights, misses, mockscore, planning, practice, results, store, weak
 from backend.amc import intake, official, placement, plan_view, reach, scoreplan, setreport, smart
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
@@ -723,7 +723,7 @@ def start_set(body: SetBody, username: str = Depends(current_username)):
     if len(ids) > SET_MAX:
         return fail('A set holds at most {} problems.'.format(SET_MAX))
     topic = body.topic or ''
-    if body.kind == 'practice' and topic not in catalog.TOPIC_BY_ID:
+    if body.kind == 'practice' and topic not in catalog.TOPIC_BY_ID and not drills.is_drill(topic):
         return fail('No such topic.')
     mode = body.mode if body.kind == 'practice' and body.mode in practice.MODES else ''
     seconds = int(body.seconds) if body.seconds and body.seconds > 0 else None
@@ -985,10 +985,38 @@ def _topic_next(problems):
     return picks
 
 
+def _drill(drill_id, username):
+    """One position drill for the account (backend/amc/drills.py), and the history it was picked from."""
+    _, _, hist, review_by_id = _context(username)
+    plan = store.plan(username)
+    level = plan['target'] if plan else 'AMC 10'
+    sat = {m['contest_id'] for m in store.mocks(username) if m.get('contest_id')}
+    return drills.build(drill_id, level, hist, username, _today(), sat), hist, review_by_id
+
+
+@router.get('/api/amc/drills')
+def list_drills(username: str = Depends(current_username)):
+    """The four position drills (#1-10, 11-15, 16-20, 21-25) for the account's
+    contest, each with its clock at the student's pace and what to expect."""
+    out = []
+    for drill_id, _, _ in drills.DRILLS:
+        built, _, _ = _drill(drill_id, username)
+        out.append(drills.summary(drill_id, built))
+    return ok(drills=out, level=out[0]['level'] if out else 'AMC 10')
+
+
 @router.get('/api/amc/topics/{topic_id}/set')
 def topic_set(topic_id: str, mode: str = 'practice', n: int = 0, username: str = Depends(current_username)):
     """Eight problems in this topic only, picked for one way of training it
-    (backend/amc/practice.py): learn, accuracy, timed, mixed, spaced, practice."""
+    (backend/amc/practice.py): learn, accuracy, timed, mixed, spaced, practice.
+    A position drill's id (backend/amc/drills.py) gives that drill, timed."""
+    if drills.is_drill(topic_id):
+        built, hist, review_by_id = _drill(topic_id, username)
+        found = drills.as_set(topic_id, built)
+        found['problems'] = [_summary(username, pid, hist, review_by_id) for pid in found['problems']]
+        for row in found['problems']:
+            row['level_of'] = planning.level_of(row['rating'])
+        return ok(**found, mix=None, suggested='timed', modes=[])
     if topic_id not in catalog.TOPIC_BY_ID:
         return fail('No such topic.')
     attempts, _, hist, review_by_id = _context(username)
@@ -1667,6 +1695,64 @@ def mark_day(body: DayBody, username: str = Depends(current_username)):
     if left:
         return fail('Tick off everything on today\'s list first: {} still open.'.format(len(left)))
     store.complete_day(username, day, len(items), sum(int(i.get('minutes') or 0) for i in items))
+    return _plan_payload(username)
+
+
+class DayEditBody(BaseModel):
+    date: str
+    action: str
+
+
+#: What a day of the plan can be changed to: a rest day, a normal study day, a
+#: full one, a mock day, one set more or fewer, or back to what the plan dealt.
+DAY_ACTIONS = ('rest', 'study', 'fill', 'mock', 'more', 'less', 'reset')
+
+
+@router.post('/api/amc/plan/day/edit')
+def edit_day(body: DayEditBody, username: str = Depends(current_username)):
+    """Change one day of the study plan, today or later (data/sql/amc.sql
+    amc_plan_day_edits; backend/amc/engine.py week_days applies it), and
+    return the plan as it now stands."""
+    plan = store.plan(username)
+    if not plan:
+        return fail('Make a plan first.')
+    if body.action not in DAY_ACTIONS:
+        return fail('No such change.')
+    try:
+        day = date.fromisoformat(body.date)
+    except ValueError:
+        return fail('No such day.')
+    if day < _today():
+        return fail('A day gone by cannot be changed.')
+    attempts, reviews, hist, review_by_id = _context(username)
+    built = _build_plan(plan, _today(), attempts, reviews, hist, engine.topic_stats(hist, review_by_id),
+                        store.mocks(username))
+    found = next((d for w in built['weeks'] for d in w.get('days') or [] if d['date'] == body.date), None)
+    if not found:
+        return fail('That day is not in the plan.')
+    current = plan['day_edits'].get(body.date) or {'kind': '', 'extra': 0}
+    kind, extra = current['kind'], current['extra']
+    action = body.action
+    if action == 'reset':
+        kind, extra = '', 0
+    elif action in ('rest', 'study', 'fill', 'mock'):
+        kind, extra = action, 0
+    elif action == 'more':
+        if found['rest']:
+            kind, extra = 'study', 0
+        else:
+            extra = min(engine.EXTRA_MAX, extra + 1)
+    else:  # less
+        if found['rest']:
+            return fail('A rest day has nothing to take off.')
+        if len(found['blocks']) <= 1:
+            kind, extra = 'rest', 0
+        else:
+            extra = max(-engine.EXTRA_MAX, extra - 1)
+    # A day changed to what the plan already had is no change.
+    if kind == 'rest' and found['planned_rest']:
+        kind = ''
+    store.set_day_edit(username, body.date, kind, extra)
     return _plan_payload(username)
 
 

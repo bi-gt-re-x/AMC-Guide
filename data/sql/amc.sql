@@ -122,6 +122,22 @@ CREATE TABLE IF NOT EXISTS amc_plan_weeks (
     PRIMARY KEY (user_id, week)
 );
 
+-- A day of the study plan the student changed from what the plan dealt
+-- (backend/amc/engine.py `week_days` applies it). `kind` is what the day
+-- became: 'rest', 'study' (a normal study day, from a rest day or a mock
+-- day), 'fill' (a full day, about twice the usual time) or 'mock' (a timed
+-- paper that day), or '' for the plan's own kind of day; `extra` is sets
+-- added (or, below zero, taken off) on top of it. Deleting the row puts the
+-- day back to the plan.
+CREATE TABLE IF NOT EXISTS amc_plan_day_edits (
+    user_id     TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+    day         TEXT NOT NULL,
+    kind        TEXT NOT NULL DEFAULT '',
+    extra       INTEGER NOT NULL DEFAULT 0,
+    updated_at  TEXT NOT NULL,
+    PRIMARY KEY (user_id, day)
+);
+
 -- The error log. A missed problem comes back after 3, 10 and 21 days; a right
 -- answer on a due review moves it up a stage, a wrong one sends it back to
 -- the start, and passing stage 3 marks it mastered (backend/amc/engine.py).

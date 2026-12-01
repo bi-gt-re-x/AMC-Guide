@@ -2345,6 +2345,27 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-wk-day-head span { color: var(--am-muted); font-size: 12px; }
 .am-wk-day.is-today .am-wk-day-head span:first-of-type { color: var(--am-sage); font-weight: 600; }
 .am-wk-day-min { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* A day's head is the button that changes the day (pages/amc/StudyPlan.tsx DayMenu). */
+.am-daymenu { position: relative; min-width: 0; }
+.am-daymenu-btn { width: 100%; margin: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: 8px;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.am-daymenu-btn:hover, .am-daymenu-btn[aria-expanded="true"] { border-color: var(--am-line); background: var(--am-hover); }
+.am-daymenu-btn:focus-visible { outline: 2px solid var(--am-sage); outline-offset: 1px; }
+.am-daymenu-caret { color: var(--am-faint); font-size: 10px; order: 1; }
+.am-wk-day-head.am-daymenu-btn { margin: -4px -6px 0; width: calc(100% + 12px); }
+.am-daymenu-list { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 220px; margin: 0; padding: 6px;
+    list-style: none; border: 1px solid var(--am-line); border-radius: 12px; background: var(--am-card);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .18); }
+.am-wk-day:nth-child(n+5) .am-daymenu-list { left: auto; right: 0; }
+.am-daymenu-list button { display: grid; gap: 1px; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--am-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.am-daymenu-list button:hover:not(:disabled), .am-daymenu-list button:focus-visible { background: var(--am-hover); outline: none; }
+.am-daymenu-list button:disabled { opacity: .5; cursor: progress; }
+.am-daymenu-list small { color: var(--am-muted); font-size: 11px; }
+.am-daymenu-list button.is-reset { border-top: 1px solid var(--am-line-soft); border-radius: 0 0 8px 8px; margin-top: 4px; }
+.am-wk-day-head .am-wk-day-edited, .am-day-when .am-day-edited { order: 2; flex-basis: 100%; color: var(--am-sage); font-size: 11px; font-weight: 600; }
+.am-wk-day.is-edited { border-color: color-mix(in srgb, var(--am-sage) 45%, var(--am-line-soft)); }
+.am-wk-hint { margin: 4px 0 0; font-size: 12px; color: var(--am-muted); }
 .am-wk-rest { margin: 0; color: var(--am-faint); font-size: 12px; }
 .am-wk-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .am-wk-block { --pill: var(--am-slate); display: grid; gap: 1px; padding: 7px 8px; border-radius: 8px; border-left: 3px solid var(--pill);
@@ -2536,3 +2557,25 @@ a.am-take:hover { border-color: var(--am-sage); }
     .am-sp-stats dd { font-size: 22px; }
     .am-sp-controls { align-items: flex-start; }
 }
+
+/* Position drills at the top of Topics (pages/amc/Topics.tsx Drills): four
+   cards, one a stretch of the paper, each with its clock at the student's pace. */
+.am-drills { margin-bottom: var(--space-6); }
+.am-drills-loading { margin-bottom: var(--space-6); }
+.am-drills-head { display: grid; gap: 4px; margin-bottom: var(--space-3); }
+.am-drills-head h2 { margin: 0; font-family: var(--am-serif); font-size: 22px; font-weight: 500; color: var(--am-ink); }
+.am-drills-head p { margin: 0; font-size: 13px; line-height: 1.5; }
+.am-drills-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .am-drills-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .am-drills-grid { grid-template-columns: minmax(0, 1fr); } }
+.am-drill { display: grid; gap: 8px; align-content: start; }
+.am-drill-name { margin: 0; font-family: var(--am-serif); font-size: 20px; font-weight: 500; color: var(--am-ink); }
+.am-drill-about { margin: 0; font-size: 13px; line-height: 1.45; color: var(--am-body); min-height: 2.9em; }
+.am-drill-facts { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.am-drill-facts dt { color: var(--am-muted); font-size: 11px; }
+.am-drill-facts dd { margin: 2px 0 0; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600;
+    color: var(--am-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.am-drill-facts-wide { grid-template-columns: repeat(4, minmax(0, max-content)); gap: var(--space-6); margin: 0 0 var(--space-4); }
+@media (max-width: 560px) { .am-drill-facts-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.am-drill-note { margin: 0; font-size: 12px; color: var(--am-muted); }
+.am-drill-go { justify-self: start; }

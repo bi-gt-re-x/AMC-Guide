@@ -263,7 +263,9 @@ def _next(run, attempts, hist, level, goal, mocks, details, today, by_topic):
     study = planning.analyze(attempts, hist, level, today, goal, details, mocks)
     rows = {r['id']: r for r in study['topics']}
     picks = []
-    order = [run['topic']] if run['kind'] == 'practice' and run['topic'] else \
+    # A topic's set leads with its topic; a position drill's (backend/amc/drills.py)
+    # and the others with the topics that went worst in it.
+    order = [run['topic']] if run['kind'] == 'practice' and run['topic'] in catalog.TOPIC_BY_ID else \
         [t['id'] for t in sorted(by_topic.values(), key=lambda r: (r['right'] / r['total'], -r['total']))]
     for tid in order[:3]:
         row = rows.get(tid)

@@ -368,6 +368,30 @@ export interface PracticeSetPayload {
   suggested: StudyMode;
   modes: { id: StudyMode; title: string }[];
   problems: (ProblemSummary & { level_of: number })[];
+  /** A position drill's own facts, when the set is one (backend/amc/drills.py). */
+  drill?: DrillSummary;
+}
+
+/**
+ * A position drill (backend/amc/drills.py): twenty problems from one stretch
+ * of real papers (#1-10, 11-15, 16-20, 21-25), on one clock at the student's
+ * own pace for those problems.
+ */
+export interface DrillSummary {
+  id: string;
+  name: string;
+  from: number;
+  to: number;
+  level: Level;
+  count: number;
+  about: string;
+  total_seconds: number;
+  /** The drill's clock at the student's pace, and at contest pace. */
+  minutes: number;
+  contest_minutes: number;
+  /** About how many the student can expect to get right. */
+  expected: number;
+  rating: [number, number] | null;
 }
 
 /** One topic's study priority: expected points from studying it, and why. */
@@ -445,12 +469,24 @@ export interface PlanBlock {
   /** A mock's paper: its contest id, and whether it is an official one. */
   contest?: string;
   official?: boolean;
+  /** A set the student added to the day, beyond the plan's. */
+  added?: boolean;
 }
+
+/** What a day of the plan can be changed to (POST /api/amc/plan/day/edit). */
+export type DayAction = 'rest' | 'study' | 'fill' | 'mock' | 'more' | 'less' | 'reset';
+
+/** How the student changed a day: what it became, and sets added (or taken off, below zero). */
+export interface DayEdit { kind: '' | 'rest' | 'study' | 'fill' | 'mock'; extra: number }
 
 export interface PlanDay {
   date: string;
   weekday: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
   rest: boolean;
+  /** Whether the plan itself had it as a rest day, before any change. */
+  planned_rest?: boolean;
+  /** The student's change to the day, if any. */
+  edit?: DayEdit | null;
   minutes: number;
   blocks: PlanBlock[];
   today: boolean;
@@ -1145,6 +1181,12 @@ export interface ScorePlan {
   arithmetic: { right: number; wrong: number; blank: number; score: number }[];
   /** The level (1-12) whose best play expects the goal; null if none does. */
   needs: number | null;
+  /**
+   * How the level was read from the sittings (backend/amc/mockscore.py): the
+   * level their scores on the latest papers show, how far which problems were
+   * right (each at its own difficulty) moves it, and how many answers that read.
+   */
+  reading?: { scores: number; shift: number; answers: number } | null;
   qualify?: number | null;
   goals: number[];
   line: number;
@@ -1477,6 +1519,8 @@ export const amc = {
   dashboard: () => get<Dashboard>('/api/amc/dashboard'),
   ratingScale: () => get<RatingScale>('/api/amc/rating/scale'),
   analytics: () => get<Analytics>('/api/amc/analytics'),
+  /** The four position drills for the account's contest (backend/amc/drills.py). */
+  drills: () => get<{ drills: DrillSummary[]; level: Level }>('/api/amc/drills'),
   topicSet: (topic: string, mode: string, n?: number | null) =>
     get<PracticeSetPayload>(`/api/amc/topics/${encodeURIComponent(topic)}/set?mode=${encodeURIComponent(mode)}${n ? `&n=${n}` : ''}`),
   insights: () => get<InsightsPayload>('/api/amc/insights'),
@@ -1611,6 +1655,8 @@ export const amc = {
   check: (key: string, done: boolean) => post<PlanPayload>('/api/amc/plan/check', { key, done }),
   /** Mark today complete (every item ticked) or reopen it. */
   markDay: (done: boolean) => post<PlanPayload>('/api/amc/plan/day', { done }),
+  /** Change one day of the plan, today or later: rest, study, fill, mock, one set more or fewer, or back. */
+  editDay: (date: string, action: DayAction) => post<PlanPayload>('/api/amc/plan/day/edit', { date, action }),
   coach: (answers: Record<string, string> = {}) =>
     post<PlanPayload>('/api/amc/plan/coach', { answers }, undefined),
   search: (q: string, limit = 20) => get<SearchResults>('/api/amc/search', { q, limit }),

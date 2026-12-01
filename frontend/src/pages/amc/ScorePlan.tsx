@@ -112,6 +112,7 @@ function Ready({ plan }: { plan: Plan }) {
           {fromSittings
             ? `Drawn at the level your ${plan.sittings === 1 ? 'timed sitting' : `${plan.sittings} timed sittings`} showed: ${plan.theta} on the 1–12 scale.`
             : `Drawn at your practice level, ${plan.theta} on the 1–12 scale. A timed mock draws it at the level you show under the clock, and adds what it scores.`}
+          {fromSittings && plan.reading && ` ${readingText(plan.reading)}`}
         </p>
         {fromSittings && plan.expected != null && (
           <dl className="am-sp-stats">
@@ -165,6 +166,19 @@ function Ready({ plan }: { plan: Plan }) {
       </section>
     </>
   );
+}
+
+/** How the level was read from the sittings: scores, and which problems were right. */
+function readingText(r: NonNullable<Plan['reading']>) {
+  const scores = `Their scores, each put on the latest A and B papers for how hard its own paper was, show ${r.scores}.`;
+  if (!r.answers) return scores;
+  if (r.shift > 0) {
+    return `${scores} Which problems you got right, each at its own difficulty, lifts that by ${r.shift}: harder ones right, and easier ones missed, read as slips.`;
+  }
+  if (r.shift < 0) {
+    return `${scores} Which problems you got right, each at its own difficulty, lowers that by ${Math.abs(r.shift)}.`;
+  }
+  return `${scores} Read problem by problem at each one’s difficulty, your right answers are the ones a score like yours usually has, so that is where it stays.`;
 }
 
 /** Why the likely range is as wide as it is, in a sentence or two. */

@@ -46,11 +46,13 @@ export default function PracticeSet() {
   const report = runId && stored.data?.report.id === runId ? stored.data.report : null;
   const [starting, setStarting] = useState(false);
   // A mixed set keeps its topic out of sight, the tab's title included.
-  useDocumentTitle(data ? (data.hide_topic ? data.title : `${data.topic.name} · ${data.title}`) : 'Practice set');
+  useDocumentTitle(data ? (data.hide_topic || data.drill ? data.title : `${data.topic.name} · ${data.title}`) : 'Practice set');
 
   if (loading && !data) return <Loading label="Picking eight problems" />;
   if (error || !data) return <ErrorState message={error ?? 'Could not pick a set.'} onRetry={reload} />;
 
+  // A position drill (backend/amc/drills.py): no kinds of set to switch between, back to Topics.
+  const drill = data.drill ?? null;
   const answeredIds = new Set(going?.answered ?? []);
   // How each dealt problem went in this set, once there is a stored set to say.
   const results = new Map<string, SetResult>((report?.problems ?? []).map((r) => [r.id, r.result]));
@@ -109,9 +111,12 @@ export default function PracticeSet() {
   return (
     <div className={`amc-page ${swap}`.trim()}>
       <nav className="am-muted" style={{ fontSize: 13, marginBottom: 12 }}>
-        <Link to={`/topics/${data.topic.id}`} className="am-link">← {data.hide_topic ? 'Back to the topic' : data.topic.name}</Link>
+        {drill
+          ? <Link to="/topics" className="am-link">← Topics</Link>
+          : <Link to={`/topics/${data.topic.id}`} className="am-link">← {data.hide_topic ? 'Back to the topic' : data.topic.name}</Link>}
       </nav>
-      <PageHeader kicker={data.hide_topic ? data.level : `${data.level} · ${data.topic.name}`} title={data.title}
+      <PageHeader kicker={drill ? `${data.level} · position drill` : data.hide_topic ? data.level : `${data.level} · ${data.topic.name}`}
+                  title={data.title}
                   actions={going ? (
                     <>
                       <button type="button" className="am-btn am-btn-ghost" onClick={() => void startOver()}>Start over</button>
@@ -130,15 +135,26 @@ export default function PracticeSet() {
         ) : null}
       </PageHeader>
 
-      <div className="am-seg am-set-modes" role="group" aria-label="Kind of set">
-        {data.modes.map((m) => (
-          <button key={m.id} type="button" className={m.id === data.mode ? 'is-on' : ''}
-                  onClick={() => setParams(size ? { mode: m.id, n: String(size) } : { mode: m.id })}>
-            {m.title}{m.id === data.suggested ? ' ★' : ''}
-          </button>
-        ))}
-      </div>
-      <p className="am-muted" style={{ fontSize: 12, margin: '6px 0 16px' }}>★ what your answers in this topic call for</p>
+      {drill ? (
+        <dl className="am-drill-facts am-drill-facts-wide">
+          <div><dt>Problems</dt><dd>{drill.count}, #{drill.from}–{drill.to}</dd></div>
+          <div><dt>Your clock</dt><dd>{drill.minutes} min</dd></div>
+          <div><dt>Contest pace</dt><dd>{drill.contest_minutes} min</dd></div>
+          <div><dt>Expect</dt><dd>~{Math.round(drill.expected)} right</dd></div>
+        </dl>
+      ) : (
+        <>
+          <div className="am-seg am-set-modes" role="group" aria-label="Kind of set">
+            {data.modes.map((m) => (
+              <button key={m.id} type="button" className={m.id === data.mode ? 'is-on' : ''}
+                      onClick={() => setParams(size ? { mode: m.id, n: String(size) } : { mode: m.id })}>
+                {m.title}{m.id === data.suggested ? ' ★' : ''}
+              </button>
+            ))}
+          </div>
+          <p className="am-muted" style={{ fontSize: 12, margin: '6px 0 16px' }}>★ what your answers in this topic call for</p>
+        </>
+      )}
 
       {going && (
         <section className="am-card am-set-going" role="status">
@@ -186,8 +202,12 @@ export default function PracticeSet() {
       ) : !done && (
         <section className="am-card">
           <div className="am-card-head">
-            <h2>{data.problems.length} problems, all {data.hide_topic ? 'from this topic (names hidden)' : data.topic.name}</h2>
-            <MixBar mix={data.mix} labels={false} />
+            <h2>
+              {drill
+                ? `${data.problems.length} problems from #${drill.from}–${drill.to} of real papers`
+                : `${data.problems.length} problems, all ${data.hide_topic ? 'from this topic (names hidden)' : data.topic.name}`}
+            </h2>
+            {!drill && <MixBar mix={data.mix} labels={false} />}
           </div>
           <ol className="am-set-list">
             {data.problems.map((p, i) => (

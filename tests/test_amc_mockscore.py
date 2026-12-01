@@ -68,3 +68,40 @@ def test_mock_mistakes_reach_analytics_and_the_plan(client):
     assert plan['priorities'][0]['id'] == topic                      # the plan leads with it
     assert topic in [f['id'] for f in next(w for w in plan['weeks'] if w['current'])['focus']]
     assert row['gain'] > before.get(topic, {'gain': 0})['gain']
+
+
+def _sat(contest_id, right, at='2026-11-20T10:00:00'):
+    """A timed sitting of `contest_id` with the problems numbered in `right`
+    answered right and every other one wrong."""
+    ids = catalog.MOCK_BY_ID[contest_id]['problems']
+    answers = {}
+    for n, pid in enumerate(ids, start=1):
+        key = pb.get(pid)['answer']
+        answers[str(n)] = key if n in right else ('A' if key != 'A' else 'B')
+    return {'id': 'm-' + contest_id, 'kind': 'mock', 'contest_id': contest_id, 'at': at,
+            'score': 6 * len(right), 'answers': {**answers, '_ids': list(ids)}}
+
+
+def test_the_same_total_reads_higher_when_the_harder_problems_were_right():
+    # Twelve right either way, so the same 72 points; one sitting has #1-12,
+    # the other missed #1-3 and got #13-15 instead.
+    easy = _sat('mock-10-1', set(range(1, 13)))
+    hard = _sat('mock-10-1', set(range(4, 16)))
+    a = mockscore.item_reading([easy], 'AMC 10', TODAY)
+    b = mockscore.item_reading([hard], 'AMC 10', TODAY)
+    assert a['answers'] == b['answers'] == 25
+    # The plain fit sees only the count; allowing for slips, the hard ones right count.
+    assert a['base'] == b['base']
+    assert a['shift'] == 0 and b['shift'] > 0
+    # The totals alone cannot tell them apart; the projection now can.
+    pa = mockscore.projection({}, 'AMC 10', [easy], TODAY)
+    pb_ = mockscore.projection({}, 'AMC 10', [hard], TODAY)
+    assert pa['mock'] == pb_['mock'] and pb_['score'] > pa['score']
+    assert pa['items'] and pb_['items']
+
+
+def test_a_logged_score_has_no_answers_to_read():
+    logged = _logged('2025-amc-10a', 90, '2026-11-01')
+    assert mockscore.item_reading([logged], 'AMC 10', TODAY) is None
+    p = mockscore.projection({}, 'AMC 10', [logged], TODAY)
+    assert p['items'] is None and p['score'] == p['mock']
