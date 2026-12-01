@@ -675,6 +675,9 @@ html[data-theme="dark"] .rail-xp-bar { background: #21262D; }
     .rail-link span,
     .rail-rank-head,
     .rail-xp-row { display: none; }
+    /* Raised a class: the section rules further down set their display. */
+    .rail .rail-section-head,
+    .rail .rail-avatar { display: none; }
     .rail-link { justify-content: center; padding-left: 0; padding-right: 0; }
     .rail-rank { padding-inline: var(--space-1); }
     .rail-rank-num { display: block; }
@@ -841,6 +844,14 @@ html[data-theme="dark"] .rail-foot-settings.active { background: #2A2118; color:
 html.nav-collapsed .rail-section-head,
 html.nav-collapsed .rail-avatar { display: none; }
 html.nav-collapsed .rail-rank { display: block; padding-inline: var(--space-1); }
+/* The same strip when the window folds it (under 1100px, the block further up):
+   the foot was still laid out three columns wide, so the gear and the sign-out
+   button sat outside the 74px rail, over the page. */
+@media (min-width: 641px) and (max-width: 1100px) {
+    .rail .rail-rank { display: block; padding-inline: var(--space-1); }
+    .rail .rail-foot-settings { margin: var(--space-2) auto 0; }
+    .rail .rail-foot-signout { margin: var(--space-1) auto 0; }
+}
 
 html[data-theme="dark"] .rail { background: #14181E; }
 html[data-theme="dark"] .rail-section-head { color: #7D8590; }

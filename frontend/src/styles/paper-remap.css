@@ -1031,7 +1031,7 @@ html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-search:focus {
     border-color: color-mix(in srgb, var(--st-violet) 60%, transparent)
 }
 html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-nav-group h2 {
-    color: var(--st-faint)
+    color: var(--st-muted)
 }
 html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-nav-link {
     border: 0;

@@ -274,7 +274,7 @@ export const DEFAULTS: Prefs = {
   theme_skin: '',
   accent: 'violet',
   reduce_motion: false,
-  show_ambient: true,
+  show_ambient: false,
   nav_collapsed: false,
   home_page: 'dashboard',
   /* What the app did before the preference existed, so no account's calendar

@@ -30,8 +30,8 @@ html:not([data-skin]):not([data-theme="dark"]):has(.st-page) {
     --paper-line-soft: #F0EEE9;
     --paper-ink: #2A2C2A;
     --paper-body: #54564F;
-    --paper-muted: #7A7A76;
-    --paper-faint: #A09E9A;
+    --paper-muted: #62625E;
+    --paper-faint: #706E69;
     --paper-sage: #8B9689;
     --paper-sage-deep: #748E77;
     --paper-sage-soft: #EBECE5;
@@ -72,8 +72,8 @@ html:not([data-skin]):not([data-theme="dark"]) .topbar {
     --paper-hover: #EFEEE8;
     --paper-line: #EAE8E3;
     --paper-ink: #2A2C2A;
-    --paper-muted: #7A7A76;
-    --paper-faint: #A09E9A;
+    --paper-muted: #62625E;
+    --paper-faint: #706E69;
     --paper-sage: #8B9689;
     --paper-serif: 'Newsreader', 'Lora', Georgia, 'Times New Roman', serif;
 }
@@ -103,7 +103,7 @@ html:not([data-skin]):not([data-theme="dark"]) .rail-brand-name {
 html:not([data-skin]):not([data-theme="dark"]) .rail-brand-mark img { filter: grayscale(1) brightness(.55) sepia(.12); }
 
 html:not([data-skin]):not([data-theme="dark"]) .rail-section-head {
-    color: #8A8984;
+    color: #706E69;
     font-size: 11px;
     font-weight: 500;
     letter-spacing: .12em;
@@ -136,7 +136,7 @@ html:not([data-skin]):not([data-theme="dark"]) .rail-sub-link.active::before { b
 
 html:not([data-skin]):not([data-theme="dark"]) .rail-disclose,
 html:not([data-skin]):not([data-theme="dark"]) .rail-toggle,
-html:not([data-skin]):not([data-theme="dark"]) .rail-rank-more { color: #8A8984; }
+html:not([data-skin]):not([data-theme="dark"]) .rail-rank-more { color: #706E69; }
 html:not([data-skin]):not([data-theme="dark"]) .rail-disclose:hover,
 html:not([data-skin]):not([data-theme="dark"]) .rail-toggle:hover,
 html:not([data-skin]):not([data-theme="dark"]) .rail-rank-more:hover,
@@ -212,7 +212,7 @@ html:not([data-skin]):not([data-theme="dark"]) .topbar-account::before {
 html:not([data-skin]):not([data-theme="dark"]) .topbar-account:hover { background: #EFEEE8; }
 html:not([data-skin]):not([data-theme="dark"]) .topbar-account.is-on { background: #EEEDE6; }
 html:not([data-skin]):not([data-theme="dark"]) .topbar-avatar { background: #E3E3DA; }
-html:not([data-skin]):not([data-theme="dark"]) .topbar-caret { color: #8A8984; }
+html:not([data-skin]):not([data-theme="dark"]) .topbar-caret { color: #706E69; }
 
 /* The panels it opens: the account menu, search and notifications. */
 html:not([data-skin]):not([data-theme="dark"]) .topbar-panel {
@@ -308,7 +308,7 @@ html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-page .st-nav-gr
     font-size: 11px;
     font-weight: 500;
     letter-spacing: .12em;
-    color: #8A8984;
+    color: #706E69;
 }
 html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-page .st-nav-link {
     border-radius: 8px;

@@ -24,20 +24,20 @@
     --am-card-line-width: 1.5px;
     --am-ink: #2A2C2A;
     --am-body: #54564F;
-    --am-muted: #7A7A76;
-    --am-faint: #A09E9A;
-    --am-sage: #748E77;
+    --am-muted: #62625E;
+    --am-faint: #706E69;
+    --am-sage: #5A745D;
     --am-sage-soft: #EBECE5;
-    --am-good: #5F7F63;
+    --am-good: #4E6E56;
     --am-good-soft: #E7EEE5;
-    --am-bad: #A8645C;
+    --am-bad: #9A564E;
     --am-bad-soft: #F4E7E3;
-    --am-warn: #B8923F;
+    --am-warn: #82631A;
     --am-warn-soft: #F5EEDD;
-    --am-blue: #6F8A99;
+    --am-blue: #55707D;
     --am-amber: #B8923F;
     --am-green: #7D9A7E;
-    --am-rose: #B47C86;
+    --am-rose: #8F5B66;
     --am-slate: #8A8D93;
     /* First-try accuracy on topic and strategy cards (services/amc.ts accuracyBand). */
     --am-acc-blue: #3C78C3;
@@ -76,7 +76,8 @@ html[data-theme="dark"] .amc-page {
     --am-ink: var(--color-ink);
     --am-body: #c3ccd8;
     --am-muted: var(--color-ink-muted);
-    --am-faint: var(--color-ink-faint);
+    /* Dark's faint grey is for rules; as words it was under 4:1. */
+    --am-faint: color-mix(in srgb, var(--color-ink-muted) 70%, var(--color-ink-faint));
     --am-sage: #93b096;
     --am-sage-soft: #1f2a22;
     --am-good: #7fbf86;
@@ -97,13 +98,60 @@ html[data-theme="dark"] .amc-page {
     --am-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
 }
 
-/* The page's ground, while an AMC page is open. */
-html:not([data-skin]):not([data-theme="dark"]):has(.amc-page) body,
-html:not([data-skin]):not([data-theme="dark"]):has(.amc-page) .app-main {
+/* Every skin draws the AMC pages in its own colours: the ground, the cards,
+   the rules and the inks are the skin's shared tokens (styles/preferences.css),
+   and the accent the AMC pages call sage is the skin's accent. Without this
+   Meadow and Orchid kept the paper's beige cards on a green or pink ground,
+   and Midnight and Sunset a green accent and blue-grey rules. The good, bad
+   and warning colours stay the base theme's: they mean something. */
+html[data-skin] .amc-page {
+    --am-ground: var(--color-bg);
+    --am-card: var(--color-surface);
+    --am-inset: var(--color-surface-2);
+    --am-hover: color-mix(in srgb, var(--color-surface) 90%, var(--color-ink));
+    --am-line: var(--color-line);
+    --am-line-soft: var(--color-line-soft);
+    --am-rule: var(--color-line);
+    --am-card-line: color-mix(in srgb, var(--color-line) 70%, var(--color-ink-muted));
+    --am-ink: var(--color-ink);
+    --am-body: color-mix(in srgb, var(--color-ink) 78%, var(--color-ink-muted));
+    --am-muted: var(--color-ink-muted);
+    /* The skins' faint ink is for rules and icons; as text it is too light,
+       so the pages' faint words sit between it and the muted ink. */
+    --am-faint: color-mix(in srgb, var(--color-ink-muted) 65%, var(--color-ink-faint));
+    --am-sage: var(--skin-accent);
+    --am-sage-soft: color-mix(in srgb, var(--skin-accent) 14%, var(--color-surface));
+    --am-green: var(--skin-accent);
+}
+
+/* The accent picked in Settings (light and dark only: a skin brings its own),
+   as the colour the AMC pages call sage — progress bars, links, the selected
+   chip and the current day. It did not reach these pages at all before. In
+   light it is taken a step toward the ink so it holds up as text on a card. */
+html:root[data-accent]:not([data-skin]) .amc-page {
+    --am-sage: color-mix(in srgb, var(--pref-accent) 72%, var(--am-ink));
+    --am-sage-soft: color-mix(in srgb, var(--pref-accent) 12%, var(--am-card));
+}
+html[data-theme="dark"]:root[data-accent]:not([data-skin]) .amc-page {
+    --am-sage: var(--pref-accent);
+    --am-sage-soft: color-mix(in srgb, var(--pref-accent) 16%, var(--am-card));
+}
+
+/* The page's ground, while an AMC page is open: one flat colour in every
+   theme. The graph paper, the dots and the wash (components/Ambient) are off
+   unless the reader turns on Animated background in Settings; when they do,
+   they show through here in every theme alike. Plain light used to paint
+   .app-main over them, so the setting did nothing there. */
+html:has(.amc-page) body {
+    background: var(--color-bg);
+    background-image: none;
+}
+html:has(.amc-page) .app-main { background: none; }
+html:not([data-skin]):not([data-theme="dark"]):has(.amc-page) body {
     background: #F7F6F2;
     background-image: none;
 }
-/* The graph paper's drifting dots in ink and sage, as on the other paper pages. */
+/* The dots in ink and sage, as on the other paper pages, when they are on. */
 html:not([data-skin]):not([data-theme="dark"]):has(.amc-page) .hm-ambient {
     --hm-dot: 42 44 42;
     --hm-dot-hot: 116 142 119;
@@ -241,7 +289,8 @@ html:not([data-skin]):not([data-theme="dark"]):has(.amc-page) .hm-ambient {
 .am-btn:hover { background: var(--am-hover); }
 .am-btn:disabled { opacity: .5; cursor: default; }
 .am-btn-primary { background: var(--am-ink); border-color: var(--am-ink); color: var(--am-card); }
-.am-btn-primary:hover { background: #3c3f3b; }
+.am-btn-primary:hover { background: color-mix(in srgb, var(--am-ink) 86%, var(--am-card)); border-color: color-mix(in srgb, var(--am-ink) 86%, var(--am-card)); }
+html[data-theme="dark"] .am-btn-primary:hover { background: color-mix(in srgb, var(--am-sage) 88%, var(--am-ink)); border-color: color-mix(in srgb, var(--am-sage) 88%, var(--am-ink)); }
 html[data-theme="dark"] .am-btn-primary { background: var(--am-sage); border-color: var(--am-sage); color: #0d1117; }
 .am-btn-sage { background: var(--am-sage); border-color: var(--am-sage); color: #fff; }
 .am-btn-sage:hover { filter: brightness(.95); background: var(--am-sage); }
@@ -643,7 +692,7 @@ html[data-theme="dark"] .am-choice.is-picked .am-choice-letter { background: var
 .am-callout > span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
 .am-callout p { margin: 0; line-height: 1.6; color: var(--am-body); }
 .am-callout-insight { background: var(--am-sage-soft); border-color: var(--am-sage); }
-.am-callout-insight > span { color: var(--am-sage); }
+.am-callout-insight > span { color: color-mix(in srgb, var(--am-sage) 78%, var(--am-ink)); }
 .am-callout-trap { background: var(--am-warn-soft); border-color: var(--am-warn); }
 .am-callout-trap > span { color: var(--am-warn); }
 
@@ -830,7 +879,7 @@ html[data-theme="dark"] .am-choice.is-picked .am-choice-letter { background: var
 }
 .am-tab:hover { color: var(--am-ink); }
 .am-tab.is-on { color: var(--am-ink); border-bottom-color: var(--am-ink); }
-.am-tab small { margin-left: 4px; color: var(--am-faint); font-weight: 500; }
+.am-tab small { margin-left: 4px; color: var(--am-muted); font-weight: 500; }
 
 /* ---- Contests ----------------------------------------------------------------- */
 /* A mock card: name, length, best score as a bar, Start. The name's link is
@@ -971,10 +1020,10 @@ html[data-theme="dark"] .am-week.is-current { border-color: var(--am-sage); }
 .am-week-when strong { display: block; color: var(--am-ink); font-size: var(--text-sm); }
 .am-week-focus { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .am-phase { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.am-phase-Foundations { color: var(--am-blue); }
-.am-phase-Core { color: var(--am-sage); }
-.am-phase-Contest { color: var(--am-warn); }
-.am-phase-Taper { color: var(--am-rose); }
+.am-phase-Foundations { color: color-mix(in srgb, var(--am-blue) 85%, var(--am-ink)); }
+.am-phase-Core { color: color-mix(in srgb, var(--am-sage) 85%, var(--am-ink)); }
+.am-phase-Contest { color: color-mix(in srgb, var(--am-warn) 85%, var(--am-ink)); }
+.am-phase-Taper { color: color-mix(in srgb, var(--am-rose) 85%, var(--am-ink)); }
 .am-week-side { display: flex; gap: var(--space-2); align-items: center; color: var(--am-muted); font-size: var(--text-xs); flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 640px) { .am-week { grid-template-columns: 1fr; gap: var(--space-2); } .am-week-side { justify-content: flex-start; } }
 /* Progress on a week: answered / planned, with a short meter. */
@@ -1057,7 +1106,7 @@ mark.am-hl { background: var(--am-warn-soft); color: inherit; border-radius: 3px
 .am-import-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--space-3); align-items: start;
     padding: var(--space-3); border: 1px solid var(--am-line-soft); border-radius: 12px; background: var(--am-inset); }
 .am-import-row p { margin: 0 0 4px; line-height: 1.55; }
-.am-paper-in { font-style: normal; font-size: 9px; color: var(--am-sage); }
+.am-paper-in { font-style: normal; font-size: 9px; color: color-mix(in srgb, var(--am-sage) 78%, var(--am-ink)); }
 .am-link-button { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
 .am-diagram { margin: 0 0 var(--space-4); }
 .am-diagram details { margin-top: 6px; font-size: 12px; }
@@ -1189,7 +1238,7 @@ mark.am-hl { background: var(--am-warn-soft); color: inherit; border-radius: 3px
 .am-acc-chip {
     display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px;
     font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
-    color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, transparent);
+    color: color-mix(in srgb, var(--tone) 60%, var(--am-ink)); background: color-mix(in srgb, var(--tone) 13%, transparent);
 }
 .am-topic-block[data-acc="none"] .am-acc-chip { color: var(--am-muted); background: var(--am-inset); }
 .am-acc-key { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-4); font-size: 12px; color: var(--am-muted); }
@@ -1301,7 +1350,7 @@ a.am-topic-card:focus-visible { outline: 2px solid var(--tone, var(--am-sage)); 
     line-height: 1.7;
 }
 .am-steps-solution li:last-child { background: var(--am-good-soft); color: var(--am-ink); }
-.am-step-num { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--am-sage); }
+.am-step-num { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--am-sage) 78%, var(--am-ink)); }
 @media (max-width: 640px) {
     .am-steps-solution li { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: var(--space-3); }
 }
@@ -1669,7 +1718,7 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
     transition: background .15s, border-color .15s; }
 .am-pick:hover { background: var(--am-hover); }
 .am-pick-kind { justify-self: start; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px;
-    background: var(--am-sage-soft); color: var(--am-sage); }
+    background: var(--am-sage-soft); color: color-mix(in srgb, var(--am-sage) 80%, var(--am-ink)); }
 .am-pick.is-retry .am-pick-kind { background: var(--am-bad-soft); color: var(--am-bad); }
 .am-pick.is-stretch .am-pick-kind { background: var(--am-warn-soft); color: var(--am-warn); }
 .am-pick-body { min-width: 0; font-size: var(--text-sm); }
@@ -2202,7 +2251,7 @@ a.am-take:hover { border-color: var(--am-sage); }
                font-size: 12.5px; line-height: 1; text-decoration: none; white-space: nowrap;
                transition: border-color .15s ease, background .15s ease; }
 .am-set-pill:hover { border-color: color-mix(in srgb, var(--pill) 60%, var(--am-line)); background: color-mix(in srgb, var(--pill) 15%, var(--am-card)); }
-.am-set-pill-kind { font-weight: 600; color: color-mix(in srgb, var(--pill) 75%, var(--am-ink)); }
+.am-set-pill-kind { font-weight: 600; color: color-mix(in srgb, var(--pill) 60%, var(--am-ink)); }
 .am-set-pill-name { color: var(--am-ink); max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .am-set-pill-meta { color: var(--am-muted); font-variant-numeric: tabular-nums; }
 .am-set-pill.is-review, .am-set-pill.is-spaced { --pill: var(--am-slate); }
@@ -2248,7 +2297,7 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-wk-block { --pill: var(--am-slate); display: grid; gap: 1px; padding: 7px 8px; border-radius: 8px; border-left: 3px solid var(--pill);
     background: color-mix(in srgb, var(--pill) 8%, var(--am-card)); text-decoration: none; min-width: 0; }
 .am-wk-block:hover { background: color-mix(in srgb, var(--pill) 16%, var(--am-card)); }
-.am-wk-block-kind { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--pill) 75%, var(--am-ink)); }
+.am-wk-block-kind { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--pill) 60%, var(--am-ink)); }
 .am-wk-block-name { font-size: 13px; color: var(--am-ink); line-height: 1.3; overflow-wrap: anywhere; }
 .am-wk-block-meta { font-size: 11px; color: var(--am-muted); font-variant-numeric: tabular-nums; }
 .am-wk-block-now { color: var(--am-sage); text-transform: none; letter-spacing: 0; }
@@ -2278,6 +2327,9 @@ a.am-take:hover { border-color: var(--am-sage); }
 @media (max-width: 640px) {
     .am-wk-day { grid-template-columns: minmax(0, 1fr); }
     .am-wk-day-head { flex-direction: row; }
+    /* Back to the right edge: in a row, beside the date, "Dec 1" and "1 h"
+       read as "Dec 11 h". */
+    .am-wk-day-min { margin-left: auto; }
     .am-wk-facts { gap: var(--space-4); }
 }
 @media (max-width: 640px) {
@@ -2379,7 +2431,7 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-sp-sitting-nums .is-bad { color: var(--am-bad); }
 
 .am-sp-row-tags { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.am-sp-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--sp-c); background: var(--sp-soft); white-space: nowrap; }
+.am-sp-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: color-mix(in srgb, var(--sp-c) 78%, var(--am-ink)); background: var(--sp-soft); white-space: nowrap; }
 .am-sp-tag.is-skip { color: var(--am-muted); }
 
 /* The cover page's line (pages/amc/TakeMock.tsx). */

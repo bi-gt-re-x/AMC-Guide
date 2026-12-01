@@ -132,7 +132,7 @@ html[data-theme="dark"] .st-page {
 .st-nav-group h2 {
     margin: 0 0 var(--space-1) var(--space-2);
     font-size: var(--text-2xs); font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
-    color: var(--st-faint);
+    color: var(--st-muted);
 }
 .st-nav-link {
     padding: var(--space-2) var(--space-2);
@@ -145,7 +145,7 @@ html[data-theme="dark"] .st-page {
 .st-nav-link:hover { background: var(--st-card-2); color: var(--st-text); }
 .st-nav-link.is-on {
     background: color-mix(in srgb, var(--st-violet) 12%, transparent);
-    color: var(--st-violet);
+    color: color-mix(in srgb, var(--st-violet) 75%, var(--st-text));
     font-weight: 600;
 }
 

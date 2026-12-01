@@ -60,6 +60,8 @@ interface Tab {
 
 /** Below this the rail gives way to the top bar's menu (components/PhoneMenu.tsx). */
 export const PHONE = '(max-width: 640px)';
+/** Where styles/rail.css folds the rail to icons on its own. */
+export const NARROW = '(min-width: 641px) and (max-width: 1100px)';
 
 const stroke = {
   viewBox: '0 0 24 24',
@@ -292,7 +294,11 @@ export function Rail() {
       return next;
     });
   }, []);
-  const isOpen = (id: SectionId) => collapsed || sections[id];
+  /* Folded to icons by the window (styles/rail.css, under 1100px) as well as
+     by the toggle: either way the headings are hidden, so every section is
+     shown, or a folded one would leave its pages with no way back to them. */
+  const narrow = useMediaQuery(NARROW);
+  const isOpen = (id: SectionId) => collapsed || narrow || sections[id];
 
   /* The fades at either end of a list too tall for the window. */
   const linksRef = useRef<HTMLDivElement>(null);

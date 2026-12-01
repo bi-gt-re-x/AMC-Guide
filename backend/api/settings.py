@@ -275,7 +275,9 @@ FIELDS: Dict[str, Any] = {
     'theme_skin':        ('', _one_of('', 'midnight', 'sunset', 'meadow', 'orchid')),
     'accent':            ('violet', _one_of('violet', 'blue', 'green', 'amber', 'rose', 'slate', 'graphite')),
     'reduce_motion':     (False, _boolean),
-    'show_ambient':      (True, _boolean),
+    #: Off unless asked for: the pages are meant to read as flat and quiet in
+    #: every theme, and the grid, the dots and the wash are a choice to add.
+    'show_ambient':      (False, _boolean),
     'nav_collapsed':     (False, _boolean),
 
     # Where the app opens. Signing in lands here, and so does '/'.

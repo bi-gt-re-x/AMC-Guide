@@ -73,7 +73,10 @@ import { settingsExit } from '@/utils/settingsExit';
 import { THEMES, ThemeCard } from '@/components/Settings/ThemePicker';
 
 const ACCENTS: { key: Accent; label: string; swatch: string }[] = [
-  { key: 'violet', label: 'Violet', swatch: '#6d5ae0' },
+  /* The built-in. Stored as 'violet', its name from before the paper look, but
+     what every page has drawn with since is the sage, so that is what the
+     swatch shows and what it is called. */
+  { key: 'violet', label: 'Sage', swatch: '#5A745D' },
   { key: 'blue', label: 'Blue', swatch: '#2f6fd0' },
   { key: 'green', label: 'Green', swatch: '#1f8a54' },
   { key: 'amber', label: 'Amber', swatch: '#b8791f' },
