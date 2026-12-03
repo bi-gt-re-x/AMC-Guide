@@ -1063,7 +1063,6 @@ html[data-theme="dark"] .am-week.is-current { border-color: var(--am-sage); }
 }
 .am-coverage-sum { display: flex; align-items: baseline; gap: 4px; margin-bottom: 8px; font-size: 13px; }
 .am-coverage-sum strong { font-family: var(--am-serif); font-size: 26px; font-weight: 400; }
-.am-kind-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Your level now: the level the plan is built from, and the last two weeks. */
 .am-level-now { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
 .am-level-now strong { font-family: var(--am-serif); font-size: 26px; font-weight: 400; }
@@ -2105,19 +2104,25 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
 .am-priority-rank { color: var(--am-faint); font-family: var(--am-serif); font-size: 18px; text-align: center; line-height: 1.3; }
 .am-priority-main { display: grid; gap: 8px; min-width: 0; }
 .am-priority-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.am-priority-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.am-priority-facts li { font-size: 12px; line-height: 1.4; color: var(--am-body); padding: 2px 8px; border-radius: 999px;
-    background: var(--am-hover); }
-.am-priority-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.am-priority-mix { display: flex; align-items: center; gap: 8px; font-size: 11px; flex: 1 1 200px; max-width: 320px; }
-.am-priority-mix .am-mix { flex: 1; }
-.am-kinds { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.am-kind { border: 1px solid var(--am-line); border-radius: 12px; padding: 12px; }
-.am-kind.is-clear { opacity: 0.72; }
-.am-kind-head { display: grid; gap: 6px; font-size: 13px; }
-.am-kind-head .am-mode { justify-self: start; font-size: 12px; }
-.am-kind-approach { margin: 8px 0; font-size: 13px; line-height: 1.5; }
-.am-kind-topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.am-priority-intro { margin: 0 0 14px; font-size: 13px; line-height: 1.5; }
+.am-priority-why { margin: 0; font-size: 13px; line-height: 1.5; color: var(--am-body); }
+.am-priority-main > .am-btn { justify-self: start; }
+/* Each kind of weakness has its own color, on its box and on the topics that show it. */
+.am-kinds { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.am-kind, .am-kind-tag { --kind: #4A7FC1; }
+.am-kind.is-execution, .am-kind-tag.is-execution { --kind: #D39A2C; }
+.am-kind.is-speed, .am-kind-tag.is-speed { --kind: #CC5F5F; }
+.am-kind.is-recognition, .am-kind-tag.is-recognition { --kind: #4F9D69; }
+.am-kind.is-retention, .am-kind-tag.is-retention { --kind: #8A6BBE; }
+.am-kind { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border-radius: 10px;
+    border-left: 4px solid var(--kind); background: color-mix(in srgb, var(--kind) 14%, transparent); font-size: 13px; line-height: 1.45; }
+.am-kind strong { color: color-mix(in srgb, var(--kind) 55%, var(--am-ink)); }
+.am-kind-tag { margin-left: auto; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--am-ink);
+    background: color-mix(in srgb, var(--kind) 26%, transparent); }
+.am-weakest { list-style: none; margin: 0; padding: 0; display: grid; }
+.am-weakest > li { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--am-line-soft); font-size: 14px; }
+.am-weakest > li:first-child { border-top: 0; }
+.am-weakest-none { margin: 0; font-size: 14px; }
 .am-week-focus .am-mode { margin-left: 4px; }
 
 /* Difficulty mix across the five levels, and the Analytics summary tiles. */
@@ -2390,6 +2395,20 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-wk-block.is-done { opacity: .55; }
 .am-wk-block.is-done .am-wk-block-name { text-decoration: line-through; }
 .am-wk-block.is-active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--am-sage) 45%, transparent); }
+/* A set being dragged (pages/amc/StudyPlan.tsx useBlockDrag): its place shows
+   as a line, and a copy of it follows the pointer. */
+.am-wk-blocks > li { position: relative; min-width: 0; }
+.am-wk-blocks > .is-movable { cursor: grab; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.am-wk-blocks > .is-movable .am-wk-block { cursor: inherit; }
+.am-wk-blocks > .is-lifted { opacity: .35; }
+.am-wk-grid.is-dragging, .am-wk-grid.is-dragging .am-wk-block { cursor: grabbing; }
+.am-wk-day.is-over { border-color: var(--am-sage); border-style: solid; background: color-mix(in srgb, var(--am-sage) 10%, var(--am-card)); }
+.am-wk-blocks > .is-drop-before::before, .am-wk-blocks > .is-drop-after::after { content: ''; position: absolute; left: 0; right: 0;
+    height: 3px; border-radius: 2px; background: var(--am-sage); }
+.am-wk-blocks > .is-drop-before::before { top: -5px; }
+.am-wk-blocks > .is-drop-after::after { bottom: -5px; }
+.am-wk-drag.amc-page { position: fixed; z-index: 1000; margin: 0; padding: 0; min-height: 0; animation: none; background: none; list-style: none; pointer-events: none; opacity: .95; }
+.am-wk-drag .am-wk-block { box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
 @media (max-width: 1100px) {
     /* Too narrow for seven columns: each day a row, its blocks across it. */
     .am-wk-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }

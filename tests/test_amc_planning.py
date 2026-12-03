@@ -360,3 +360,15 @@ def test_todays_list_is_todays_day_of_the_plan():
     friday = engine.plan_weeks(settings, tstats, [], date(2026, 11, 27))
     assert [i['key'] for i in engine.today_items(settings, friday, 4, date(2026, 11, 27), {}, set())] == ['review']
     assert engine.today_items(settings, friday, 0, date(2026, 11, 27), {}, set()) == []
+
+
+def test_the_five_weakest_topics_need_five_topics_with_enough_answers():
+    def row(name, right, answered):
+        return {'id': name, 'name': name, 'category': 'algebra', 'kind': None,
+                'factors': {'right': right, 'answered': answered}}
+    rows = [row('a', 9, 10), row('b', 1, 10), row('c', 5, 10), row('d', 2, 10)]
+    assert planning.weakest(rows) == []
+    assert planning.weakest(rows + [row('e', 0, 2)]) == []
+    weak = planning.weakest(rows + [row('f', 8, 10), row('g', 10, 10)])
+    assert [t['name'] for t in weak] == ['b', 'd', 'c', 'f', 'a']
+    assert weak[0]['right'] == 1 and weak[0]['answered'] == 10

@@ -11,8 +11,14 @@
  * day or a study day, filled up, given one set more or one fewer, made the
  * day of a mock, or put back to what the plan dealt
  * (POST /api/amc/plan/day/edit; backend/amc/engine.py week_days applies it).
+ * This week's sets can be dragged to another place or day (`ThisWeek`;
+ * POST /api/amc/plan/day/move; backend/amc/engine.py arrange applies it).
  */
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext, useContext, useEffect, useRef, useState,
+  type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode,
+  type RefObject,
+} from 'react';
 import { Link } from 'react-router-dom';
 import { useNotice, ErrorState, Loading } from '@/components';
 import { CategoryDot, Meter, PageHeader } from '@/components/Amc/bits';
@@ -604,7 +610,7 @@ function DayMenu({ d, className, children }: { d: PlanDay; className: string; ch
     const away = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
     };
-    const esc = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    const esc = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
@@ -666,10 +672,47 @@ function DayRow({ d, active }: { d: PlanDay; active: PracticeSetState | null }) 
 /**
  * This week, day by day: the top of the plan. Seven columns, Monday first,
  * each with what the day holds; a mock day names the paper, official or an
- * AMC Guide mock, sat here on the clock.
+ * AMC Guide mock, sat here on the clock. A set is dragged to change its order
+ * or its day (a long press on a touch screen; Alt and the arrow keys from the
+ * keyboard), on any day from today on.
  */
-function ThisWeek({ w, total }: { w: PlanWeek; total: number }) {
-  const days = w.days ?? [];
+function ThisWeek({ w, total, onMove }: {
+  w: PlanWeek; total: number; onMove: (block: string, date: string, index: number) => Promise<void>;
+}) {
+  // Where a set was just dropped, shown until the plan comes back with it there.
+  const [dropped, setDropped] = useState<PlanDay[] | null>(null);
+  const days = dropped ?? w.days ?? [];
+  const grid = useRef<HTMLOListElement>(null);
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!refocus.current) return;
+    grid.current?.querySelector<HTMLElement>(`[data-block="${refocus.current}"] a`)?.focus();
+    if (!dropped) refocus.current = null;
+  });
+
+  async function move(id: string, date: string, index: number) {
+    const next = moveInWeek(days, id, date, index);
+    if (dropped || !next) return;
+    setDropped(next);
+    await onMove(id, date, index);
+    setDropped(null);
+  }
+  const { drag, start, justDragged } = useBlockDrag(grid, (id, spot) => void move(id, spot.date, spot.index));
+
+  /** Alt and an arrow: up and down the day, or to the day before or after. */
+  function nudge(event: KeyboardEvent<HTMLElement>, d: PlanDay, i: number, id: string) {
+    if (!event.altKey || !event.key.startsWith('Arrow')) return;
+    event.preventDefault();
+    const down = event.key === 'ArrowDown';
+    if (down || event.key === 'ArrowUp') {
+      const to = i + (down ? 1 : -1);
+      if (to >= 0 && to < d.blocks.length) { refocus.current = id; void move(id, d.date, to); }
+      return;
+    }
+    const at = days.indexOf(d) + (event.key === 'ArrowRight' ? 1 : -1);
+    const to = days[at];
+    if (to && !to.past) { refocus.current = id; void move(id, to.date, to.blocks.length); }
+  }
   const active = activePracticeSet();
   const study = days.filter((d) => !d.rest);
   const mocks = days.flatMap((d) => d.blocks.filter((b) => b.kind === 'mock'));
@@ -679,7 +722,7 @@ function ThisWeek({ w, total }: { w: PlanWeek; total: number }) {
         <div>
           <p className="am-wk-kicker">This week · Week {w.number} of {total} · {w.phase}</p>
           <h2 className="am-wk-title">{shortDate(w.start)} – {shortDate(w.end)}</h2>
-          <p className="am-wk-hint">Click a day to change it: fill it up, add a set, rest, or move the mock.</p>
+          <p className="am-wk-hint">Drag a set to change its order or its day. Click a day to fill it up, add a set, rest, or move the mock.</p>
         </div>
         <dl className="am-wk-facts">
           <div><dt>Study days</dt><dd>{study.length} · {hours(study.reduce((n, d) => n + d.minutes, 0))}</dd></div>
@@ -689,18 +732,29 @@ function ThisWeek({ w, total }: { w: PlanWeek; total: number }) {
           )}
         </dl>
       </div>
-      <ol className="am-wk-grid">
+      <ol className={`am-wk-grid${drag ? ' is-dragging' : ''}`} ref={grid}>
         {days.map((d) => (
-          <li key={d.date} className={`am-wk-day${d.today ? ' is-today' : ''}${d.past ? ' is-past' : ''}${d.rest ? ' is-rest' : ''}${d.edit ? ' is-edited' : ''}`}>
+          <li key={d.date} data-day={d.past ? undefined : d.date}
+              className={`am-wk-day${drag?.spot?.date === d.date ? ' is-over' : ''}${d.today ? ' is-today' : ''}${d.past ? ' is-past' : ''}${d.rest ? ' is-rest' : ''}${d.edit ? ' is-edited' : ''}`}>
             <DayMenu d={d} className="am-wk-day-head">
               <strong>{d.weekday}</strong>
               <span>{d.today ? 'Today' : shortDate(d.date)}</span>
               {!d.rest && <span className="am-wk-day-min">{hours(d.minutes)}</span>}
               {editNote(d) && <span className="am-wk-day-edited">{editNote(d)}</span>}
             </DayMenu>
-            {d.rest ? <p className="am-wk-rest">Rest</p> : (
+            {d.rest && <p className="am-wk-rest">Rest</p>}
+            {d.blocks.length > 0 && (
               <ul className="am-wk-blocks">
-                {d.blocks.map((b, i) => <WeekBlock key={i} b={b} active={d.today && isActiveSetLink(b.to, active)} />)}
+                {d.blocks.map((b, i) => {
+                  const id = b.id && !d.past && !b.done ? b.id : null;
+                  return (
+                    <WeekBlock key={b.id ?? i} b={b} active={d.today && isActiveSetLink(b.to, active)} id={id}
+                               state={id && drag?.id === id ? 'is-lifted' : dropMark(d, i, drag)}
+                               onPointerDown={(e) => id && !dropped && start(e, id)}
+                               onKeyDown={(e) => id && nudge(e, d, i, id)}
+                               onClick={(e) => { if (justDragged.current) e.preventDefault(); }} />
+                  );
+                })}
               </ul>
             )}
           </li>
@@ -710,13 +764,150 @@ function ThisWeek({ w, total }: { w: PlanWeek; total: number }) {
   );
 }
 
-function WeekBlock({ b, active }: { b: PlanBlock; active: boolean }) {
+/** Where a dragged set would land: a day and its place on it, not counting the set itself. */
+interface Spot { date: string; index: number }
+interface BlockDrag { id: string; spot: Spot | null }
+
+/** The week's days with a set moved, or null when it is already there. */
+export function moveInWeek(days: PlanDay[], id: string, date: string, index: number): PlanDay[] | null {
+  const from = days.find((d) => d.blocks.some((b) => b.id === id));
+  const block = from?.blocks.find((b) => b.id === id);
+  if (!from || !block || (from.date === date && from.blocks[index]?.id === id)) return null;
+  return days.map((d) => {
+    if (d !== from && d.date !== date) return d;
+    const blocks = d.blocks.filter((b) => b.id !== id);
+    if (d.date === date) blocks.splice(index, 0, block);
+    return { ...d, blocks, rest: !blocks.length, minutes: blocks.reduce((n, b) => n + b.minutes, 0) };
+  });
+}
+
+/** The line showing where the set would land, drawn on a set beside the gap. */
+function dropMark(d: PlanDay, i: number, drag: BlockDrag | null) {
+  if (!drag?.spot || drag.spot.date !== d.date) return '';
+  const others = d.blocks.filter((b) => b.id !== drag.id);
+  const at = others.indexOf(d.blocks[i]!);
+  if (at === drag.spot.index) return 'is-drop-before';
+  return at === others.length - 1 && drag.spot.index >= others.length ? 'is-drop-after' : '';
+}
+
+/** The day and place under the pointer, or null off the days that can take a set. */
+function spotAt(grid: HTMLElement, id: string, x: number, y: number): Spot | null {
+  const day = Array.from(grid.querySelectorAll<HTMLElement>('[data-day]')).find((el) => {
+    const r = el.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  if (!day) return null;
+  const boxes = Array.from(day.querySelectorAll<HTMLElement>('[data-block]'))
+    .filter((el) => el.dataset.block !== id).map((el) => el.getBoundingClientRect());
+  // On a narrow page a day's sets lie side by side: place by across, then down.
+  const across = boxes.some((a, i) => i > 0 && Math.abs(a.top - boxes[i - 1]!.top) < 4);
+  const before = boxes.findIndex((r) => (across
+    ? y < r.top || (y <= r.bottom && x < (r.left + r.right) / 2)
+    : y < (r.top + r.bottom) / 2));
+  return { date: day.dataset.day!, index: before < 0 ? boxes.length : before };
+}
+
+/** How far the pointer moves before a press is a drag, and how long a touch is held. */
+const DRAG_PX = 6;
+const HOLD_MS = 280;
+
+/** Dragging a set about the week with a mouse, a pen or a finger. */
+function useBlockDrag(grid: RefObject<HTMLElement | null>, onDrop: (id: string, spot: Spot) => void) {
+  const [drag, setDrag] = useState<BlockDrag | null>(null);
+  const justDragged = useRef(false);
+  const stop = useRef<(() => void) | null>(null);
+  const drop = useRef(onDrop);
+  drop.current = onDrop;
+  useEffect(() => () => stop.current?.(), []);
+
+  function start(event: ReactPointerEvent<HTMLElement>, id: string) {
+    if (event.button !== 0 || !event.isPrimary || event.ctrlKey || event.metaKey) return;
+    stop.current?.();
+    const item = event.currentTarget;
+    const touch = event.pointerType === 'touch';
+    const from = { x: event.clientX, y: event.clientY };
+    const box = item.getBoundingClientRect();
+    let copy: HTMLElement | null = null;
+    let spot: Spot | null = null;
+    let hold = 0;
+
+    const lift = () => {
+      copy = item.cloneNode(true) as HTMLElement;
+      copy.removeAttribute('data-block');
+      copy.setAttribute('aria-hidden', 'true');
+      copy.className = 'am-wk-drag amc-page';
+      copy.style.width = `${box.width}px`;
+      document.body.appendChild(copy);
+      follow(from.x, from.y);
+    };
+    const follow = (x: number, y: number) => {
+      copy!.style.left = `${box.left + x - from.x}px`;
+      copy!.style.top = `${box.top + y - from.y}px`;
+      const next = grid.current ? spotAt(grid.current, id, x, y) : null;
+      if (next?.date !== spot?.date || next?.index !== spot?.index || !spot) setDrag({ id, spot: next });
+      spot = next;
+    };
+    const onMovePointer = (e: PointerEvent) => {
+      if (!copy) {
+        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG_PX) return;
+        if (touch) { end(); return; }       // moved before the hold: a scroll
+        lift();
+      }
+      e.preventDefault();
+      follow(e.clientX, e.clientY);
+    };
+    const onUp = () => {
+      const landed = copy ? spot : null;
+      if (copy) {
+        justDragged.current = true;
+        window.setTimeout(() => { justDragged.current = false; }, 0);
+      }
+      end();
+      if (landed) drop.current(id, landed);
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') end(); };
+    const still = (e: Event) => { if (copy) e.preventDefault(); };
+    const end = () => {
+      window.clearTimeout(hold);
+      copy?.remove();
+      copy = null;
+      setDrag(null);
+      window.removeEventListener('pointermove', onMovePointer);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('touchmove', still);
+      window.removeEventListener('contextmenu', still);
+      stop.current = null;
+    };
+    window.addEventListener('pointermove', onMovePointer);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('touchmove', still, { passive: false });
+    window.addEventListener('contextmenu', still);
+    if (touch) hold = window.setTimeout(lift, HOLD_MS);
+    stop.current = end;
+  }
+  return { drag, start, justDragged };
+}
+
+function WeekBlock({ b, active, id, state, onPointerDown, onKeyDown, onClick }: {
+  b: PlanBlock; active: boolean;
+  /** Set when it can be moved. */
+  id: string | null; state: string;
+  onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
+  onClick: (e: ReactMouseEvent<HTMLElement>) => void;
+}) {
   const kind = b.kind === 'practice' ? b.mode ?? 'practice' : b.kind;
   const mock = b.kind === 'mock';
   const meta = [b.count && b.kind !== 'review' ? `${b.count} problems` : null, hours(b.minutes)].filter(Boolean).join(' · ');
   return (
-    <li>
-      <Link className={`am-wk-block is-${kind}${b.done ? ' is-done' : ''}${active ? ' is-active' : ''}`} to={b.to} title={b.detail}>
+    <li data-block={b.id} className={`${id ? 'is-movable ' : ''}${state}`.trim() || undefined}
+        onPointerDown={onPointerDown} onKeyDown={onKeyDown} onClickCapture={onClick}>
+      <Link className={`am-wk-block is-${kind}${b.done ? ' is-done' : ''}${active ? ' is-active' : ''}`} to={b.to} title={b.detail}
+            draggable={false} aria-keyshortcuts={id ? 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight' : undefined}>
         <span className="am-wk-block-kind">
           {b.added ? '+ ' : ''}{mock ? (b.official ? 'Official mock' : 'Mock contest') : PILL_KIND[kind] ?? 'Set'}
           {b.done && <span aria-label="done"> ✓</span>}
@@ -1029,7 +1220,7 @@ export default function StudyPlan() {
   const weeks = payload.weeks ?? [];
   const current = weeks.find((w) => w.current);
   // Today's first set, practice or challenge, for the plan's "Start today's set".
-  const practice = (payload.today ?? []).find((i) => i.key === 'practice' || i.key === 'challenge');
+  const practice = (payload.today ?? []).find((i) => /^(practice|challenge)\b/.test(i.key));
 
   /** Change a day of the plan (`DayMenu`), and redraw the plan from the reply. */
   async function editDay(date: string, action: DayAction) {
@@ -1043,6 +1234,21 @@ export default function StudyPlan() {
       }
     } catch (cause) {
       notify('Could not change the day', { body: cause instanceof Error ? cause.message : 'Try again.', tone: 'bad' });
+    }
+  }
+
+  /** Move a set of this week (`ThisWeek`), and redraw the plan from the reply. */
+  async function moveBlock(block: string, date: string, index: number) {
+    try {
+      const reply = await amc.moveBlock(block, date, index);
+      if (reply.success) {
+        setPayload(reply);
+        announceAmcChanged();
+      } else {
+        notify('Could not move the set', { body: reply.message, tone: 'bad' });
+      }
+    } catch (cause) {
+      notify('Could not move the set', { body: cause instanceof Error ? cause.message : 'Try again.', tone: 'bad' });
     }
   }
 
@@ -1115,7 +1321,7 @@ export default function StudyPlan() {
         </section>
       )}
 
-      {current?.days?.length ? <div style={{ marginBottom: 16 }}><ThisWeek w={current} total={weeks.length} /></div> : null}
+      {current?.days?.length ? <div style={{ marginBottom: 16 }}><ThisWeek w={current} total={weeks.length} onMove={moveBlock} /></div> : null}
 
       <FilledNote details={plan.details} />
 
@@ -1127,7 +1333,7 @@ export default function StudyPlan() {
 
       <div className="am-grid am-grid-main">
         <section>
-          <div style={{ marginBottom: 16 }}><WeaknessKinds kinds={payload.kinds} /></div>
+          <div style={{ marginBottom: 16 }}><WeaknessKinds weakest={payload.weakest} /></div>
           <h2 className="am-h2" style={{ marginBottom: 12 }}>Week by week</h2>
           <WeekList weeks={weeks} />
         </section>

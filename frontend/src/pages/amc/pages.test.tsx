@@ -90,6 +90,7 @@ beforeEach(() => {
     sets: reply({ success: true, sets: [], by_mode: [] }),
     drills: reply({ success: true, level: 'AMC 10', drills: DRILLS }),
     editDay: reply({ success: false, message: 'stub' }),
+    moveBlock: reply({ success: false, message: 'stub' }),
   };
   const target = amc as unknown as Record<string, (...args: unknown[]) => unknown>;
   for (const [name, fn] of Object.entries(stubs)) vi.spyOn(target, name).mockImplementation(fn as any);
@@ -230,7 +231,8 @@ describe('AMC pages render the API as it is', () => {
       ...analytics,
       difficulty: { ceiling: 3, mix: [{ level: 2, share: 1 }], levels },
       priorities: [{
-        id: 'circles', name: 'Circles', category: 'geometry', priority: 1, gain: 1.3, factors: {}, kinds: {},
+        id: 'circles', name: 'Circles', category: 'geometry', priority: 1, gain: 1.3,
+        factors: { answered: 17, right: 6, mock_lost: 27, mock_missed: 8 }, kinds: {},
         kind: 'execution', mode: 'accuracy', mode_label: 'accuracy drill',
         why: 'lost 27 pts in your last 2 mocks; 6/17 right first try', mix: [{ level: 2, share: 1 }],
       }],
@@ -247,8 +249,8 @@ describe('AMC pages render the API as it is', () => {
     // The five levels, each with a link to its ratings.
     expect(screen.getByText('Standard')).toBeInTheDocument();
     expect(document.querySelector('a[href="/problems?level=AMC%2010&rating=3,4"]')).not.toBeNull();
-    // The priority's reasons one by one, and its set.
-    expect(screen.getByText('6/17 right first try')).toBeInTheDocument();
+    // The priority's reason in a sentence, and its set.
+    expect(screen.getByText('You lost 27 points on it in recent mocks. Practice at level 2.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Accuracy drill' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
     // A kind of weakness found trains its worst topic; one not found is said once.
     expect(screen.getByRole('link', { name: 'Accuracy drill: Circles →' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
@@ -291,6 +293,76 @@ describe('AMC pages render the API as it is', () => {
     expect(names.some((n) => n.includes('Add one more set'))).toBe(true);
     expect(names.some((n) => n.includes('Make it a rest day'))).toBe(true);
     expect(names.some((n) => n.includes('Back to the plan'))).toBe(true);
+  });
+
+  describe('Study plan: this week and the weakest topics', () => {
+    const set = (id: string, name: string) => ({
+      id, kind: 'practice', mode: 'timed', label: name, name, detail: '', minutes: 20, count: 5, to: `/practice/${id}` });
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((weekday, i) => ({
+      date: `2030-01-${String(7 + i).padStart(2, '0')}`, weekday, rest: i === 2, planned_rest: i === 2, edit: null,
+      minutes: i === 2 ? 0 : 40, blocks: i === 2 ? [] : [set(`${weekday}:a`, `${weekday} first`), set(`${weekday}:b`, `${weekday} second`)],
+      today: i === 1, past: i === 0,
+    }));
+    const payload = (extra: object = {}) => ({
+      ...plan, weeks: plan.weeks.map((w) => (w.current ? { ...w, days } : w)), ...extra,
+    });
+
+    it('a set is moved with Alt and the arrows, kept on the server, and a day gone by takes none', async () => {
+      vi.spyOn(amc, 'plan').mockResolvedValue(payload() as any);
+      const moved = vi.spyOn(amc, 'moveBlock').mockResolvedValue(payload() as any);
+      show('/study-plan', '/study-plan', <StudyPlan />);
+      const tue = (await screen.findByText('Tue first')).closest('a')!;
+      fireEvent.keyDown(tue, { key: 'ArrowDown', altKey: true });
+      await waitFor(() => expect(moved).toHaveBeenLastCalledWith('Tue:a', '2030-01-08', 1));
+      fireEvent.keyDown(screen.getByText('Tue second').closest('a')!, { key: 'ArrowRight', altKey: true });
+      await waitFor(() => expect(moved).toHaveBeenLastCalledWith('Tue:b', '2030-01-09', 0));
+      await waitFor(() => expect(moved).toHaveBeenCalledTimes(2));
+      // Not back to Monday, which has gone by, and nothing on Monday moves.
+      fireEvent.keyDown(screen.getByText('Tue first').closest('a')!, { key: 'ArrowLeft', altKey: true });
+      fireEvent.keyDown(screen.getByText('Mon first').closest('a')!, { key: 'ArrowRight', altKey: true });
+      expect(moved).toHaveBeenCalledTimes(2);
+    });
+
+    it('a set is dragged to another day, and the drag does not open it', async () => {
+      vi.spyOn(amc, 'plan').mockResolvedValue(payload() as any);
+      const moved = vi.spyOn(amc, 'moveBlock').mockResolvedValue(payload() as any);
+      show('/study-plan', '/study-plan', <StudyPlan />);
+      const item = (await screen.findByText('Tue first')).closest('li')!;
+      // Seven columns of 100 by 400, each day's two sets 50 high from 40 down.
+      const rect = (left: number, top: number, width: number, height: number) => () => ({
+        left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
+      document.querySelectorAll<HTMLElement>('.am-wk-day').forEach((day, i) => {
+        day.getBoundingClientRect = rect(i * 100, 0, 100, 400);
+        day.querySelectorAll<HTMLElement>('[data-block]').forEach((el, n) => { el.getBoundingClientRect = rect(i * 100, 40 + n * 50, 100, 45); });
+      });
+      const mouse = { button: 0, isPrimary: true, pointerType: 'mouse', bubbles: true };
+      const point = (type: string, x: number, y: number) => {
+        const e = new MouseEvent(type, { ...mouse, clientX: x, clientY: y });
+        Object.defineProperty(e, 'isPrimary', { value: true });
+        Object.defineProperty(e, 'pointerType', { value: 'mouse' });
+        return e;
+      };
+      fireEvent(item, point('pointerdown', 150, 50));
+      fireEvent(window, point('pointermove', 350, 100));
+      expect(document.querySelector('.am-wk-drag')).not.toBeNull();
+      fireEvent(window, point('pointerup', 350, 100));
+      expect(document.querySelector('.am-wk-drag')).toBeNull();
+      await waitFor(() => expect(moved).toHaveBeenCalledWith('Tue:a', '2030-01-10', 1));
+    });
+
+    it('each kind of weakness in a few words, and the five weakest topics or "Not enough data"', async () => {
+      vi.spyOn(amc, 'plan').mockResolvedValue(payload({ weakest: [] }) as any);
+      show('/study-plan', '/study-plan', <StudyPlan />);
+      expect(await screen.findByText('Not enough data')).toBeInTheDocument();
+      expect(screen.getByText('You get it right, but too slowly.')).toBeInTheDocument();
+      cleanup();
+      vi.spyOn(amc, 'plan').mockResolvedValue(payload({ weakest: [
+        { id: 'circles', name: 'Weak circles', category: 'geometry', kind: 'speed', answered: 9, right: 2 }] }) as any);
+      show('/study-plan', '/study-plan', <StudyPlan />);
+      expect(await screen.findByText('Weak circles')).toBeInTheDocument();
+      expect(screen.getByText('2 of 9 right')).toBeInTheDocument();
+      expect(screen.queryByText('Not enough data')).toBeNull();
+    });
   });
 
   it('Problems list', async () => {

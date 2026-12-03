@@ -309,6 +309,8 @@ def plan(user):
     # The days the student changed (rest, fill, one more set...), which the
     # builder applies over what the plan dealt (backend/amc/engine.py week_days).
     row['day_edits'] = day_edits(user)
+    # The weeks whose sets the student dragged about (engine.arrange).
+    row['layouts'] = layouts(user)
     row['user'] = user
     return row
 
@@ -337,6 +339,7 @@ def save_plan(user, target, exam_date, goal_score, hours, checks, details=None, 
         statements.append(('DELETE FROM amc_plan_weeks WHERE user_id = ?', (user,)))
         # Another contest's (or a finished plan's) days are not this plan's.
         statements.append(('DELETE FROM amc_plan_day_edits WHERE user_id = ?', (user,)))
+        statements.append(('DELETE FROM amc_plan_layouts WHERE user_id = ?', (user,)))
     _write(statements)
 
 
@@ -392,6 +395,24 @@ def set_day_edit(user, day, kind, extra):
     _write(statements)
 
 
+def layouts(user):
+    """{Monday: {'days': {date: [set ids]}, 'off': [ids]}}: the weeks whose sets the student moved."""
+    out = {}
+    for r in _read('SELECT week, layout FROM amc_plan_layouts WHERE user_id = ?', (user,)):
+        row = _json(r['layout'], {}) or {}
+        out[r['week']] = {'days': row.get('days') or {}, 'off': row.get('off') or []}
+    return out
+
+
+def set_layout(user, week, layout):
+    """Keep how the week starting `week` (its Monday) is arranged; one with nothing moved is deleted."""
+    statements = [('DELETE FROM amc_plan_layouts WHERE user_id = ? AND week = ?', (user, week))]
+    if layout.get('days') or layout.get('off'):
+        statements.append(('INSERT INTO amc_plan_layouts (user_id, week, layout, updated_at) VALUES (?, ?, ?, ?)',
+                           (user, week, json.dumps(layout), _now())))
+    _write(statements)
+
+
 def save_coach(user, coach, by):
     _write([('UPDATE amc_plans SET coach = ?, coach_at = ?, coach_by = ?, updated_at = ? WHERE user_id = ?',
              (json.dumps(coach), _now(), by, _now(), user))])
@@ -400,7 +421,8 @@ def save_coach(user, coach, by):
 def delete_plan(user):
     _write([('DELETE FROM amc_plans WHERE user_id = ?', (user,)),
             ('DELETE FROM amc_plan_weeks WHERE user_id = ?', (user,)),
-            ('DELETE FROM amc_plan_day_edits WHERE user_id = ?', (user,))])
+            ('DELETE FROM amc_plan_day_edits WHERE user_id = ?', (user,)),
+            ('DELETE FROM amc_plan_layouts WHERE user_id = ?', (user,))])
 
 
 # -- Sittings in progress ---------------------------------------------------

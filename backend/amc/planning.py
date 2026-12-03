@@ -469,6 +469,25 @@ def analyze(attempts, hist, level, today=None, goal=None, details=None, mocks=No
             'mix': difficulty_mix(theta, ceiling), 'topics': out, 'kinds': kinds, 'mock': lost}
 
 
+#: How many of the weakest topics the study plan shows.
+WEAKEST = 5
+
+
+def weakest(topics):
+    """The WEAKEST topics the student gets right least often, weakest first, or
+    [] until that many topics have MIN_ANSWERED first tries. Few answers count
+    for less: ranked by (missed + 1) / (answered + 2), as backend/amc/weak.py does."""
+    def missed(r):
+        f = r['factors']
+        return (f['answered'] - f['right'] + 1) / (f['answered'] + 2)
+    tried = [r for r in topics if r['factors']['answered'] >= MIN_ANSWERED]
+    if len(tried) < WEAKEST:
+        return []
+    tried.sort(key=lambda r: (-missed(r), -r['factors']['answered'], r['name']))
+    return [{'id': r['id'], 'name': r['name'], 'category': r['category'], 'kind': r['kind'],
+             'answered': r['factors']['answered'], 'right': r['factors']['right']} for r in tried[:WEAKEST]]
+
+
 def _why(t, gain, answered, right, feasibility, days, builds, kind, in_mocks=None, sittings=0):
     bits = []
     if in_mocks:

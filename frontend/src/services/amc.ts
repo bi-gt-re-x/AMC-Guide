@@ -417,7 +417,7 @@ export interface StudyPriority {
   factors: {
     frequency: number; share: number; mastery: number | null; answered: number; right: number;
     level: number | null; feasibility: number; recency: number; days_since: number | null;
-    importance: number; builds: number;
+    importance: number; builds: number; mock_lost?: number; mock_missed?: number;
   };
   kinds: Partial<Record<WeaknessKindId, { score: number; evidence: string; count: number }>>;
   kind: WeaknessKindId | null;
@@ -437,6 +437,11 @@ export interface WeaknessKind {
   approach: string;
   count: number;
   topics: { id: string; name: string; category: CategoryId; evidence: string; score: number }[];
+}
+
+/** One of the topics the student gets right least often (backend/amc/planning.py `weakest`). */
+export interface WeakestTopic {
+  id: string; name: string; category: CategoryId; kind: WeaknessKindId | null; answered: number; right: number;
 }
 
 export interface PlanWeek {
@@ -467,6 +472,8 @@ export interface PlanWeek {
 
 /** One thing on a day of the plan: a review set, a practice or challenge set, the key ideas, a mock. */
 export interface PlanBlock {
+  /** The day it was dealt on and its place there: what moving it is told by. */
+  id?: string;
   kind: 'review' | 'practice' | 'challenge' | 'read' | 'mock';
   label: string;
   detail: string;
@@ -489,7 +496,9 @@ export interface PlanBlock {
 export type DayAction = 'rest' | 'study' | 'fill' | 'mock' | 'more' | 'less' | 'reset';
 
 /** How the student changed a day: what it became, and sets added (or taken off, below zero). */
-export interface DayEdit { kind: '' | 'rest' | 'study' | 'fill' | 'mock'; extra: number }
+export interface DayEdit { kind: '' | 'rest' | 'study' | 'fill' | 'mock'; extra: number;
+  /** Sets were dragged onto the day, off it or about it. */
+  moved?: boolean }
 
 export interface PlanDay {
   date: string;
@@ -1360,6 +1369,8 @@ export interface PlanPayload {
   coverage?: { id: string; name: string; category: CategoryId; mastery: number; weight: number; attempted?: number }[];
   priorities?: StudyPriority[];
   kinds?: WeaknessKind[];
+  /** The five weakest topics, or none until enough questions are answered. */
+  weakest?: WeakestTopic[];
   difficulty?: DifficultyPlan;
   /** Where the student starts against the goal, from their scores and answers. */
   start?: {
@@ -1669,6 +1680,9 @@ export const amc = {
   markDay: (done: boolean) => post<PlanPayload>('/api/amc/plan/day', { done }),
   /** Change one day of the plan, today or later: rest, study, fill, mock, one set more or fewer, or back. */
   editDay: (date: string, action: DayAction) => post<PlanPayload>('/api/amc/plan/day/edit', { date, action }),
+  /** Move a set to another place on its day or another day of its week, today or later. */
+  moveBlock: (block: string, date: string, index: number) =>
+    post<PlanPayload>('/api/amc/plan/day/move', { block, date, index }),
   coach: (answers: Record<string, string> = {}) =>
     post<PlanPayload>('/api/amc/plan/coach', { answers }, undefined),
   search: (q: string, limit = 20) => get<SearchResults>('/api/amc/search', { q, limit }),

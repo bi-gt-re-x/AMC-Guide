@@ -60,11 +60,14 @@ def _window(plan, attempts, days_done, first, last, weekdays):
         d = a['at'][:10]
         active.add(d)
         seconds[d] = seconds.get(d, 0) + int(a.get('seconds') or 0)
+    # A day the student dragged sets onto is a study day, and one they dragged
+    # every set off is a rest day (engine.arrange).
+    moved = {d: bool(ids) for w in (plan.get('layouts') or {}).values() for d, ids in w['days'].items()}
     rows = []
     day = first
     while day <= last:
         iso = day.isoformat()
-        study = day.weekday() in weekdays
+        study = moved.get(iso, day.weekday() in weekdays)
         if iso in days_done:
             status = 'complete'
         elif iso in active:

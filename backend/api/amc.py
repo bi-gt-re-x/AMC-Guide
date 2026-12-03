@@ -1519,6 +1519,7 @@ def _plan_payload(username):
                          'attempted': tstats[t['id']]['attempted']}
                         for t in sorted(relevant, key=lambda t: (t['category'], t['name']))],
               priorities=study['topics'][:10], kinds=study['kinds'],
+              weakest=planning.weakest(study['topics']),
               difficulty={'ceiling': study['ceiling'], 'mix': study['mix'], 'levels': planning.LEVELS},
               defaults=_defaults())
 
@@ -1731,6 +1732,44 @@ class DayEditBody(BaseModel):
 DAY_ACTIONS = ('rest', 'study', 'fill', 'mock', 'more', 'less', 'reset')
 
 
+def _plan_day(built, iso):
+    """(the week, the day) of the built plan on the date `iso`, or (None, None)."""
+    return next(((w, d) for w in built['weeks'] for d in w.get('days') or [] if d['date'] == iso), (None, None))
+
+
+def _edit_arranged_day(username, plan, week, day, layout, action):
+    """Change a day of a week whose sets the student has dragged about: what
+    changes is the day as it now stands, not the day the plan dealt."""
+    iso, days = day['date'], week['days']
+    current = plan['day_edits'].get(iso) or {'kind': '', 'extra': 0}
+    kind, extra = current['kind'], current['extra']
+    last = next((b['id'] for b in reversed(day['blocks']) if b['kind'] != 'mock'), None)
+    if action == 'rest':
+        layout = engine.rest_day(days, layout, iso, _today())
+    elif action in ('study', 'fill', 'mock', 'reset'):
+        layout = engine.settle_day(layout, iso)
+        kind, extra = ('' if action == 'reset' else action), 0
+    elif action == 'more':
+        back = next((i for i in reversed(layout['off']) if i.startswith(iso + ':')), None)
+        if back:
+            # A set taken off this day comes back before a new one is added.
+            layout = {**layout, 'off': [i for i in layout['off'] if i != back]}
+        elif day['rest'] and not day['emptied']:
+            kind, extra = 'study', 0
+        else:
+            extra = min(engine.EXTRA_MAX, extra + 1)
+    else:  # less
+        if day['rest']:
+            return fail('A rest day has nothing to take off.')
+        if last is None:
+            layout = engine.rest_day(days, layout, iso, _today())
+        else:
+            layout = engine.take_off(days, layout, iso, [last])
+    store.set_day_edit(username, iso, kind, extra)
+    store.set_layout(username, week['start'], layout)
+    return _plan_payload(username)
+
+
 @router.post('/api/amc/plan/day/edit')
 def edit_day(body: DayEditBody, username: str = Depends(current_username)):
     """Change one day of the study plan, today or later (data/sql/amc.sql
@@ -1750,9 +1789,12 @@ def edit_day(body: DayEditBody, username: str = Depends(current_username)):
     attempts, reviews, hist, review_by_id = _context(username)
     built = _build_plan(plan, _today(), attempts, reviews, hist, engine.topic_stats(hist, review_by_id),
                         store.mocks(username))
-    found = next((d for w in built['weeks'] for d in w.get('days') or [] if d['date'] == body.date), None)
+    week, found = _plan_day(built, body.date)
     if not found:
         return fail('That day is not in the plan.')
+    layout = plan['layouts'].get(week['start'])
+    if layout:
+        return _edit_arranged_day(username, plan, week, found, layout, body.action)
     current = plan['day_edits'].get(body.date) or {'kind': '', 'extra': 0}
     kind, extra = current['kind'], current['extra']
     action = body.action
@@ -1776,6 +1818,39 @@ def edit_day(body: DayEditBody, username: str = Depends(current_username)):
     if kind == 'rest' and found['planned_rest']:
         kind = ''
     store.set_day_edit(username, body.date, kind, extra)
+    return _plan_payload(username)
+
+
+class BlockMoveBody(BaseModel):
+    block: str
+    date: str
+    index: int = 0
+
+
+@router.post('/api/amc/plan/day/move')
+def move_block(body: BlockMoveBody, username: str = Depends(current_username)):
+    """Move one set of the study plan to another place on its day or to another
+    day of its week, today or later (data/sql/amc.sql amc_plan_layouts;
+    backend/amc/engine.py arrange applies it), and return the plan as it now
+    stands."""
+    plan = store.plan(username)
+    if not plan:
+        return fail('Make a plan first.')
+    attempts, reviews, hist, review_by_id = _context(username)
+    built = _build_plan(plan, _today(), attempts, reviews, hist, engine.topic_stats(hist, review_by_id),
+                        store.mocks(username))
+    week, target = _plan_day(built, body.date)
+    if not target:
+        return fail('That day is not in the plan.')
+    source, block = next(((d, b) for d in week['days'] for b in d['blocks'] if b['id'] == body.block), (None, None))
+    if not block:
+        return fail('That set is not in this week of the plan.')
+    if target['past'] or source['past']:
+        return fail('A day gone by cannot be changed.')
+    if block.get('done'):
+        return fail('A mock already sat stays where it is.')
+    layout = engine.move_block(week['days'], plan['layouts'].get(week['start']), body.block, body.date, body.index)
+    store.set_layout(username, week['start'], layout)
     return _plan_payload(username)
 
 

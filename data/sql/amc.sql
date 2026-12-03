@@ -138,6 +138,18 @@ CREATE TABLE IF NOT EXISTS amc_plan_day_edits (
     PRIMARY KEY (user_id, day)
 );
 
+-- A week of the study plan whose sets the student dragged to another place or
+-- day (backend/amc/engine.py `arrange` applies it). `week` is the week's
+-- Monday; `layout` is JSON: {"days": {date: [set ids, in order]}, "off": [ids
+-- taken off]}. A day not listed is as the plan dealt it.
+CREATE TABLE IF NOT EXISTS amc_plan_layouts (
+    user_id     TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+    week        TEXT NOT NULL,
+    layout      TEXT NOT NULL DEFAULT '{}',
+    updated_at  TEXT NOT NULL,
+    PRIMARY KEY (user_id, week)
+);
+
 -- The error log. A missed problem comes back after 3, 10 and 21 days; a right
 -- answer on a due review moves it up a stage, a wrong one sends it back to
 -- the start, and passing stage 3 marks it mastered (backend/amc/engine.py).

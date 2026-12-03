@@ -1178,6 +1178,15 @@ ADDED_TABLES = ('''
         updated_at  TEXT NOT NULL,
         PRIMARY KEY (user_id, day)
     )
+''', '''
+    -- Study plan weeks whose sets the student moved. The DDL is data/sql/amc.sql's.
+    CREATE TABLE IF NOT EXISTS amc_plan_layouts (
+        user_id     TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+        week        TEXT NOT NULL,
+        layout      TEXT NOT NULL DEFAULT '{}',
+        updated_at  TEXT NOT NULL,
+        PRIMARY KEY (user_id, week)
+    )
 ''')
 
 

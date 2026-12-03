@@ -556,9 +556,10 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
     # has been kept (backend/amc/consistency.py `load`); weeks gone keep theirs.
     load = settings.get('load') or 1.0
     edits = settings.get('day_edits') or {}
+    layouts = settings.get('layouts') or {}
     for w in weeks:
         day_minutes = minutes if w['past'] else max(15, int(round(minutes * load / 5.0)) * 5)
-        w['days'] = week_days(w, weekdays, day_minutes, level, today, edits)
+        w['days'] = week_days(w, weekdays, day_minutes, level, today, edits, layouts.get(w['start']))
         # A mock moved, added or taken off by a changed day: the week counts
         # the mocks its days now hold.
         held = sum(1 for d in w['days'] for b in d['blocks'] if b['kind'] == 'mock')
@@ -846,7 +847,104 @@ def _apply_extra(blocks, week, k, level, extra):
     return out
 
 
-def week_days(week, weekdays, minutes, level, today, edits=None):
+def _name_blocks(iso, blocks):
+    """Give each of a day's blocks its `id`: the day it was dealt on and its
+    key on the Today list ('practice', then 'practice-2'). The topic in it may
+    change as answers come in; the place in the week it was moved to stays."""
+    seen = {}
+    for b in blocks:
+        kind = 'formulas' if b['kind'] == 'read' and not b['to'].startswith('/topics/') else b['kind']
+        seen[kind] = seen.get(kind, 0) + 1
+        b['id'] = '{}:{}{}'.format(iso, kind, '' if seen[kind] == 1 else '-{}'.format(seen[kind]))
+
+
+def arrange(days, layout):
+    """Put a week's blocks where the student dragged them. `layout` is
+    {'days': {date: [ids]}, 'off': [ids]} (store.layouts): each day it lists
+    holds those blocks in that order, then any of its own not listed
+    anywhere; a block the plan no longer deals is passed over."""
+    layout = layout or {}
+    order, off = layout.get('days') or {}, set(layout.get('off') or ())
+    blocks = {b['id']: b for d in days for b in d['blocks'] if b['id'] not in off}
+    dealt = {d['date']: [b['id'] for b in d['blocks']] for d in days}
+    placed = {}
+    for d in days:
+        for i in order.get(d['date']) or ():
+            if i in blocks and i not in placed:
+                placed[i] = d['date']
+    for d in days:
+        ids = [i for i in dict.fromkeys(order.get(d['date']) or ()) if placed.get(i) == d['date']]
+        ids += [i for i in dealt[d['date']] if i in blocks and i not in placed]
+        d['blocks'] = [blocks[i] for i in ids]
+        d['rest'] = not ids
+        # A day with every set moved off it: a rest day until one comes back.
+        d['emptied'] = bool(dealt[d['date']]) and not ids
+        if ids != dealt[d['date']]:
+            edit = d['edit'] or {'kind': '', 'extra': 0}
+            d['edit'] = {**edit, 'kind': '' if edit['kind'] == 'rest' and ids else edit['kind'], 'moved': True}
+
+
+def _copy_layout(layout):
+    layout = layout or {}
+    return {'days': {d: list(ids) for d, ids in (layout.get('days') or {}).items()},
+            'off': list(layout.get('off') or ())}
+
+
+def _ids(day):
+    return [b['id'] for b in day['blocks']]
+
+
+def move_block(days, layout, block, to, index):
+    """The week's layout with `block` (an id) at `index` of the day `to`."""
+    layout = _copy_layout(layout)
+    for d in days:
+        if block in _ids(d):
+            layout['days'][d['date']] = [i for i in _ids(d) if i != block]
+    target = next(d for d in days if d['date'] == to)
+    ids = [i for i in _ids(target) if i != block]
+    ids.insert(max(0, min(len(ids), index)), block)
+    layout['days'][to] = ids
+    return layout
+
+
+def take_off(days, layout, date_iso, blocks):
+    """The week's layout with `blocks` (ids) of the day `date_iso` taken off the plan."""
+    layout = _copy_layout(layout)
+    day = next(d for d in days if d['date'] == date_iso)
+    layout['days'][date_iso] = [i for i in _ids(day) if i not in blocks]
+    layout['off'] += [i for i in blocks if i not in layout['off']]
+    return layout
+
+
+def rest_day(days, layout, date_iso, today):
+    """The week's layout with the day `date_iso` empty: its mock moves to the
+    nearest study day still to come (a later one first), the rest come off."""
+    day = next(d for d in days if d['date'] == date_iso)
+    layout = take_off(days, layout, date_iso, [b['id'] for b in day['blocks'] if b['kind'] != 'mock'])
+    open_days = [d for d in days if d['date'] != date_iso and d['date'] >= today.isoformat()]
+    for b in [b for b in day['blocks'] if b['kind'] == 'mock']:
+        to = min(open_days, default=None, key=lambda d: (
+            d['rest'], any(x['kind'] == 'mock' for x in d['blocks']), d['date'] < date_iso, d['date']))
+        layout['days'][date_iso].remove(b['id'])
+        if to is None:
+            layout['off'].append(b['id'])
+        else:
+            layout['days'].setdefault(to['date'], _ids(to)).insert(0, b['id'])
+    return layout
+
+
+def settle_day(layout, date_iso):
+    """The week's layout with the day `date_iso` as the plan deals it: what was
+    moved onto it goes back to its own day, and what was moved off it comes back."""
+    layout = _copy_layout(layout)
+    layout['days'].pop(date_iso, None)
+    own = date_iso + ':'
+    layout['days'] = {d: [i for i in ids if not i.startswith(own)] for d, ids in layout['days'].items()}
+    layout['off'] = [i for i in layout['off'] if not i.startswith(own)]
+    return layout
+
+
+def week_days(week, weekdays, minutes, level, today, edits=None, layout=None):
     """The week's seven days: {'date', 'weekday', 'rest', 'minutes', 'blocks',
     'today', 'past', 'edit', 'planned_rest'}.
 
@@ -860,7 +958,8 @@ def week_days(week, weekdays, minutes, level, today, edits=None):
     with sets) is studied; a day made a mock day ('mock') has one of the
     week's mocks, and a day made a normal study day ('study' or 'fill') never
     does, so a mock moved off its day goes to another study day. `extra` adds
-    sets on top, or takes the last ones off."""
+    sets on top, or takes the last ones off. `layout` is how the student
+    dragged the week's sets about (`arrange`)."""
     edits = edits or {}
     start = date.fromisoformat(week['start'])
     dates = [(start + timedelta(days=d)).isoformat() for d in range(7)]
@@ -903,15 +1002,23 @@ def week_days(week, weekdays, minutes, level, today, edits=None):
                     blocks.append(_extra_set(week, k, i, level))
                     i += 1
             entry['blocks'] = _apply_extra(blocks, week, k, level, int(edit.get('extra') or 0))
-            for b in entry['blocks']:
-                if b['kind'] == 'mock':
-                    # The week's first mock is done once one is sat, the second once two are.
-                    b['done'] = sat > mocks_on.index(d)
             if topic and d not in mocks_on:
                 met.add(topic['id'])
                 k += 1
-        entry['minutes'] = sum(b['minutes'] for b in entry['blocks'])
+        elif (edit.get('extra') or 0) > 0:
+            # Sets added to a day off that holds one moved onto it.
+            entry['blocks'] = _apply_extra([], week, k, level, int(edit['extra']))
+        _name_blocks(dates[d], entry['blocks'])
         days.append(entry)
+    arrange(days, layout)
+    held = 0
+    for entry in days:
+        for b in entry['blocks']:
+            if b['kind'] == 'mock':
+                # The week's first mock is done once one is sat, the second once two are.
+                b['done'] = sat > held
+                held += 1
+        entry['minutes'] = sum(b['minutes'] for b in entry['blocks'])
     return days
 
 
@@ -1066,18 +1173,20 @@ def _day_items(settings, week, day, due_count, today, checks, practiced_today, r
     level = settings['target']
     pace = PACE.get(level, 3)
     ticked = set(checks.get(today.isoformat(), []))
-    items, keys = [], {}
+    items = []
 
-    def key(kind):
-        keys[kind] = keys.get(kind, 0) + 1
-        return kind if keys[kind] == 1 else '{}-{}'.format(kind, keys[kind])
+    def key(b):
+        """The item's key, which its tick is kept under: the same wherever on
+        the day the block is moved, and its own for one moved here."""
+        dealt, name = b['id'].split(':', 1)
+        return name if dealt == day['date'] else '{}@{}'.format(name, dealt)
 
-    def review_item(planned):
+    def review_item(planned, name='review'):
         goal = min(REVIEW_SET, due_count + reviewed_today)
         if not goal:
             return None
         left = due_count + reviewed_today - goal
-        return {'key': key('review'), 'label': 'Review set: {} problem{} you missed'.format(goal, '' if goal == 1 else 's'),
+        return {'key': name, 'label': 'Review set: {} problem{} you missed'.format(goal, '' if goal == 1 else 's'),
                 'detail': ('Weakest topics first. One set a day is enough; the rest wait for later sets.'
                            if left else 'Each one back for a fresh try.'),
                 'minutes': planned or goal * pace, 'to': '/review?start=1', 'auto': False,
@@ -1090,24 +1199,24 @@ def _day_items(settings, week, day, due_count, today, checks, practiced_today, r
             items.append(item)
     for b in blocks:
         if b['kind'] == 'review' and b['to'].startswith('/review?'):
-            item = review_item(b['minutes'])
+            item = review_item(b['minutes'], key(b))
             if item:
                 items.append(item)
         elif b['kind'] == 'review':
-            items.append({'key': key('review'), 'label': b['label'], 'detail': b['detail'], 'minutes': b['minutes'],
+            items.append({'key': key(b), 'label': b['label'], 'detail': b['detail'], 'minutes': b['minutes'],
                           'to': b['to'], 'auto': False})
         elif b['kind'] in ('practice', 'challenge'):
             topic = b.get('topic')
             done = sum(1 for pid in practiced_today
                        if topic and bank_of.get(pid) and topic in [bank_of.get(pid)['topic']] + bank_of.get(pid)['also'])
-            items.append({'key': key(b['kind']), 'label': b['label'], 'detail': b['detail'], 'minutes': b['minutes'],
+            items.append({'key': key(b), 'label': b['label'], 'detail': b['detail'], 'minutes': b['minutes'],
                           'to': b['to'], 'auto': False, 'mode': b.get('mode', 'practice'),
                           'progress': min(done, b['count']), 'goal': b['count']})
         elif b['kind'] == 'mock':
-            items.append({'key': key('mock'), 'label': b['label'],
+            items.append({'key': key(b), 'label': b['label'],
                           'detail': b['detail'], 'minutes': b['minutes'], 'to': b['to'], 'auto': False})
         else:
-            items.append({'key': key('read' if b['to'].startswith('/topics/') else 'formulas'), 'label': b['label'],
+            items.append({'key': key(b), 'label': b['label'],
                           'detail': b['detail'], 'minutes': b['minutes'], 'to': b['to'], 'auto': False})
     # This week's mocks: one whose day has gone by unsat is still on, until it is.
     on = [d['date'] for d in week.get('days') or [] if any(b['kind'] == 'mock' for b in d['blocks'])]
