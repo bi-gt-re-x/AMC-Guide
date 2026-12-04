@@ -9,6 +9,7 @@ point still gets the first word.
 """
 import os
 import secrets
+from urllib.parse import urlsplit
 
 # backend/config/settings.py -> backend/ -> repo root
 CONFIG_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -149,8 +150,35 @@ def trust_proxy():
     header, which is a fact about the deployment that nobody but its operator
     knows. See `client_ip` in backend/middleware/limit.py.
     """
-    return os.environ.get('SUMMIT_TRUST_PROXY', '').strip().lower() in (
-        '1', 'true', 'yes', 'on')
+    return proxy_hops() > 0
+
+
+def proxy_hops():
+    """How many proxies stand in front, each adding one address to
+    `X-Forwarded-For`. 0 means the header is not believed at all."""
+    said = os.environ.get('SUMMIT_TRUST_PROXY', '').strip().lower()
+    if said in ('true', 'yes', 'on'):
+        return 1
+    return min(int(said), 10) if said.isdigit() else 0
+
+
+def app_base_url():
+    """The origin this install is reached at, or ''."""
+    return os.environ.get('APP_BASE_URL', '').strip().rstrip('/')
+
+
+def allowed_hosts():
+    """The host names a deployed install answers to; empty means any.
+
+    The one in APP_BASE_URL, plus any listed in SUMMIT_ALLOWED_HOSTS (separated
+    by commas). A laptop answers to any, so a phone on the same network can be
+    used to try the app.
+    """
+    if dev_mode():
+        return set()
+    names = {urlsplit(app_base_url()).hostname or ''}
+    names |= {n.strip().lower() for n in os.environ.get('SUMMIT_ALLOWED_HOSTS', '').split(',')}
+    return names - {''}
 
 
 def secure_cookies():
@@ -305,6 +333,13 @@ class Misconfigured(RuntimeError):
     """A deployment is missing something it cannot safely run without."""
 
 
+#: Signing keys printed somewhere anyone can read: this repository.
+PUBLISHED_KEYS = ('change-me-to-something-random', 'grind-os-dev-secret-change-me')
+
+#: The shortest signing key a deployment may use.
+KEY_LENGTH = 24
+
+
 def deployment_problems():
     """What is unset that a deployed install has to set. Empty in dev.
 
@@ -340,6 +375,13 @@ def deployment_problems():
             'key that changes on rebuild and differs between instances. '
             "Generate one with: python -c 'import secrets; "
             "print(secrets.token_urlsafe(48))'")
+    elif (os.environ['SECRET_KEY'].strip() in PUBLISHED_KEYS
+            or len(os.environ['SECRET_KEY'].strip()) < KEY_LENGTH):
+        problems.append(
+            'SECRET_KEY is too easy to guess: it is the example value, or '
+            'shorter than {} characters. Anyone who guesses it can sign in as '
+            "anyone. Generate one with: python -c 'import secrets; "
+            "print(secrets.token_urlsafe(48))'".format(KEY_LENGTH))
     if not os.environ.get('APP_BASE_URL', '').strip():
         problems.append(
             'APP_BASE_URL is unset. Verification links would be built from the '

@@ -343,12 +343,14 @@ class Connection:
                 self._conn.execute('ROLLBACK')
         except psycopg.Error:
             pass
+        conn, self._conn = self._conn, None
         if self._pool is None:
-            self._conn.close()
-        else:
-            self._pool.putconn(self._conn)
-            _held.count = 0
-        self._conn = None
+            conn.close()
+            return
+        # Whatever putting it back does, this thread no longer holds one. Left
+        # counted, every later query on the thread opened its own connection.
+        _held.count = 0
+        self._pool.putconn(conn)
 
     @property
     def raw(self):
@@ -359,7 +361,9 @@ def _params(params):
     """sqlite3 accepts a dict for `:name` placeholders; connection.py uses `?`."""
     if params is None:
         return None
-    return [_plain(p) for p in params]
+    # Postgres cannot hold a NUL, and SQLite can, so a page id or a search with
+    # one in it would be a crash here and a plain miss there.
+    return [p.replace('\x00', '') if isinstance(p, str) else _plain(p) for p in params]
 
 
 def connect(url, trace=None):

@@ -23,9 +23,13 @@ handler below puts a malformed request back into the shape the client expects.
 so the one added *last* runs *first*. The account gate reads `request.session`,
 so SessionMiddleware has to run before it — which means being added after it.
 """
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -33,6 +37,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from backend import middleware, routes
 from backend.api.guard import NotSignedIn
 from backend.config import settings
+from backend.database import backup
 
 
 def create_app():
@@ -47,20 +52,50 @@ def create_app():
             + '\n\nIf this is a development machine, set SUMMIT_DEV=1 — '
               '`python run.py` does it for you.')
 
+    @asynccontextmanager
+    async def lifespan(app):
+        # Only when a server really starts; the tests' client never does this.
+        backup.start()
+        yield
+        backup.stop()
+
     app = FastAPI(
+        lifespan=lifespan,
         title='AMC Guide',
         description='A gamified productivity tracker: tasks, XP, streaks, '
                     'a calendar, goals and growth analytics.',
         version='1.0.1',
+        # The interactive API docs list every endpoint. Handy on a laptop, and
+        # nothing a deployed site should hand to a stranger.
+        docs_url='/docs' if settings.dev_mode() else None,
+        redoc_url='/redoc' if settings.dev_mode() else None,
+        openapi_url='/openapi.json' if settings.dev_mode() else None,
     )
 
     @app.exception_handler(RequestValidationError)
     async def malformed_request(request, exc):
-        """A body FastAPI could not parse, in the shape the client reads."""
+        """A body FastAPI could not parse, in the shape the client reads.
+
+        Where and why, and never *what*: FastAPI's error list carries the
+        caller's own input back, which put a mistyped sign-in's password in the
+        reply, and which crashed on a NaN because JSON cannot write one.
+        """
+        detail = [{'loc': [str(part)[:80] for part in error.get('loc', ())],
+                   'msg': str(error.get('msg', ''))[:200], 'type': error.get('type', '')}
+                  for error in exc.errors()[:20]]
         return JSONResponse(
-            {"success": False, "message": "Invalid request.",
-             "detail": exc.errors()},
+            {"success": False, "message": "Invalid request.", "detail": detail},
             status_code=200)
+
+    @app.exception_handler(HTTPException)
+    async def refused(request, exc):
+        """A 404, 405 or unreadable body under /api, in the same shape."""
+        if not request.url.path.startswith('/api/'):
+            return await http_exception_handler(request, exc)
+        said = {404: 'There is nothing here.', 405: 'That cannot be done here.'}
+        return JSONResponse(
+            {'success': False, 'message': said.get(exc.status_code, 'That request could not be read.')},
+            status_code=exc.status_code, headers=getattr(exc, 'headers', None))
 
     @app.exception_handler(NotSignedIn)
     async def not_signed_in(request, exc):
@@ -121,16 +156,22 @@ def create_app():
 
     # The Vite dev server is a separate origin during development and the
     # session cookie has to survive the hop. Nothing is cross-origin once the
-    # built frontend is served by this app.
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.DEV_ORIGINS,
-        allow_credentials=True,
-        allow_methods=['*'],
-        allow_headers=['*'],
-        # Read by frontend/src/services/api.ts; see backend/middleware/writes.py.
-        expose_headers=['X-Summit-Tasks-Changed', 'X-Summit-Live'],
-    )
+    # built frontend is served by this app, so a deployed install allows none:
+    # otherwise any program serving a page on the reader's own port 5090 could
+    # read their account.
+    if settings.dev_mode():
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.DEV_ORIGINS,
+            allow_credentials=True,
+            allow_methods=['*'],
+            allow_headers=['*'],
+            # Read by frontend/src/services/api.ts; see backend/middleware/writes.py.
+            expose_headers=['X-Summit-Tasks-Changed', 'X-Summit-Live'],
+        )
+
+    # Last, so these run first and wrap everything above.
+    middleware.register_outer(app)
 
     routes.register(app)
 

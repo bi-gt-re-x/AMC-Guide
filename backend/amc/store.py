@@ -5,10 +5,14 @@ and Postgres through backend/database/pg.py. Every function is scoped to one
 account, and the account is always the signed-in one (backend/api/guard.py).
 """
 import json
+import logging
 import uuid
 from datetime import datetime
 
 from backend.database.connection import connect
+
+
+logger = logging.getLogger('summit.errors')
 
 
 def _now():
@@ -251,10 +255,7 @@ def mocks(user):
     rows = _read('SELECT id, contest_id, kind, answers, score, correct, wrong, blank, seconds, note, at '
                  'FROM amc_mocks WHERE user_id = ? ORDER BY at DESC, rowid DESC', (user,))
     for row in rows:
-        try:
-            row['answers'] = json.loads(row.get('answers') or '{}')
-        except ValueError:
-            row['answers'] = {}
+        row['answers'] = _json_dict(row.get('answers'))
     return rows
 
 
@@ -289,15 +290,33 @@ def _json(value, fallback):
         return fallback
 
 
+def _json_dict(value):
+    """A stored object, or an empty one when it is damaged or something else."""
+    found = _json(value, {})
+    return found if isinstance(found, dict) else {}
+
+
+def shape_all(rows, shape):
+    """Each row shaped, without the ones that cannot be. The problem bank is
+    shared, so one damaged row would otherwise break every account's pages."""
+    out = []
+    for row in rows:
+        try:
+            out.append(shape(row))
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            logger.error('skipped a damaged row (%s): %s', shape.__module__, error)
+    return out
+
+
 def plan(user):
     rows = _read('SELECT target, exam_date, goal_score, hours, checks, details, coach, coach_at, coach_by, '
                  'created_at, updated_at FROM amc_plans WHERE user_id = ?', (user,))
     if not rows:
         return None
     row = rows[0]
-    row['checks'] = _json(row.get('checks'), {})
-    row['details'] = _json(row.get('details'), {})
-    row['coach'] = _json(row.get('coach'), None)
+    row['checks'] = _json_dict(row.get('checks'))
+    row['details'] = _json_dict(row.get('details'))
+    row['coach'] = _json_dict(row.get('coach')) or None
     row['coach_at'] = row.get('coach_at') or ''
     row['coach_by'] = row.get('coach_by') or ''
     # The days marked complete, by date: what backend/amc/consistency.py reads.
@@ -395,12 +414,21 @@ def set_day_edit(user, day, kind, extra):
     _write(statements)
 
 
+def _layout(saved):
+    """A saved week, keeping only what is the right kind of thing: one damaged
+    row must not take the whole Study Plan down with it."""
+    saved = saved if isinstance(saved, dict) else {}
+    days, off = saved.get('days'), saved.get('off')
+    return {'days': {str(d): [i for i in ids if isinstance(i, str)]
+                     for d, ids in (days.items() if isinstance(days, dict) else ()) if isinstance(ids, list)},
+            'off': [i for i in off if isinstance(i, str)] if isinstance(off, list) else []}
+
+
 def layouts(user):
     """{Monday: {'days': {date: [set ids]}, 'off': [ids]}}: the weeks whose sets the student moved."""
     out = {}
     for r in _read('SELECT week, layout FROM amc_plan_layouts WHERE user_id = ?', (user,)):
-        row = _json(r['layout'], {}) or {}
-        out[r['week']] = {'days': row.get('days') or {}, 'off': row.get('off') or []}
+        out[r['week']] = _layout(_json(r['layout'], {}))
     return out
 
 

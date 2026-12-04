@@ -35,7 +35,7 @@ import re
 import time
 from datetime import datetime
 
-from backend.amc import catalog, official_solutions
+from backend.amc import catalog, official_solutions, store
 from backend.config.settings import database_url
 from backend.database.connection import connect
 
@@ -770,7 +770,9 @@ def all_problems():
             if r['contest_id'] not in catalog.PAST_BY_ID:
                 continue
             stored = tuple(r[c] for c in _COLUMNS)
-            problem = before.get(stored) or _shape(r)
+            problem = before.get(stored) or next(iter(store.shape_all([r], _shape)), None)
+            if problem is None:
+                continue
             shaped[stored] = problem
             out.append(problem)
         _cache['shaped'] = shaped

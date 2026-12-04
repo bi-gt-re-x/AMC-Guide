@@ -22,7 +22,7 @@ import time
 import uuid
 from datetime import datetime
 
-from backend.amc import ai, catalog
+from backend.amc import ai, catalog, store
 from backend.amc.scale import to_aops, to_scale
 from backend.amc.solutions import tier
 from backend.database.connection import connect
@@ -222,7 +222,7 @@ def all_problems():
                 'SELECT * FROM amc_generated ORDER BY created_at, id').fetchall()]
         finally:
             con.close()
-        _cache.update(rows=[_shape(r) for r in rows if r['topic'] in catalog.TOPIC_BY_ID],
+        _cache.update(rows=store.shape_all([r for r in rows if r['topic'] in catalog.TOPIC_BY_ID], _shape),
                       at=time.monotonic(), source=_source())
     return _cache['rows']
 

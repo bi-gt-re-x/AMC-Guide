@@ -59,6 +59,7 @@ from html import escape
 # else here depends on it, and no web framework comes with it.
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from backend.config.settings import dev_mode
 from backend.config.shared import RULES
 from backend.database import connection as db
 from backend.tracking.avatar import avatar_for, avatar_path
@@ -182,6 +183,28 @@ def check_password(user, password):
         return False
 
 
+#: Checked when there is no account to check, so both answers take as long.
+_NOBODY = []
+
+
+def check_sign_in(user, password):
+    """Whether `password` signs `user` (an account or None) in.
+
+    Takes the same time either way. With no account there used to be nothing
+    to hash, so the reply came back a tenth of a second sooner and said which
+    names have accounts. A password longer than any that can be set is wrong
+    without being hashed.
+    """
+    password = str(password or '')[:PASSWORD['max_length'] + 1]
+    stored = (user or {}).get('password_hash') or ''
+    if not _is_hashed(stored):
+        if not _NOBODY:
+            _NOBODY.append(hash_password(secrets.token_urlsafe(16)))
+        check_password_hash(_NOBODY[0], password)
+        return False
+    return check_password(user, password)
+
+
 def hash_password(password):
     return generate_password_hash(password, method=HASH_METHOD)
 
@@ -198,13 +221,37 @@ def password_missing(password):
     return [label for label, pattern in PASSWORD_RULES if not pattern.search(text)]
 
 
+COMMON_PASSWORD = 'That password is one of the first ones people try. Choose something less common.'
+
+#: The words behind the passwords tried first. "Password1!" meets every rule.
+COMMON_WORDS = frozenset((
+    'password', 'passwort', 'passwd', 'qwerty', 'qwertyuiop', 'qwerty uiop', 'asdfghjkl', 'zxcvbnm', 'letmein',
+    'welcome', 'admin', 'administrator', 'iloveyou', 'monkey', 'dragon', 'football', 'baseball', 'basketball',
+    'sunshine', 'princess', 'abc', 'abcd', 'abcdef', 'abcdefg', 'abcdefgh', 'changeme', 'default', 'secret',
+    'master', 'superman', 'batman', 'trustno', 'whatever', 'starwars', 'pokemon', 'minecraft', 'amcguide',
+    'qaz', 'qazwsx', 'qwe', 'qweasd', 'aa', 'a', 'login', 'guest', 'test', 'hello', 'summer', 'winter',
+    'spring', 'autumn', 'mathcounts'))
+
+#: How people dress those words up: p@ssw0rd.
+_UNDRESS = str.maketrans({'@': 'a', '4': 'a', '0': 'o', '3': 'e', '$': 's', '5': 's', '!': 'i', '|': 'l'})
+
+
+def is_common(password):
+    """Whether a password is a common word with digits and symbols on the ends."""
+    text = str(password or '').lower()
+    for spelled in (text, text.rstrip('0123456789!@#$%^&*()._-?').translate(_UNDRESS)):
+        if re.sub(r'[^a-z]', '', spelled) in COMMON_WORDS:
+            return True
+    return False
+
+
 def password_problem(password):
     """None when a new password is acceptable, else why it isn't."""
     if len(str(password or '')) > PASSWORD['max_length']:
         return 'Use {} characters or fewer.'.format(PASSWORD['max_length'])
     missing = password_missing(password)
     if not missing:
-        return None
+        return COMMON_PASSWORD if is_common(password) else None
     words = [label[0].lower() + label[1:] for label in missing]
     listed = words[0] if len(words) == 1 else '{} and {}'.format(', '.join(words[:-1]), words[-1])
     return 'Your password still needs {}.'.format(listed)
@@ -233,29 +280,45 @@ def unique_username(users, wanted):
     return '{}{}'.format(base[:16], secrets.token_hex(3))
 
 
-# Every table that keys its rows to an account by username.
-OWNED_TABLES = ('tasks', 'goals', 'xp_events', 'focus_days', 'day_focus_notes',
-                'calendar_entries', 'calendar_events', 'metric_snapshots')
+#: The columns that name an account by its username.
+OWNER_COLUMNS = ('user_id', 'author', 'imported_by')
 
 
 def rename_user(old, new):
-    """Rename an account and carry its rows across every other table.
+    """Rename an account and everything it owns, in one transaction.
 
-    Only used while finishing a brand-new account, so there is normally nothing
-    to carry — but doing it properly means a username chosen at the last step
-    can never orphan data.
+    Every table is asked, rather than a list kept here: the list had eight of
+    the app's fifty in it and none of the AMC ones, so an account renamed after
+    it had answered a problem lost every answer, plan and review.
+
+    A parent's key cannot be changed while children point at it, on SQLite or
+    Postgres, so a copy of the account is made under the new name, the rows are
+    pointed at it, and the original goes. Any failure undoes all of it.
     """
     if old == new:
         return
-    for table in OWNED_TABLES:
-        rows = db.read_table(table)
-        touched = False
-        for row in rows:
-            if row.get('user_id') == old:
-                row['user_id'] = new
-                touched = True
-        if touched:
-            db.write_table(table, rows)
+    con = db.connect()
+    try:
+        columns = db.columns_named(con, OWNER_COLUMNS)
+        fields = [c for c in db.table_columns(con, 'users')]
+        listed = ', '.join('"{}"'.format(c) for c in fields)
+        # Kept out of the copy until the original is gone: they are unique.
+        given = {'username': '?', 'id': '?', 'email': 'NULL'}
+        with con:
+            row = con.execute('SELECT id, email FROM users WHERE username = ?', (old,)).fetchone()
+            if row is None:
+                raise LookupError('no account called that')
+            account_id, email = row[0], row[1]
+            holding = 'moving-{}'.format(secrets.token_hex(8))
+            params = [holding if c == 'id' else new for c in fields if c in ('id', 'username')]
+            con.execute('INSERT INTO users ({}) SELECT {} FROM users WHERE username = ?'.format(
+                listed, ', '.join(given.get(c, '"{}"'.format(c)) for c in fields)), (*params, old))
+            for table, column in columns:
+                con.execute('UPDATE "{0}" SET "{1}" = ? WHERE "{1}" = ?'.format(table, column), (new, old))
+            con.execute('DELETE FROM users WHERE id = ?', (account_id,))
+            con.execute('UPDATE users SET id = ?, email = ? WHERE id = ?', (account_id, email, holding))
+    finally:
+        con.close()
 
 
 # --------------------------------------------------------------------------
@@ -278,15 +341,20 @@ def public_user(user):
 
 def sign_in(request, user):
     """Put the account in the session and hand back its public shape."""
+    # Afresh: nothing an earlier visitor left in this browser's session (a
+    # reset link, a half-finished sign-in) may carry over to this account.
+    request.session.clear()
     request.session['username'] = user['username']
+    # Which account, not only which name: a name can be given up and taken.
+    request.session['uid'] = str(user.get('id') or '')
     # When, so a password reset after this can end the session (`signed_in_user`).
     request.session['signed_in_at'] = datetime.now().isoformat(timespec='microseconds')
-    request.session.pop('pending_user', None)
     return public_user(user)
 
 
 def sign_out(request):
-    request.session.pop('username', None)
+    """End the session, all of it."""
+    request.session.clear()
 
 
 def signed_in_user(request):
@@ -296,15 +364,19 @@ def signed_in_user(request):
         return None
     user = db.user_named(username)
     if not user:
-        request.session.pop('username', None)
+        request.session.clear()
+        return None
+    # Signed in to an earlier account with this name, since deleted or renamed.
+    uid = request.session.get('uid')
+    if uid and uid != str(user.get('id')):
+        request.session.clear()
         return None
     # The password was reset after this session signed in (or the session is
     # older than sign-in times, and so older than the reset): it is someone
     # else's now, or an old device's, and it ends here.
     changed = user.get('password_changed_at')
     if changed and (request.session.get('signed_in_at') or '') < changed:
-        request.session.pop('username', None)
-        request.session.pop('signed_in_at', None)
+        request.session.clear()
         return None
     return user
 
@@ -384,9 +456,11 @@ def send_verification(user, request=None):
         sent = _send_mail(user['email'], 'Confirm your email for AMC Guide', body,
                           verification_html(name, link))
     except Exception as exc:                  # noqa: BLE001 - report, don't crash signup
-        print('[auth] verification e-mail failed: {}'.format(exc))
+        print('[auth] verification e-mail failed: {}'.format(type(exc).__name__))
         sent = False
-    if not sent:
+    # Only on a laptop: in a deployment's log the link is a working key to the
+    # account, kept for as long as the log is.
+    if not sent and dev_mode():
         print('[auth] DEV MODE - verification link for {}: {}'.format(user['email'], link))
     return sent, link
 
@@ -446,12 +520,26 @@ def create_account(name, email, password):
     return user
 
 
-def consume_verify_token(token):
-    """Mark the account holding `token` verified. Returns the user or None."""
-    users = db.users()
-    user = next((u for u in users
-                 if u.get('verify_token') and u.get('verify_token') == token), None)
+#: How long a confirmation link works. It signs its reader in, so an old email
+#: must not stay a key to the account for ever. Another is one press away.
+VERIFY_TTL = timedelta(days=7)
+
+
+def consume_verify_token(token, now=None):
+    """Mark the account holding `token` verified. Returns the user or None
+    (no such link, used, or older than VERIFY_TTL)."""
+    given = str(token or '').encode()
+    if not given or len(given) > 200:
+        return None
+    user = next((u for u in db.users() if u.get('verify_token')
+                 and secrets.compare_digest(str(u['verify_token']).encode(), given)), None)
     if not user:
+        return None
+    try:
+        sent = datetime.fromisoformat(str(user.get('verify_sent_at')))
+    except ValueError:
+        return None
+    if (now or datetime.now()) - sent > VERIFY_TTL:
         return None
     user['email_verified'] = True
     user['verify_token'] = None
@@ -562,9 +650,9 @@ def send_reset(user, token, request=None):
     try:
         sent = _send_mail(user['email'], 'Reset your AMC Guide password', body, reset_html(name, link, minutes))
     except Exception as exc:                  # noqa: BLE001 - report, don't crash the request
-        print('[auth] reset e-mail failed: {}'.format(exc))
+        print('[auth] reset e-mail failed: {}'.format(type(exc).__name__))
         sent = False
-    if not sent:
+    if not sent and dev_mode():
         print('[auth] DEV MODE - password reset link for {}: {}'.format(user['email'], link))
     return sent, link
 
@@ -668,6 +756,13 @@ def upsert_google_user(info, email):
         }
         db.insert_row('users', user)
     else:
+        if not is_verified(user):
+            # Whoever made this account never proved the address was theirs,
+            # and Google has just proved whose it is. Their password must not
+            # go on opening it, and neither may a session they left open.
+            user['password_hash'] = ''
+            user['password_changed_at'] = datetime.now().isoformat(timespec='microseconds')
+            user['verify_token'] = None
         user['email_verified'] = True
         db.save_user(user)
     return user

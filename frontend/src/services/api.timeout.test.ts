@@ -6,7 +6,7 @@
  * "Loading your dashboard" for good, with no error and nothing to press.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TIMED_OUT, get } from './api';
+import { TIMED_OUT, get, post } from './api';
 
 /** A fetch that never answers until its signal is aborted. */
 function hang() {
@@ -46,11 +46,14 @@ describe('a read with a time limit', () => {
     });
   });
 
-  it('sends no abort signal when no limit is asked for', async () => {
+  it('gives every read a limit, and a write none (it may have been saved)', async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ success: true })));
     vi.stubGlobal('fetch', fetch);
     await get('/api/tasks');
     const init = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1];
-    expect(init.signal).toBeUndefined();
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    await post('/api/tasks');
+    const write = (fetch.mock.calls[1] as unknown as [string, RequestInit])[1];
+    expect(write.signal).toBeUndefined();
   });
 });

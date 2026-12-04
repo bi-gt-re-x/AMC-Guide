@@ -21,7 +21,7 @@ import re
 import uuid
 from datetime import datetime
 
-from backend.amc import catalog, official
+from backend.amc import catalog, official, store
 from backend.database.connection import connect
 
 LEVELS = ('AMC 10', 'AMC 12', 'AIME')
@@ -217,7 +217,7 @@ def all_posts(level='', kind=''):
         rows = con.execute(sql, tuple(args)).fetchall()
     finally:
         con.close()
-    return [_row(r) for r in rows]
+    return store.shape_all(rows, _row)
 
 
 def get(post_id):
@@ -226,7 +226,7 @@ def get(post_id):
         row = con.execute('SELECT {} FROM amc_posts WHERE id = ?'.format(_COLUMNS), (post_id,)).fetchone()
     finally:
         con.close()
-    return _row(row) if row else None
+    return (store.shape_all([row], _row) or [None])[0] if row else None
 
 
 def _now():

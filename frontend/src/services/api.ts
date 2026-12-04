@@ -104,6 +104,20 @@ export interface RequestOptions {
 
 /** What a request that ran out of time says. */
 export const TIMED_OUT = 'The server took too long to answer. Try again.';
+/** What a request that never reached the server says. */
+export const OFFLINE = 'Could not reach AMC Guide. Check your connection, then try again.';
+/** What a reply that is not the app's own says: a proxy's error page, a cut-off answer. */
+export const BROKEN = 'Something went wrong on the server. Try again in a moment.';
+
+/**
+ * How long a read waits before giving up, unless its caller says. Long, because
+ * the slowest honest answer is several seconds. Writes have no limit: one that
+ * is given up on may still have been saved, and AI answers take a while.
+ */
+export const READ_TIMEOUT_MS = 30_000;
+
+/** How long to wait before asking again for a read that failed once. */
+const RETRY_AFTER_MS = 600;
 
 async function request<T>(
   path: string,
@@ -114,10 +128,10 @@ async function request<T>(
   const { timeoutMs } = options;
   const abort = timeoutMs && timeoutMs > 0 ? new AbortController() : null;
   const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : null;
-  const failed = (cause: unknown, fallback: string): ApiError =>
+  const failed = (fallback: string): ApiError =>
     abort?.signal.aborted
       ? new ApiError(TIMED_OUT)
-      : new ApiError(cause instanceof Error ? cause.message : fallback);
+      : new ApiError(fallback);
 
   try {
     return await send<T>(path, init, query, abort?.signal, failed);
@@ -131,7 +145,7 @@ async function send<T>(
   init: RequestInit,
   query: Query | undefined,
   signal: AbortSignal | undefined,
-  failed: (cause: unknown, fallback: string) => ApiError,
+  failed: (fallback: string) => ApiError,
 ): Promise<ApiResult<T>> {
   let response: Response;
   try {
@@ -141,8 +155,9 @@ async function send<T>(
       ...init,
       ...(signal ? { signal } : {}),
     });
-  } catch (cause) {
-    throw failed(cause, 'Network request failed');
+  } catch {
+    // The browser's own words ("Failed to fetch") mean nothing to a reader.
+    throw failed(OFFLINE);
   }
 
   // Before the body is even parsed: whatever this call was, the answer is that
@@ -166,32 +181,49 @@ async function send<T>(
   let body: string;
   try {
     body = await response.text();
-  } catch (cause) {
-    throw failed(cause, 'The connection dropped before the answer arrived');
+  } catch {
+    throw failed(OFFLINE);
   }
   if (!body) {
-    throw new ApiError('The server returned an empty response', response.status);
+    throw new ApiError(BROKEN, response.status);
   }
 
   try {
     return JSON.parse(body) as ApiResult<T>;
   } catch {
     // An HTML error page, a proxy timeout, a crash — anything but the contract.
-    throw new ApiError(
-      `The server returned ${response.status} but not JSON`,
-      response.status,
-    );
+    throw new ApiError(BROKEN, response.status);
   }
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-export function get<T>(
+/**
+ * A read, asked once more when the connection or the server failed the first
+ * time: the phone changing networks, the server restarting. Only reads, because
+ * asking twice for one changes nothing; a write asked twice could be saved
+ * twice. One that timed out is not asked again, or the wait would double.
+ */
+export async function get<T>(
   path: string,
   query?: Query,
   options?: RequestOptions,
 ): Promise<ApiResult<T>> {
-  return request<T>(path, { method: 'GET' }, query, options);
+  const once = () =>
+    request<T>(path, { method: 'GET' }, query, { timeoutMs: READ_TIMEOUT_MS, ...options });
+  const again = async () => {
+    await new Promise((done) => setTimeout(done, RETRY_AFTER_MS));
+    return once();
+  };
+  let first: ApiResult<T>;
+  try {
+    first = await once();
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.message !== TIMED_OUT) return again();
+    throw cause;
+  }
+  // The server says "busy, try again" (503) in the app's own shape.
+  return !first.success && first.busy ? again() : first;
 }
 
 export function post<T>(path: string, body?: unknown, query?: Query): Promise<ApiResult<T>> {

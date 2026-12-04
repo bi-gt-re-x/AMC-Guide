@@ -38,6 +38,7 @@ API_MODULES = (
 )
 
 SHARED_MODULES = (
+    'backend.routes.health',
     'backend.routes.auth',
     'backend.routes.theme',
     'backend.routes.spa',

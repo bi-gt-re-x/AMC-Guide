@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from backend.api.reply import fail, ok
 from backend.config.settings import THEME_COOKIE_MAX_AGE
 from backend.database import connection as db
-from backend.database.connection import user_named
+from backend.tracking.auth import signed_in_user
 
 router = APIRouter(tags=['theme'])
 
@@ -30,7 +30,7 @@ def set_theme(request: Request, body: SetTheme):
         return fail("Theme must be 'light' or 'dark'.", status=400)
 
     persisted = False
-    user = user_named(request.session.get('username'))
+    user = signed_in_user(request)
     if user:
         user['theme'] = body.theme
         db.save_user(user)

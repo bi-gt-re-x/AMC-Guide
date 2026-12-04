@@ -22,6 +22,7 @@ from backend.database import connection as db
 
 #: Endpoints that answer without a session, and why each one may.
 PUBLIC = {
+    '/api/health',                   # up or not, for a host to ask; says nothing else
     '/api/login',                    # the way in
     '/api/logout',                   # must work from a dead session
     '/api/signup',                   # the older sign-up

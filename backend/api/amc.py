@@ -6,10 +6,10 @@ catalog.py; the rules are in backend/amc/engine.py; the account's rows are in
 backend/amc/store.py. Every endpoint answers for the signed-in account only.
 """
 from datetime import date, timedelta
-from typing import Dict, List, Optional, Union
+from typing import Annotated, Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
 
 from backend.amc import catalog, coach, drills, engine, insights, misses, mockscore, planning, practice, results, store, weak
 from backend.amc import intake, official, placement, plan_view, reach, scoreplan, setreport, smart
@@ -465,9 +465,16 @@ def get_problem(problem_id: str, request: Request, topic: str = '', in_list: str
               position={'at': i + 1, 'of': len(order)} if in_list == '1' and i >= 0 else None)
 
 
+#: Time spent, as the page says it. Held to a day: a number the database cannot
+#: hold used to crash the save, and a negative one took time off the totals.
+DAY_SECONDS = 24 * 60 * 60
+Seconds = Annotated[Optional[int], AfterValidator(
+    lambda value: None if value is None else max(0, min(DAY_SECONDS, value)))]
+
+
 class AttemptBody(BaseModel):
     answer: Union[str, int, None] = ''
-    seconds: Optional[int] = 0
+    seconds: Seconds = 0
     source: Optional[str] = 'practice'
     #: The set it is answered in (POST /api/amc/sets), if any.
     set_id: Optional[str] = ''
@@ -542,7 +549,7 @@ class PlacementAnswer(BaseModel):
     problem_id: str
     #: The answer, or '' for "Not sure".
     answer: Union[str, int, None] = ''
-    seconds: Optional[int] = 0
+    seconds: Seconds = 0
 
 
 @router.get('/api/amc/placement')
@@ -708,7 +715,7 @@ class SetBody(BaseModel):
     title: Optional[str] = ''
     problems: List[str] = []
     #: The whole set's clock in seconds, if it has one.
-    seconds: Optional[int] = None
+    seconds: Seconds = None
 
 
 class FinishBody(BaseModel):
@@ -1347,7 +1354,7 @@ def remove_import(contest_id: str, username: str = Depends(current_username)):
 
 class SubmitBody(BaseModel):
     answers: Dict[str, Union[str, int, None]] = {}
-    seconds: Optional[int] = 0
+    seconds: Seconds = 0
 
 
 @router.post('/api/amc/contests/{contest_id}/submit')

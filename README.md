@@ -466,6 +466,23 @@ Storage
 * `SUMMIT_TEST_DATABASE_URL=postgresql://localhost/summit_test pytest` runs the
   suite against a throwaway Postgres database instead
 
+Safety
+
+* **Daily backups.** While the app runs it copies the database once a day to
+  `data/backups/` (`auto-` and the date), checks the copy, and keeps the last
+  seven. Set `SUMMIT_BACKUPS=0` to turn this off.
+  `.venv-fastapi/bin/python scripts/restore_backup.py` lists them and puts one
+  back. A backup holds every account, so keep it private.
+* **`/api/health`** answers 200 when the database does and 503 when it does not.
+* **Crashes** are answered with a short error id; the same id is in the server's
+  log with the details.
+* **Security**: rate limits (`backend/middleware/limit.py`), a check that a
+  change was asked for by this site (`origin.py`), host names, body sizes and
+  crashes (`safety.py`), the response headers (`headers.py`) and a log of failed
+  sign-ins and refusals (`security_log.py`). `tests/test_security.py`,
+  `tests/test_isolation.py`, `tests/test_bad_input.py` and
+  `tests/test_failsafes.py` attack each of them.
+
 Visualization
 
 * Chart.js

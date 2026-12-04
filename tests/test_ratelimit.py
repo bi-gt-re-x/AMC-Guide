@@ -439,7 +439,7 @@ def test_the_dev_flag_is_what_says_this_is_a_laptop(monkeypatch):
 
 def test_each_one_is_reported_on_its_own(monkeypatch):
     """Setting one must not silence the other."""
-    assert [p for p in _problems(monkeypatch, SECRET_KEY='x') if 'SECRET_KEY' in p] == []
+    assert [p for p in _problems(monkeypatch, SECRET_KEY='x' * 40) if 'SECRET_KEY' in p] == []
     assert [p for p in _problems(monkeypatch, APP_BASE_URL='https://x.example')
             if 'APP_BASE_URL' in p] == []
 

@@ -70,7 +70,8 @@ CSP = "; ".join((
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data:",
-    "font-src 'self' https://fonts.gstatic.com",
+    # `data:` because the build writes the smallest math fonts into the CSS.
+    "font-src 'self' data: https://fonts.gstatic.com",
     "connect-src 'self'",
     "form-action 'self'",
     "base-uri 'self'",
@@ -84,6 +85,10 @@ STATIC = {
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    # Another site's window cannot hold a handle on this one, and another
+    # site's page cannot load these replies as if they were its own files.
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
 }
 
 #: A year, and the value browsers want before they will preload a host.
@@ -117,6 +122,10 @@ async def security_headers(request, call_next):
         # setdefault rather than assignment: a route that has deliberately said
         # something stricter about itself keeps what it said.
         response.headers.setdefault(name, value)
+    # An account's own data. Not for the browser's disk, where the next person
+    # at a shared computer could press Back and read it.
+    if request.url.path.startswith('/api/'):
+        response.headers.setdefault('Cache-Control', 'no-store')
     if _is_https(request):
         response.headers.setdefault('Strict-Transport-Security', HSTS)
     return response

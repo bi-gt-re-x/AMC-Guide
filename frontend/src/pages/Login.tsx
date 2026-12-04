@@ -28,19 +28,9 @@ import { Loading } from '@/components';
 import { Range } from '@/components/Range';
 import { useAuth, useDocumentTitle } from '@/hooks';
 import { loadPaper } from '@/utils/paperLook';
+import { safeNext } from '@/utils/safeNext';
 import '@/styles/summit.css';
 import '@/styles/auth.css';
-
-/**
- * Where the flow finishes. Only a path on this site, never somewhere else.
- *
- * With nothing to go back to the answer is the front door, not the dashboard:
- * `/` is the one route that reads the account's chosen start page (FrontDoor
- * in App.tsx), so signing in without a `next` lands where the account asked.
- */
-function safeNext(raw: string | null): string {
-  return raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
-}
 
 const STEPS: AuthStep[] = ['choose', 'login', 'create', 'inbox', 'profile', 'forgot', 'reset'];
 

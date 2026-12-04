@@ -12,6 +12,7 @@ a page still renders in the right theme before any JS runs.
 import secrets
 from datetime import datetime
 from typing import Optional
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -21,6 +22,7 @@ from backend.api.reply import fail, ok
 from backend.config import settings
 from backend.config.settings import THEME_COOKIE_MAX_AGE
 from backend.database import connection as db
+from backend.middleware import security_log
 from backend.tracking import auth, avatar
 
 router = APIRouter(tags=['auth'])
@@ -82,9 +84,24 @@ def _with_theme(body, theme):
 
 def _to_login(**params):
     """Redirect to the sign-in page, carrying the flow's state in the query."""
-    query = '&'.join('{}={}'.format(k, v) for k, v in params.items() if v != '')
+    query = urlencode({k: v for k, v in params.items() if v != ''})
     return RedirectResponse('/login?{}'.format(query) if query else '/login',
                             status_code=303)
+
+
+def safe_next(path):
+    """`path` when it is a page of this app, else ''.
+
+    A browser reads `//evil.example` and `/\\evil.example` as another site, and
+    drops a tab or a newline before reading either, so only a plain path gets
+    through. The same rule as `safeNext` in frontend/src/pages/Login.tsx.
+    """
+    path = str(path or '')
+    if not path.startswith('/') or path.startswith('//') or '\\' in path or len(path) > 500:
+        return ''
+    if any(ord(c) < 32 or ord(c) == 127 for c in path):
+        return ''
+    return path
 
 
 # --------------------------------------------------------------------------
@@ -105,7 +122,8 @@ def login(request: Request, body: Login):
     users = db.users()
     user = auth.find_user(users, username=identifier, email=identifier)
 
-    if not user or not auth.check_password(user, password):
+    if not auth.check_sign_in(user, password):
+        security_log.note('sign_in_failed', request, account=user['username'] if user else '(none)')
         return fail("Account doesn't exist or invalid credentials.")
 
     # An unconfirmed address used to end the sign-in here. It does not any
@@ -165,6 +183,11 @@ def legacy_signup(body: LegacySignup):
     problem = auth.password_problem(body.password)
     if problem:
         return fail(problem)
+
+    # The rule every other account's name is held to. Without it a name could
+    # carry a slash, a control character or a megabyte.
+    if not auth.USERNAME_RE.match(body.username):
+        return fail('3-24 characters: letters, numbers, dot, dash or underscore.', field='username')
 
     users = db.users()
     if auth.find_user(users, username=body.username):
@@ -293,8 +316,9 @@ def resend(request: Request, body: Resend):
     is last and why the reply says no more than that something was sent.
     """
     users = db.users()
-    user = auth.find_user(users, username=request.session.get('username')
-                          or request.session.get('pending_user'))
+    # Through `signed_in_user`, so a session a password reset ended is nobody.
+    user = auth.signed_in_user(request) or auth.find_user(
+        users, username=request.session.get('pending_user'))
     if not user:
         user = auth.find_user(users, email=str(body.email or '').strip())
     if not user:
@@ -333,6 +357,7 @@ def forgot(request: Request, body: Forgot):
     users = db.users()
     user = auth.find_user(users, email=email)
     link = None
+    security_log.note('reset_asked', request, account=user['username'] if user else '(none)')
     if user and user.get('email'):
         token = auth.new_reset_token(user)
         sent, link = auth.send_reset(user, token, request)
@@ -377,7 +402,7 @@ def reset_password(request: Request, body: Reset):
     user = auth.consume_reset(token, password)
     if not user:
         return fail('That reset link has expired or been used. Ask for a new one.', expired=True)
-    request.session.pop('reset_token', None)
+    security_log.note('password_changed', request, account=user['username'])
     auth.sign_in(request, user)
     return _with_theme(ok(user=auth.public_user(user), profile_complete=auth.profile_complete(user),
                           message='Password changed. You are signed in.'),
@@ -424,8 +449,9 @@ def verify_status(request: Request):
     address and is what the banner reads. `AuthProvider` in
     frontend/src/context/AuthContext.tsx is the caller that cares.
     """
-    signed_in = request.session.get('username')
-    user = db.user_named(signed_in or request.session.get('pending_user'))
+    user = auth.signed_in_user(request)
+    signed_in = user['username'] if user else None
+    user = user or db.user_named(request.session.get('pending_user'))
     if not user:
         return {"success": False, "verified": False, "signed_in": False}
     verified = auth.is_verified(user)
@@ -466,15 +492,9 @@ def complete_profile(request: Request, body: CompleteProfile):
                         'dash or underscore.', field='username')
         if auth.find_user(users, username=wanted):
             return fail('That username is taken.', field='username')
-        old = user['username']
+        # Everything the account owns goes with it, or nothing does.
+        auth.rename_user(user['username'], wanted)
         user['username'] = wanted
-        # The one save that still rewrites the table, and it has to. Every
-        # owned table has a foreign key onto users.username, and SQLite will
-        # not let an UPDATE move a parent key out from under its children —
-        # `write_table` switches foreign keys off for exactly this. The rename
-        # then carries the children across. Once per account, at sign-up.
-        db.save_users(users)
-        auth.rename_user(old, wanted)
 
     user['theme'] = body.theme if body.theme in ('light', 'dark') else 'light'
 
@@ -500,7 +520,7 @@ def google_start(request: Request, next: str = ''):
         return _to_login(auth='login', oauth='unconfigured')
     state = secrets.token_urlsafe(24)
     request.session['oauth_state'] = state
-    request.session['oauth_next'] = next or ''
+    request.session['oauth_next'] = safe_next(next)
     return RedirectResponse(auth.google_consent_url(state, request), status_code=303)
 
 
@@ -508,7 +528,8 @@ def google_start(request: Request, next: str = ''):
 def google_callback(request: Request, state: str = '', code: str = ''):
     if not auth.google_configured():
         return _to_login(auth='login', oauth='unconfigured')
-    if state != request.session.pop('oauth_state', None):
+    expected = request.session.pop('oauth_state', None)
+    if not expected or not secrets.compare_digest(state.encode(), str(expected).encode()):
         return _to_login(auth='login', oauth='state')
     if not code:
         return _to_login(auth='login', oauth='denied')
@@ -516,20 +537,21 @@ def google_callback(request: Request, state: str = '', code: str = ''):
     try:
         info = auth.google_profile(code, request)
     except Exception as exc:              # noqa: BLE001 - surface as a popup message
-        print('[auth] google sign-in failed: {}'.format(exc))
+        print('[auth] google sign-in failed: {}'.format(type(exc).__name__))
         return _to_login(auth='login', oauth='failed')
 
     email = str(info.get('email') or '').strip()
     if not email or not info.get('email_verified', True):
         return _to_login(auth='login', oauth='noemail')
 
+    # Read before signing in, which starts the session afresh.
+    nxt = safe_next(request.session.get('oauth_next'))
     user = auth.upsert_google_user(info, email)
     auth.sign_in(request, user)
 
-    nxt = request.session.pop('oauth_next', '') or ''
     if not auth.profile_complete(user):
         return _to_login(auth='profile', next=nxt)
-    if nxt.startswith('/'):
+    if nxt:
         return RedirectResponse(nxt, status_code=303)
     # As above: the front door decides where an account opens.
     return RedirectResponse('/', status_code=303)

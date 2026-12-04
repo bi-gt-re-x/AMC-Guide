@@ -1523,6 +1523,23 @@ def _schema(con, table):
     return found
 
 
+def table_columns(con, table):
+    """The names of a table's columns, in order."""
+    return [name for name, _, _ in _schema(con, table)]
+
+
+def columns_named(con, names):
+    """[(table, column)]: every column in the database with one of these names."""
+    if database_url():
+        tables = [r[0] for r in con.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() "
+            "AND table_type = 'BASE TABLE' ORDER BY table_name").fetchall()]
+    else:
+        tables = [r[0] for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()]
+    return [(table, column) for table in tables for column in table_columns(con, table) if column in names]
+
+
 def _decode(table, column, value, sql_type):
     """One stored value as the app expects to see it."""
     if value is None:

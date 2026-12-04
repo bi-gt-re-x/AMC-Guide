@@ -7,9 +7,11 @@ Three things, and they are not all the same kind of thing:
   * `limit` is too: it counts failed attempts on the handful of endpoints
     where guessing or spending is the attack, and answers 429 once a caller
     has run out. See LIMITS there for the whole policy;
-  * `headers` is too, and it is the only one that touches every response
-    rather than a listed set of paths — a security header set on most
-    responses is not set at all;
+  * `origin` refuses a change another site asked for;
+  * `safety` is the last line: the host check, the size limit on a body, and
+    what a crash is answered with;
+  * `headers` is the only one that touches every response rather than a listed
+    set of paths — a security header set on most responses is not set at all;
   * `writes` marks a response from a request that changed the task list, so
     the browser can refresh its copies without each page remembering to;
   * `context` is what a template renders with. Flask injected it globally
@@ -21,14 +23,11 @@ installed before it runs. Starlette runs middleware in reverse registration
 order, so backend/main.py adds SessionMiddleware *after* this — see the note
 there.
 """
-from backend.middleware import gate, headers, limit, writes
+from backend.middleware import gate, headers, limit, origin, safety, writes
 
 
 def register(app):
-    # First here, so it runs last and therefore sees every response — including
-    # the redirects the gate answers with and the 429s the limiter does.
-    headers.register(app)
-    # Next, so it wraps every route: it marks a response from any request
+    # First, so it is innermost: it marks a response from any request
     # that wrote the task list. See backend/middleware/writes.py.
     writes.register(app)
     gate.register(app)
@@ -36,3 +35,20 @@ def register(app):
     # /api/login should meet the limiter, and the gate has nothing to say about
     # /api paths anyway. See the ordering note in backend/main.py.
     limit.register(app)
+    # After the limiter so it runs before it: a request another site forged
+    # should not spend the reader's budget.
+    origin.register(app)
+
+
+def register_outer(app):
+    """What has to wrap everything else, session and compression included.
+
+    Starlette runs the last one added first, so the order here reads inside
+    out. `headers` is outermost: it used to be added first, which put it
+    *inside* the gate and the limiter, and their redirects and 429s went out
+    with no security headers at all.
+    """
+    app.add_middleware(safety.BodyLimit)
+    app.add_middleware(safety.CatchAll)
+    app.add_middleware(safety.HostCheck)
+    headers.register(app)

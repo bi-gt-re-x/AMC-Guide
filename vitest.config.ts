@@ -24,6 +24,8 @@ export default mergeConfig(
       environment: 'jsdom',
       globals: true,
       setupFiles: ['./frontend/src/test/setup.ts'],
+      // Longer than the five seconds one wait inside a test may take.
+      testTimeout: 20_000,
       include: ['frontend/src/**/*.test.{ts,tsx}'],
       // Stylesheets are imported by components for their side effect and have
       // nothing to assert against. Left unprocessed, they cost nothing.

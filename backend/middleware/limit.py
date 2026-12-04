@@ -77,6 +77,7 @@ from collections import deque
 from starlette.responses import JSONResponse, Response
 
 from backend.config import settings
+from backend.middleware import security_log
 
 
 #: What a request costs against its budget.
@@ -139,11 +140,15 @@ LIMITS = {
         limit=10, seconds=300,
         message='Too many sign-in attempts. Wait a few minutes and try again.',
         by_identity='identity'),
+    # Every call counts. As failures they were not limited at all: a sign-up
+    # that worked cleared the budget, so a script could make accounts (and send
+    # a confirmation email for each) without end. Sixty an hour, because a
+    # class signing up together is one address.
     '/api/auth/signup': Policy(
-        limit=5, seconds=3600,
+        limit=60, seconds=3600, charge=CALLS,
         message='Too many accounts created from here. Try again later.'),
     '/api/signup': Policy(
-        limit=5, seconds=3600,
+        limit=60, seconds=3600, charge=CALLS,
         message='Too many accounts created from here. Try again later.'),
     # Every call counts, found or not: it answers "is this address taken", so
     # the cost is in asking, not in being wrong. Plenty for a person retyping
@@ -163,8 +168,9 @@ LIMITS = {
     '/api/auth/reset': Policy(
         limit=20, seconds=900,
         message='Too many tries. Wait a few minutes, then try again.'),
+    # Every call counts here too: each one sends an email.
     '/api/auth/resend': Policy(
-        limit=5, seconds=3600,
+        limit=5, seconds=3600, charge=CALLS, ip_limit=60, by_account=True,
         message='Too many emails requested. Check your inbox, then try again.',
         by_identity='email'),
     # --- the three that spend money -------------------------------------
@@ -205,13 +211,33 @@ LIMITS = {
     # them twice is still inside it.
     '/api/suggest_subject_goal': Policy(
         limit=30, seconds=3600, by_account=True, charge=CALLS, ip_limit=300,
-        message='Too many goals drafted for now. Try again in a little while.'),    # The study plan's AI coach (backend/amc/coach.py). One request writes a
+        message='Too many goals drafted for now. Try again in a little while.'),
+    # The study plan's AI coach (backend/amc/coach.py). One request writes a
     # whole plan, so a dozen an hour is plenty for editing details and
     # refining it, and stops a held-down button from billing the key.
     '/api/amc/plan/coach': Policy(
         limit=12, seconds=3600, by_account=True, charge=CALLS, ip_limit=120,
         message='The coach has written a lot of plans this hour. Try again in a little while.'),
+    '/api/amc/insights/ai': Policy(
+        limit=20, seconds=3600, by_account=True, charge=CALLS, ip_limit=200,
+        message='The coach has answered a lot this hour. Try again in a little while.'),
 }
+
+#: The same, for paths with an id in them: what they start with -> policy.
+#: LIMITS matches a whole path, so a hint or an explanation, whose path ends in
+#: a problem's id, had no line it could match.
+PREFIXES = {
+    '/api/amc/ai/': Policy(
+        limit=30, seconds=600, by_account=True, charge=CALLS, ip_limit=600,
+        message='That is a lot of AI help in a few minutes. Wait a little, then try again.'),
+}
+
+#: Every request under /api, whatever it is for: a flood, not a person. A busy
+#: page makes about a dozen. Counted per account when signed in and per address
+#: when not, so a school's readers do not share one budget.
+EVERYTHING = Policy(
+    limit=600, seconds=60, charge=CALLS,
+    message='Too many requests. Wait a minute, then try again.')
 
 #: The per-account budget for login, which is looser than the per-IP one — see
 #: "Two keys, on purpose" above for why a tight one here is its own attack.
@@ -306,8 +332,13 @@ def client_ip(request):
     if settings.trust_proxy():
         forwarded = request.headers.get('x-forwarded-for', '')
         if forwarded:
-            # Left-most is the original client; the rest are the hops.
-            return forwarded.split(',')[0].strip()
+            # Counted from the right. Each proxy adds the address it heard
+            # from to the *end*, so the last one was written by the proxy and
+            # everything before it may be anything the caller typed. Reading
+            # the first let a script name a new address on every request.
+            hops = [part.strip() for part in forwarded.split(',') if part.strip()]
+            if hops:
+                return hops[-min(settings.proxy_hops(), len(hops))]
     client = getattr(request, 'client', None)
     return getattr(client, 'host', None) or 'unknown'
 
@@ -349,6 +380,16 @@ def _account_of(request):
         return ''
 
 
+def _policy_for(path):
+    """The policy a path falls under and the name its budget is kept under."""
+    if path in LIMITS:
+        return LIMITS[path], path
+    for prefix, policy in PREFIXES.items():
+        if path.startswith(prefix):
+            return policy, prefix
+    return None, path
+
+
 async def throttle(request, call_next):
     """Count failures on the paths in LIMITS, and refuse once they run out.
 
@@ -361,7 +402,16 @@ async def throttle(request, call_next):
     A successful sign-in clears the counters instead — so the budget is
     consecutive failures, not attempts.
     """
-    policy = LIMITS.get(request.url.path)
+    path = request.url.path
+    if EVERYTHING and path.startswith('/api/') and request.method != 'OPTIONS':
+        who = _account_of(request)
+        key = 'all|acct|' + who if who else 'all|ip|' + client_ip(request)
+        allowed, retry_after = attempts.check(key, EVERYTHING.limit, EVERYTHING.seconds)
+        if not allowed:
+            return _refused(EVERYTHING, retry_after, request)
+        attempts.record(key, EVERYTHING.seconds)
+
+    policy, name = _policy_for(path)
     if policy is None or request.method != 'POST':
         return await call_next(request)
 
@@ -385,23 +435,23 @@ async def throttle(request, call_next):
 
     keys = []
     if policy.by_ip:
-        keys.append(('{}|ip|{}'.format(request.url.path, client_ip(request)),
+        keys.append(('{}|ip|{}'.format(name, client_ip(request)),
                      policy.ip_limit or policy.limit))
     if policy.by_identity:
         who = _identity_of(body, policy.by_identity)
         if who:
-            keys.append(('{}|who|{}'.format(request.url.path, who),
+            keys.append(('{}|who|{}'.format(name, who[:200]),
                          policy.limit * IDENTITY_MULTIPLIER))
     if policy.by_account:
         account = _account_of(request)
         if account:
-            keys.append(('{}|acct|{}'.format(request.url.path, account),
+            keys.append(('{}|acct|{}'.format(name, account),
                          policy.limit))
 
     for key, limit in keys:
         allowed, retry_after = attempts.check(key, limit, policy.seconds)
         if not allowed:
-            return _refused(policy, retry_after)
+            return _refused(policy, retry_after, request)
 
     response = await call_next(request)
 
@@ -453,13 +503,14 @@ def _failed(status, body):
     return b'"success":false' in body.replace(b' ', b'')
 
 
-def _refused(policy, retry_after):
+def _refused(policy, retry_after, request):
     """429, in the envelope the client already reads.
 
     A real status code so a proxy or a log can see it, and the same
     `{"success": false, "message": ...}` body every other failure uses, so the
     sign-in popup shows the sentence without needing a case for this.
     """
+    security_log.note('too_many', request, path=request.url.path)
     return JSONResponse(
         {'success': False, 'message': policy.message},
         status_code=429,

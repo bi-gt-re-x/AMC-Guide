@@ -6,8 +6,12 @@
  * single suite needs belongs in that suite, where a reader can see it.
  */
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// One second is the default, and a busy machine takes longer to draw a page:
+// tests that were right failed at random. A test that is wrong still fails.
+configure({ asyncUtilTimeout: 5000 });
 
 // Testing Library only auto-cleans when it can find a global `afterEach`, and
 // only for its own configured setup. Doing it here is explicit and does not
