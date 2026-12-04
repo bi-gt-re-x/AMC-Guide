@@ -1,6 +1,12 @@
 /**
  * Score Plan: how to sit the paper, not only what to practice
- * (backend/amc/scoreplan.py).
+ * (backend/amc/scoreplan.py), in three levels, one at a time:
+ *
+ *   1. What should I do?     Your Exam Strategy, read in ten seconds. Always open.
+ *   2. Why should I do it?   Score, what keeps going wrong, the paper, the rules.
+ *   3. Show me the details   Topics, subjects, each mock, how it is worked out.
+ *
+ * Levels 2 and 3 fold (`Level`); nothing is left out, only put away.
  *
  * The AMC rewards strategy: 6 for a right answer, 1.5 for a blank, nothing for
  * a wrong one. So the page says, for this student and this goal, what the goal
@@ -17,20 +23,22 @@
  * draws the plan at the level shown under the clock and adds what following it
  * scores (backend/amc/mockscore.py: practice alone is not a score).
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorState, Loading } from '@/components';
 import { CategoryDot, Empty, PageHeader } from '@/components/Amc/bits';
+import { ConfidenceCard, ExecutionCard } from '@/components/Amc/Execution';
+import { StrategyCard } from '@/components/Amc/ExamStrategy';
 import { PlanStrip, span, zoneLabel } from '@/components/Amc/ScorePlan';
 import { useApi, useDocumentTitle } from '@/hooks';
-import { amc, shortDate, type Level, type ScorePlan as Plan, type ScorePlanPayload } from '@/services/amc';
+import { amc, shortDate, type Level as Contest, type ScorePlan as Plan, type ScorePlanPayload } from '@/services/amc';
 import '@/styles/amc.css';
 
-const LEVELS: Level[] = ['AMC 10', 'AMC 12', 'AIME'];
+const LEVELS: Contest[] = ['AMC 10', 'AMC 12', 'AIME'];
 
 export default function ScorePlan() {
   useDocumentTitle('Score Plan');
-  const [level, setLevel] = useState<Level | null>(null);
+  const [level, setLevel] = useState<Contest | null>(null);
   const [goal, setGoal] = useState<number | null>(null);
   const { data, error, loading, refreshing, reload } = useApi(
     () => amc.scorePlan(level ?? undefined, goal ?? undefined), [level, goal]);
@@ -39,7 +47,7 @@ export default function ScorePlan() {
   if (error || !data) return <ErrorState message={error ?? 'Could not load your score plan.'} onRetry={reload} />;
 
   const plan = data.plan;
-  const pick = (next: Level) => {
+  const pick = (next: Contest) => {
     setLevel(next);
     setGoal(null);
   };
@@ -49,7 +57,7 @@ export default function ScorePlan() {
       <PageHeader kicker={`${plan.level} · goal ${plan.goal}`} title="Score Plan"
                   actions={<Link className="am-btn am-btn-primary" to="/mock-contests">Sit a mock</Link>}>
         <p>
-          How to sit the paper: which problems are your points, which to work, and where a blank beats a guess.
+          What to do on contest day, and what to fix first.
         </p>
       </PageHeader>
 
@@ -71,7 +79,7 @@ export default function ScorePlan() {
         </div>
       </div>
 
-      {plan.ready ? <Ready plan={plan} /> : (
+      {plan.ready ? data.strategy && <StrategyCard strategy={data.strategy} /> : (
         <section className="am-card" style={{ marginBottom: 16 }}>
           <Empty title="Answer a few problems first">
             The plan is drawn from your level, and that takes {plan.needed} answers (you have {plan.answered}).
@@ -81,13 +89,38 @@ export default function ScorePlan() {
         </section>
       )}
 
-      <div className="am-grid am-grid-2 am-sp-pair" style={{ marginBottom: 16 }}>
-        <Arithmetic plan={plan} />
-        <Rules plan={plan} sittings={data.sittings} />
-      </div>
+      <Fold title="Why should I do it?" hint="Your score, your mistakes, and your chance on each question"
+            open={!plan.ready}>
+        {plan.ready && <Projection plan={plan} />}
+        {data.execution && <ExecutionCard found={data.execution} onSaved={reload} />}
+        {data.confidence && <ConfidenceCard found={data.confidence} />}
+        {plan.ready && <Paper plan={plan} />}
+        <div className="am-grid am-grid-2 am-sp-pair">
+          <Arithmetic plan={plan} />
+          <Rules plan={plan} sittings={data.sittings} />
+        </div>
+      </Fold>
 
-      <Sittings data={data} />
+      <Fold title="Show me the details" hint="Topics, subjects, each mock, and how your score is worked out">
+        {(plan.topics?.length ?? 0) > 0 && <TopicLadder plan={plan} />}
+        {(plan.subjects?.length ?? 0) > 0 && <SubjectGrid plan={plan} />}
+        <Sittings data={data} />
+        {plan.ready && <Model plan={plan} />}
+      </Fold>
     </div>
+  );
+}
+
+/** A level of the page, put away until it is asked for. */
+function Fold({ title, hint, open = false, children }: { title: string; hint: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="am-st-fold" open={open || undefined}>
+      <summary>
+        <span className="am-st-fold-title">{title}</span>
+        <span className="am-muted am-st-fold-hint">{hint}</span>
+      </summary>
+      <div className="am-st-fold-body">{children}</div>
+    </details>
   );
 }
 
@@ -99,72 +132,81 @@ function goalsFor(plan: Plan, mine: number) {
   return out.sort((a, b) => a - b);
 }
 
-function Ready({ plan }: { plan: Plan }) {
-  const aime = plan.level === 'AIME';
-  const positions = plan.positions ?? [];
-  const stretches = plan.stretches ?? [];
+/** What the plan scores, and its chance of the goal. */
+function Projection({ plan }: { plan: Plan }) {
   const fromSittings = plan.source === 'sittings';
   return (
-    <>
-      <section className="am-card am-sp-lead" style={{ marginBottom: 16 }}>
-        <p className="am-sp-headline">{plan.headline}</p>
-        <p className="am-muted am-sp-source">
-          {fromSittings
-            ? `Drawn at the level your ${plan.sittings === 1 ? 'timed sitting' : `${plan.sittings} timed sittings`} showed: ${plan.theta} on the 1–12 scale.`
-            : `Drawn at your practice level, ${plan.theta} on the 1–12 scale. A timed mock draws it at the level you show under the clock, and adds what it scores.`}
-          {fromSittings && plan.reading && ` ${readingText(plan.reading)}`}
-        </p>
-        {fromSittings && plan.expected != null && (
-          <dl className="am-sp-stats">
-            <div><dt>Following the plan</dt><dd>≈ {plan.expected}</dd></div>
-            {plan.range && <div><dt>Likely</dt><dd>{plan.range[0]}–{plan.range[1]}</dd></div>}
-            <div><dt>Chance of {plan.goal}</dt><dd>{Math.round((plan.chance ?? 0) * 100)}%</dd></div>
-            {!aime && plan.answer_all != null && (
-              <div><dt>Answering everything</dt><dd>≈ {plan.answer_all}</dd></div>
-            )}
-          </dl>
-        )}
-        {fromSittings && plan.spread && plan.range && (
-          <p className="am-muted am-sp-why">{spreadText(plan, plan.spread)}</p>
-        )}
-      </section>
+    <section className="am-card am-sp-lead">
+      <div className="am-card-head"><h2>Your score</h2></div>
+      <p className="am-sp-headline">{plan.headline}</p>
+      {fromSittings && plan.expected != null && (
+        <dl className="am-sp-stats">
+          <div><dt>Following the plan</dt><dd>≈ {plan.expected}</dd></div>
+          {plan.range && <div><dt>Likely</dt><dd>{plan.range[0]}–{plan.range[1]}</dd></div>}
+          <div><dt>Chance of {plan.goal}</dt><dd>{Math.round((plan.chance ?? 0) * 100)}%</dd></div>
+          {plan.level !== 'AIME' && plan.answer_all != null && (
+            <div><dt>Answering everything</dt><dd>≈ {plan.answer_all}</dd></div>
+          )}
+        </dl>
+      )}
+    </section>
+  );
+}
 
-      {(plan.topics?.length ?? 0) > 0 && <TopicLadder plan={plan} />}
-      {(plan.subjects?.length ?? 0) > 0 && <SubjectGrid plan={plan} />}
+/** How the score and the level behind the plan are worked out. */
+function Model({ plan }: { plan: Plan }) {
+  const fromSittings = plan.source === 'sittings';
+  return (
+    <section className="am-card">
+      <div className="am-card-head"><h2>How this is worked out</h2></div>
+      <p className="am-muted am-sp-source">
+        {fromSittings
+          ? `Drawn at the level your ${plan.sittings === 1 ? 'timed sitting' : `${plan.sittings} timed sittings`} showed: ${plan.theta} on the 1–12 scale.`
+          : `Drawn at your practice level, ${plan.theta} on the 1–12 scale. A timed mock draws it at the level you show under the clock, and adds what it scores.`}
+        {fromSittings && plan.reading && ` ${readingText(plan.reading)}`}
+      </p>
+      {fromSittings && plan.spread && plan.range && (
+        <p className="am-muted am-sp-why">{spreadText(plan, plan.spread)}</p>
+      )}
+    </section>
+  );
+}
 
-      <section className="am-card" style={{ marginBottom: 16 }}>
-        <div className="am-card-head">
-          <h2>Your paper</h2>
-          <span className="am-muted" style={{ fontSize: 12 }}>Your chance on a typical problem at each number of the paper</span>
-        </div>
-        <PlanStrip positions={positions} aime={aime} />
-        <ul className="am-sp-stretches">
-          {stretches.map((s) => (
-            <li key={s.from} className={`is-${s.zone}`}>
-              <i className={`am-sp-dot is-${s.zone}`} aria-hidden="true" />
-              <div>
-                <p className="am-sp-stretch-head">
-                  <strong>{s.label}</strong>
-                  <span className="am-sp-span">{span(s.from, s.to)}</span>
-                </p>
-                <p className="am-sp-means">{s.means}</p>
-              </div>
-              <div className="am-sp-stretch-side">
-                <span>{s.low === s.high ? `${s.low}%` : `${s.low}–${s.high}%`}</span>
-                {s.zone !== 'skip' && <span className="am-muted">~{s.minutes} min</span>}
-              </div>
-            </li>
-          ))}
-        </ul>
-        <p className="am-muted am-sp-foot">
-          Planned: {plan.minutes} of {plan.limit} minutes,{' '}
-          {plan.pace_answers && plan.pace_answers >= 3
-            ? `at your own pace (from ${plan.pace_answers} timed answers).`
-            : 'at contest pace until you have more timed answers.'}
-          {' '}Expect about {plan.expected_right} right.
-        </p>
-      </section>
-    </>
+/** The paper, number by number: the chance on each and the minutes each stretch gets. */
+function Paper({ plan }: { plan: Plan }) {
+  return (
+    <section className="am-card">
+      <div className="am-card-head">
+        <h2>Your paper</h2>
+        <span className="am-muted" style={{ fontSize: 12 }}>Your chance on a typical problem at each number of the paper</span>
+      </div>
+      <PlanStrip positions={plan.positions ?? []} aime={plan.level === 'AIME'} />
+      <ul className="am-sp-stretches">
+        {(plan.stretches ?? []).map((s) => (
+          <li key={s.from} className={`is-${s.zone}`}>
+            <i className={`am-sp-dot is-${s.zone}`} aria-hidden="true" />
+            <div>
+              <p className="am-sp-stretch-head">
+                <strong>{s.label}</strong>
+                <span className="am-sp-span">{span(s.from, s.to)}</span>
+              </p>
+              <p className="am-sp-means">{s.means}</p>
+            </div>
+            <div className="am-sp-stretch-side">
+              <span>{s.low === s.high ? `${s.low}%` : `${s.low}–${s.high}%`}</span>
+              {s.zone !== 'skip' && <span className="am-muted">~{s.minutes} min</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="am-muted am-sp-foot">
+        Planned: {plan.minutes} of {plan.limit} minutes,{' '}
+        {plan.pace_answers && plan.pace_answers >= 3
+          ? `at your own pace (from ${plan.pace_answers} timed answers).`
+          : 'at contest pace until you have more timed answers.'}
+        {' '}Expect about {plan.expected_right} right.
+      </p>
+    </section>
   );
 }
 
@@ -208,7 +250,7 @@ function TopicLadder({ plan }: { plan: Plan }) {
     else rows.push({ to: t.work_to, topics: [t] });
   }
   return (
-    <section className="am-card" style={{ marginBottom: 16 }}>
+    <section className="am-card">
       <div className="am-card-head">
         <h2>How far to take each topic</h2>
         <span className="am-muted" style={{ fontSize: 12 }}>The last number worth working out, at your level in it</span>
@@ -247,7 +289,7 @@ function SubjectGrid({ plan }: { plan: Plan }) {
   const subjects = plan.subjects ?? [];
   const numbers = subjects[0]?.cells.map((c) => c.number) ?? [];
   return (
-    <section className="am-card" style={{ marginBottom: 16 }}>
+    <section className="am-card">
       <div className="am-card-head">
         <h2>By subject</h2>
         <span className="am-muted" style={{ fontSize: 12 }}>What to do with each number, by what the problem is about</span>

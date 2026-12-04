@@ -582,16 +582,36 @@ def mirror_schema(pg, lite, data=None):
     return created, tables, indexes
 
 
+def _grown(stored, check):
+    """Whether `check`'s list of allowed values is `stored`'s with more added.
+    Only a plain list of text values (`x IN ('a', 'b')`) is ever widened:
+    Postgres stores every other expression in its own wording."""
+    if not stored or not re.fullmatch(r"\s*\w+\s+IN\s*\(\s*'[^']*'(\s*,\s*'[^']*')*\s*\)\s*", check, re.IGNORECASE):
+        return False
+    values = lambda text: set(re.findall(r"'([^']*)'", text))
+    return values(stored) < values(check)
+
+
 def finish_schema(pg, tables, indexes):
     """Foreign keys, CHECKs and indexes — after any rows have been copied.
 
     Foreign keys and CHECKs are added NOT VALID: they hold for every write from
     now on, and do not refuse a copy of an old SQLite file that, with its keys
     switched off during `write_table`, picked up an orphan or two.
+
+    A CHECK that is there already is left alone, with one exception: a list of
+    allowed values that has grown (connection.REBUILT_TABLES does the same for
+    SQLite). Every value the old one names is still named by the new one, so no
+    row stops passing. It is swapped in one statement, so there is no moment
+    without it.
     """
     have = {name for (name,) in pg.execute(
         "SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace "
         "WHERE n.nspname = current_schema()").fetchall()}
+    stored = dict(pg.execute(
+        "SELECT conname, pg_get_constraintdef(c.oid) FROM pg_constraint c "
+        "JOIN pg_namespace n ON n.oid = c.connamespace "
+        "WHERE n.nspname = current_schema() AND c.contype = 'c'").fetchall())
     for table, spec in tables.items():
         for number, fk in enumerate(spec['fks']):
             name = '{}_fk_{}'.format(table, number)
@@ -607,6 +627,9 @@ def finish_schema(pg, tables, indexes):
         for number, check in enumerate(spec['checks']):
             name = '{}_check_{}'.format(table, number)
             if name in have:
+                if _grown(stored.get(name, ''), check):
+                    _try(pg, 'ALTER TABLE {0} DROP CONSTRAINT {1}, ADD CONSTRAINT {1} CHECK ({2}) NOT VALID'.format(
+                        _q(table), _q(name), check))
                 continue
             _try(pg, 'ALTER TABLE {} ADD CONSTRAINT {} CHECK ({}) NOT VALID'.format(
                 _q(table), _q(name), check))

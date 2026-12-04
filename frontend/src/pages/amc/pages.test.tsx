@@ -913,18 +913,18 @@ describe('A topic practice set', () => {
 
 describe('Why did you miss it?', () => {
   const CHOICES = [
-    { id: 'careless', label: 'Careless slip', means: 'I knew how, but slipped.' },
-    { id: 'method', label: 'Didn’t know the method', means: 'I didn’t see how to start.' },
-    { id: 'misread', label: 'Misread it', means: 'I answered a different question.' },
-    { id: 'time', label: 'Ran out of time', means: 'I could have got it with more time.' },
-    { id: 'guess', label: 'Guessed', means: 'I picked without working it out.' },
+    { id: 'careless', label: 'Calculation error', means: 'I knew how, but slipped.' },
+    { id: 'method', label: 'Couldn’t find the approach', means: 'I didn’t see how to start.' },
+    { id: 'misread', label: 'Misread question', means: 'I answered a different question.' },
+    { id: 'time', label: 'Time pressure', means: 'I could have got it with more time.' },
+    { id: 'guess', label: 'Incorrect guessing', means: 'I picked without working it out.' },
   ];
   const CARELESS = {
-    reason: 'careless', label: 'Careless slip', title: 'Win back the slip', body: 'A slip is the cheapest point there is.',
+    reason: 'careless', label: 'Calculation error', title: 'Win back the slip', body: 'A slip is the cheapest point there is.',
     idea: null, problems: [], action: { label: 'Accuracy drill: Circles', to: '/practice/circles?mode=accuracy' }, more: null,
   };
   const METHOD = {
-    reason: 'method', label: 'Didn’t know the method', title: 'Learn the idea, then use it twice',
+    reason: 'method', label: 'Couldn’t find the approach', title: 'Learn the idea, then use it twice',
     body: 'Read the worked solution below, then try two problems that use casework too.',
     idea: { technique: 'casework', name: 'Casework', text: 'Split into disjoint cases that cover everything, then add.' },
     problems: [{ id: 'step-10-05', short: 'S10·5', rating: 3, topic_name: 'Circles', source: 'Step Mock AMC 10 #5',
@@ -949,14 +949,14 @@ describe('Why did you miss it?', () => {
     expect(await screen.findByText('Why did you miss it?')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { pressed: false }).filter((b) => b.classList.contains('am-chip'))).toHaveLength(5);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Careless slip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calculation error' }));
     expect(await screen.findByText('Win back the slip')).toBeInTheDocument();
     expect(tag).toHaveBeenCalledWith('att-1', 'careless');
     expect(screen.getByRole('link', { name: 'Accuracy drill: Circles' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
 
     // Changed: the method gets its idea and problems that use it.
     fireEvent.click(screen.getByRole('button', { name: 'Change reason' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Didn’t know the method' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Couldn’t find the approach' }));
     expect(await screen.findByText('Learn the idea, then use it twice')).toBeInTheDocument();
     expect(tag).toHaveBeenLastCalledWith('att-1', 'method');
     expect(screen.getByText(/Split into disjoint cases/)).toBeInTheDocument();
@@ -987,7 +987,7 @@ describe('Why did you miss it?', () => {
     } as any);
     show('/problems/step-10-01', '/problems/:problemId', <Problem />);
     expect(await screen.findByText('Win back the slip')).toBeInTheDocument();
-    expect(screen.getByText(/Next step · Careless slip/)).toBeInTheDocument();
+    expect(screen.getByText(/Next step · Calculation error/)).toBeInTheDocument();
   });
 
   it('asks for each wrong answer and blank on a mock report, and counts the ones left', async () => {
@@ -1005,12 +1005,12 @@ describe('Why did you miss it?', () => {
     show(`/mocks/${mock.result.id}`, '/mocks/:mockId', <MockResult />);
     await settled(new RegExp(mock.contest.name));
     const missed = mock.rows.filter((r) => r.result !== 'correct').length;
-    expect(screen.getByText(`Say why for ${missed} of ${missed} misses: it shapes what you practice next`)).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ran out of time' })[0]!);
+    expect(screen.getByText(`${missed} of ${missed} mistakes still need an error type`)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Time pressure' })[0]!);
     await waitFor(() => expect(tag).toHaveBeenCalledWith(mock.result.id, wrong.number, 'time'));
     expect(await screen.findByRole('link', { name: 'Timed set: Circles →' })).toHaveAttribute('href', '/practice/circles?mode=timed');
     const left = missed - 1;
-    expect(screen.getByText(left ? `Say why for ${left} of ${missed} misses: it shapes what you practice next`
+    expect(screen.getByText(left ? `${left} of ${missed} mistakes still need an error type`
       : 'Every miss has a reason')).toBeInTheDocument();
   });
 
@@ -1019,17 +1019,17 @@ describe('Why did you miss it?', () => {
       ...analytics,
       misses: {
         total: 4, untagged: 2, window_days: 90, top: 'careless', choices: CHOICES,
-        headline: 'Your most common reason is careless slips: 3 of your last 4 tagged misses, mostly on #1–10.',
+        headline: 'Your most common reason is calculation errors: 3 of your last 4 tagged misses, mostly on #1–10.',
         reasons: [
-          { id: 'careless', label: 'Careless slip', phrase: 'careless slips', count: 3, share: 0.75, band: '#1–10',
+          { id: 'careless', label: 'Calculation error', phrase: 'calculation errors', count: 3, share: 0.75, band: '#1–10',
             topic: { id: 'circles', name: 'Circles' }, action: { label: 'Accuracy drill: Circles', to: '/practice/circles?mode=accuracy' } },
-          { id: 'time', label: 'Ran out of time', phrase: 'running out of time', count: 1, share: 0.25, band: null,
+          { id: 'time', label: 'Time pressure', phrase: 'running out of time', count: 1, share: 0.25, band: null,
             topic: null, action: null },
         ],
       },
     } as any);
     show('/analytics', '/analytics', <Analytics />);
-    expect(await screen.findByText(/Your most common reason is careless slips/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your most common reason is calculation errors/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Accuracy drill: Circles' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
     expect(screen.getByText(/2 misses from the last 30 days have no/)).toBeInTheDocument();
   });
@@ -1055,6 +1055,129 @@ describe('The placement check on the dashboard', () => {
     show('/dashboard', '/dashboard', <Dashboard />);
     await settled(new RegExp(dashboard.weakest[0]!.name));
     expect(screen.queryByText('Find your level')).not.toBeInTheDocument();
+  });
+});
+
+const ERRORS = [
+  { id: 'careless', label: 'Calculation error', means: '' },
+  { id: 'misread', label: 'Misread question', means: '' },
+];
+const MISS = (n: number, type: string | null = null) => ({
+  mock_id: 'm9', mock: 'Mock 9', at: '2026-11-01', number: n, problem_id: `p-${n}`, topic: 'angles', topic_name: 'Angles',
+  subject: 'geometry', result: 'wrong', zone: 'bank', expected: true, type,
+  type_label: type ? 'Calculation error' : null, choices: ERRORS, lost: 6,
+});
+const DECIDED = {
+  strategy: {
+    rows: [
+      { id: 'secure', name: 'Secure', questions: '1–12', strategy: 'Solve and double-check.', minutes: 20 },
+      { id: 'skip', name: 'Skip', questions: '13–25', strategy: 'Leave blank unless you can solve them.', minutes: null },
+    ],
+    position: { average: 93.6, estimate: 97.5, target: 120 },
+    opportunity: { kind: 'execution', text: 'Recovering points from questions you should already be getting right.', points: 48 },
+    action: { text: 'Review your mistakes on #4 and #7.', links: [{ label: '#4 Algebra', to: '/problems/p-4' }] },
+  },
+  execution: {
+    sittings: 3, mistakes: [MISS(4, 'careless'), ...[7, 2, 1, 3, 5, 6, 8, 9].map((n) => MISS(n))], lost: 54,
+    types: [{ id: 'careless', label: 'Calculation error', phrase: 'calculation errors', count: 1, lost: 6, numbers: [4] }],
+    unmarked: { count: 8, lost: 48 },
+    trends: [{ id: 'geometry', name: 'Geometry', before: 50, now: 72, change: 'up' }], focus: 'execution',
+    title: 'Your biggest weakness isn’t what you know.', body: 'It cost you 54 points.', summary: 'You lost 6 points.',
+    advice: [{ text: 'Spend more time checking your calculations.', to: '/practice/angles?mode=accuracy', label: 'Accuracy drill: Angles' }],
+  },
+  confidence: {
+    tagged: 12, needed: 10, ready: true, kind: 'over', headline: 'You are overconfident.', advice: 'Check each one.',
+    levels: [
+      { id: 'certain', label: 'Certain', count: 10, right: 6, accuracy: 60 },
+      { id: 'somewhat', label: 'Somewhat confident', count: 2, right: 1, accuracy: 50 },
+      { id: 'guessed', label: 'Guessed', count: 0, right: 0, accuracy: null },
+    ],
+    topics: [{ id: 'angles', name: 'Angles', count: 6, claimed: 90, right: 50, kind: 'over' }],
+    recheck: [{ id: 'p-1', short: '10A #1', topic_name: 'Angles' }],
+  },
+};
+
+describe('The score plan, decision first', () => {
+  const open = async () => {
+    vi.spyOn(amc, 'scorePlan').mockResolvedValue({ ...scoreplan, ...DECIDED } as any);
+    show('/score-plan', '/score-plan', <ScorePlan />);
+    await screen.findByRole('heading', { name: 'Your Exam Strategy' });
+  };
+
+  it('opens on the strategy, the three numbers, the opportunity and the next action', async () => {
+    await open();
+    const card = screen.getByRole('region', { name: 'Your Exam Strategy' });
+    expect(within(card).getByRole('row', { name: /Secure 1–12 Solve and double-check/ })).toBeInTheDocument();
+    for (const n of ['93.6', '97.5', '120']) expect(within(card).getByText(n)).toBeInTheDocument();
+    expect(within(card).getByText(/questions you should already be getting right/)).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '#4 Algebra' })).toHaveAttribute('href', '/problems/p-4');
+    expect(card.closest('details')).toBeNull();
+  });
+
+  it('puts why and the details away until they are asked for, and loses nothing', async () => {
+    await open();
+    const folds = [...document.querySelectorAll('details.am-st-fold')] as HTMLDetailsElement[];
+    expect(folds.map((f) => f.querySelector('.am-st-fold-title')!.textContent))
+      .toEqual(['Why should I do it?', 'Show me the details']);
+    expect(folds.every((f) => !f.open)).toBe(true);
+    const [why, details] = folds;
+    for (const h of ['Your score', 'Execution Analysis', 'Confidence', 'Your paper', 'What 100 takes', 'On the day']) {
+      expect(within(why!).getByText(h)).toBeInTheDocument();
+    }
+    for (const h of ['Your sittings against the plan', 'How this is worked out']) {
+      expect(within(details!).getByText(h)).toBeInTheDocument();
+    }
+  });
+
+  it('lists each mistake with its topic, error type and lost points, and saves a type given there', async () => {
+    const save = vi.spyOn(amc, 'mockMissReason').mockResolvedValue({ success: true, reason: 'misread', step: null } as any);
+    await open();
+    document.querySelectorAll('details').forEach((d) => { d.open = true; });
+    expect(screen.getByLabelText('Error type for #4, Mock 9')).toHaveValue('careless');
+    expect(screen.queryByLabelText('Error type for #9, Mock 9')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 9' }));
+    expect(screen.getByLabelText('Error type for #9, Mock 9')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Error type for #7, Mock 9'), { target: { value: 'misread' } });
+    await waitFor(() => expect(save).toHaveBeenCalledWith('m9', 7, 'misread'));
+    // The page is read again, so the totals and the advice keep up.
+    await waitFor(() => expect(amc.scorePlan).toHaveBeenCalledTimes(2));
+  });
+
+  it('puts an error type back, and says so, when it could not be saved', async () => {
+    vi.spyOn(amc, 'mockMissReason').mockResolvedValue({ success: false, message: 'No such mock.' } as any);
+    await open();
+    document.querySelectorAll('details').forEach((d) => { d.open = true; });
+    const pick = screen.getByLabelText('Error type for #7, Mock 9');
+    fireEvent.change(pick, { target: { value: 'misread' } });
+    expect(await screen.findByText('No such mock.')).toBeInTheDocument();
+    expect(pick).toHaveValue('');
+  });
+
+  it('compares confidence with results', async () => {
+    await open();
+    document.querySelectorAll('details').forEach((d) => { d.open = true; });
+    expect(screen.getByText('You are overconfident.')).toBeInTheDocument();
+    expect(screen.getByText('6 of 10 right')).toBeInTheDocument();
+    expect(screen.getByText('Too confident')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '10A #1 · Angles' })).toHaveAttribute('href', '/problems/p-1');
+  });
+});
+
+describe('Saying how sure you are', () => {
+  it('is optional, asked once there is an answer, and sent with it', async () => {
+    const send = vi.spyOn(amc, 'attempt').mockResolvedValue({ success: false, message: 'x' } as any);
+    vi.spyOn(amc, 'problem').mockResolvedValue({
+      ...problem, success: true, attempts: [], miss: null, confidence_nudge: 'Check this one again first.',
+    } as any);
+    show('/problems/step-10-01', '/problems/:problemId', <Problem />);
+    await screen.findByRole('button', { name: 'Check answer' });
+    expect(screen.queryByText(/How sure are you/)).not.toBeInTheDocument();
+    fireEvent.click(document.querySelectorAll('.am-choice')[0]!);
+    expect(screen.queryByText('Check this one again first.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Certain' }));
+    expect(screen.getByText('Check this one again first.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
+    await waitFor(() => expect(send.mock.calls[0]![5]).toBe('certain'));
   });
 });
 

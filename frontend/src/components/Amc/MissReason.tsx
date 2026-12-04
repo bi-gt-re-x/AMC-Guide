@@ -2,10 +2,11 @@
  * "Why did you miss it?" — asked after a wrong answer, and on a mock report
  * for each wrong answer and blank (backend/amc/misses.py).
  *
- * One tap from five reasons. The reason decides the next step, shown in
- * place of the question: an accuracy drill for a careless slip, the idea and
- * two problems that use it for a method not known yet, wordier problems for a
- * misreading, a timed set for running out of time, a learn set for a guess.
+ * One tap from six reasons. The reason decides the next step, shown in
+ * place of the question: an accuracy drill for a calculation error, the idea and
+ * two problems that use it for an approach not found, wordier problems for a
+ * misreading, a timed set for time pressure, a learn set for a guess or an idea
+ * that was wrong.
  * The reason can be changed or taken back. Over time the reasons make the
  * profile on Analytics.
  *

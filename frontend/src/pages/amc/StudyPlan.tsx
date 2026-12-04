@@ -11,6 +11,8 @@
  * day or a study day, filled up, given one set more or one fewer, made the
  * day of a mock, or put back to what the plan dealt
  * (POST /api/amc/plan/day/edit; backend/amc/engine.py week_days applies it).
+ * The page opens with Your Exam Strategy (`Strategy`), the same card as the
+ * Score Plan page's, for this plan's contest and goal.
  * This week's sets can be dragged to another place or day (`ThisWeek`;
  * POST /api/amc/plan/day/move; backend/amc/engine.py arrange applies it).
  */
@@ -40,6 +42,7 @@ import {
   type SubjectStrength,
   type TodayItem,
 } from '@/services/amc';
+import { StrategyCard } from '@/components/Amc/ExamStrategy';
 import { MixBar, ModeTag, PrioritiesCard, WeaknessKinds } from '@/components/Amc/Study';
 import { ConsistencyStrip, isRestDay, TodayList } from './Dashboard';
 import { activePracticeSet, isActiveSetLink, type PracticeSetState } from './practiceSetStore';
@@ -53,6 +56,13 @@ const EXPERIENCE: { key: NonNullable<PlanDetails['experience']>; label: string }
   { key: 'taken', label: 'Taken it before' },
   { key: 'qualified', label: 'Made the AIME before' },
 ];
+
+/** What to do on contest day, above the plan for getting there. Nothing until
+ *  there are enough answers to draw it from; the rest of the page never waits. */
+function Strategy({ level, goal }: { level: Level; goal: number }) {
+  const { data } = useApi(() => amc.scorePlan(level, goal), [level, goal]);
+  return data?.strategy ? <StrategyCard strategy={data.strategy} more /> : null;
+}
 
 /** Topic chips that toggle membership of a list. */
 function TopicPicker({
@@ -1320,6 +1330,8 @@ export default function StudyPlan() {
           </button>
         </section>
       )}
+
+      <Strategy level={plan.target} goal={plan.goal_score} />
 
       {current?.days?.length ? <div style={{ marginBottom: 16 }}><ThisWeek w={current} total={weeks.length} onMove={moveBlock} /></div> : null}
 

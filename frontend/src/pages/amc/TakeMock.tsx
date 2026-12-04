@@ -27,12 +27,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useNotice, ErrorState, Loading } from '@/components';
 import { MathText } from '@/components/Amc/MathText';
 import { AnswerInput, DiagramNote, clock, useWindowActive, windowActive } from '@/components/Amc/bits';
+import { ConfidencePick } from '@/components/Amc/ConfidencePick';
 import { CoverPlan } from '@/components/Amc/ScorePlan';
 import { useApi, useDocumentTitle } from '@/hooks';
-import { amc, announceAmcChanged, type SittingState } from '@/services/amc';
+import { amc, announceAmcChanged, type ConfidenceId, type SittingState } from '@/services/amc';
 import '@/styles/amc.css';
 
-type Sitting = Pick<SittingState, 'used' | 'answers' | 'flags'>;
+type Sitting = Pick<SittingState, 'used' | 'answers' | 'flags' | 'confidence'>;
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 /** How often the clock is saved while it runs. Answers and flags save at once. */
@@ -86,7 +87,7 @@ export default function TakeMock() {
   const persist = useCallback(() => {
     const s = latest.current;
     if (!s || submitted.current) return inFlight.current;
-    const body = { used: s.used, answers: s.answers, flags: s.flags };
+    const body = { used: s.used, answers: s.answers, flags: s.flags, confidence: s.confidence ?? {} };
     inFlight.current = inFlight.current
       .then(() => (submitted.current ? null : amc.saveSitting(contestId, body)))
       .then((reply) => { if (reply) setSaveError(!reply.success); }, () => setSaveError(true));
@@ -98,13 +99,13 @@ export default function TakeMock() {
     const saved = data.sitting ?? null;
     const legacy = takeLegacySitting(contestId);
     const start = saved ?? legacy;
-    setSitting(start ? { used: start.used, answers: start.answers, flags: start.flags } : null);
+    setSitting(start ? { used: start.used, answers: start.answers, flags: start.flags, confidence: start.confidence ?? {} } : null);
     setHydratedFor(contestId);
     if (!saved && legacy) void amc.saveSitting(contestId, legacy).catch(() => setSaveError(true));
   }, [contestId, data, hydratedFor]);
 
   // An answer or a flag is saved the moment it changes.
-  const answersKey = sitting ? JSON.stringify([sitting.answers, sitting.flags]) : '';
+  const answersKey = sitting ? JSON.stringify([sitting.answers, sitting.flags, sitting.confidence ?? {}]) : '';
   useEffect(() => {
     if (answersKey && hydratedFor === contestId) void persist();
   }, [answersKey, contestId, hydratedFor, persist]);
@@ -157,7 +158,7 @@ export default function TakeMock() {
     setMessage('');
     try {
       await inFlight.current;
-      const reply = await amc.submit(contestId, sitting.answers, Math.min(elapsed, minutes * 60));
+      const reply = await amc.submit(contestId, sitting.answers, Math.min(elapsed, minutes * 60), sitting.confidence ?? {});
       if (reply.success) {
         await dropGuard();
         announceAmcChanged();
@@ -184,7 +185,22 @@ export default function TakeMock() {
   }, [data, sitting, left, submit]);
 
   const setAnswerFor = useCallback((n: number, value: string) => {
-    setSitting((s) => (s ? { ...s, answers: { ...s.answers, [String(n)]: value } } : s));
+    setSitting((s) => {
+      if (!s) return s;
+      // A changed answer is a new one: how sure they were of the last says nothing about it.
+      const confidence = { ...s.confidence };
+      if (s.answers[String(n)] !== value) delete confidence[String(n)];
+      return { ...s, answers: { ...s.answers, [String(n)]: value }, confidence };
+    });
+  }, []);
+  const setSureFor = useCallback((n: number, value: ConfidenceId | '') => {
+    setSitting((s) => {
+      if (!s) return s;
+      const confidence = { ...s.confidence };
+      if (value) confidence[String(n)] = value;
+      else delete confidence[String(n)];
+      return { ...s, confidence };
+    });
   }, []);
 
   // Leaving mid-sitting asks first and says the sitting is kept. Going on
@@ -314,7 +330,7 @@ export default function TakeMock() {
           {data.score_plan && <CoverPlan stretches={data.score_plan.stretches} goal={data.score_plan.goal} />}
           <div className="am-cover-actions">
             <button type="button" className="am-btn am-btn-primary am-cover-begin"
-                    onClick={() => setSitting({ used: 0, answers: {}, flags: [] })}>
+                    onClick={() => setSitting({ used: 0, answers: {}, flags: [], confidence: {} })}>
               Begin
             </button>
             <Link className="am-link" to={back}>Not now</Link>
@@ -332,11 +348,16 @@ export default function TakeMock() {
 
   const handIn = async () => {
     const blank = problems.length - answered;
+    // What to look at again first: the guesses (a blank pays more than one, off the AIME).
+    const guesses = Object.entries(sitting.confidence ?? {})
+      .filter(([n, v]) => v === 'guessed' && sitting.answers[n]).map(([n]) => `#${n}`);
+    const again = !guesses.length ? '' : ` You marked ${guesses.join(', ')} as guessed: ${aime
+      ? 'look again if you have time.' : 'leave a problem blank unless you ruled out two choices.'}`;
     const yes = await confirm({
       title: 'Hand in your paper?',
       body: blank
-        ? `${blank} problem${blank === 1 ? ' is' : 's are'} still blank. You can't change answers after this.`
-        : "Every problem is answered. You can't change answers after this.",
+        ? `${blank} problem${blank === 1 ? ' is' : 's are'} still blank. You can't change answers after this.${again}`
+        : `Every problem is answered. You can't change answers after this.${again}`,
       confirmLabel: 'Hand in',
       cancelLabel: 'Keep working',
     });
@@ -405,6 +426,9 @@ export default function TakeMock() {
               <MathText text={p.statement} as="p" className="am-statement" />
               {p.diagram && <DiagramNote diagram={p.diagram} href={p.aops_url} />}
               <AnswerInput choices={p.choices} value={sitting.answers[String(at)] ?? ''} onChange={(v) => setAnswerFor(at, v)} />
+              {sitting.answers[String(at)] && (
+                <ConfidencePick value={sitting.confidence?.[String(at)] ?? ''} onChange={(v) => setSureFor(at, v)} />
+              )}
             </>
           )}
           <div className="am-nav-row">

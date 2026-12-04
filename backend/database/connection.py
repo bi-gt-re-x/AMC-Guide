@@ -279,6 +279,10 @@ ADDED_COLUMNS = (
     ('amc_reviews', 'parked_level', 'REAL'),
     # The problems a set's Skip passed over, a JSON list (backend/amc/setreport.py).
     ('amc_set_runs', 'skipped', "TEXT DEFAULT '[]'"),
+    # How sure the student was of an answer, before it was checked, and of each
+    # answer in a sitting still in progress. See data/sql/amc.sql.
+    ('amc_attempts', 'confidence', "TEXT DEFAULT ''"),
+    ('amc_sittings', 'confidence', "TEXT DEFAULT '{}'"),
 )
 
 # Indexes on columns that ADDED_COLUMNS supplies. Their own list, applied after
@@ -1121,7 +1125,7 @@ ADDED_TABLES = ('''
         level       TEXT DEFAULT '',
         at          TEXT NOT NULL,
         PRIMARY KEY (user_id, ref, problem_id),
-        CHECK (reason IN ('careless', 'method', 'misread', 'time', 'guess')),
+        CHECK (reason IN ('concept', 'careless', 'misread', 'time', 'guess', 'method')),
         CHECK (source IN ('practice', 'review', 'mock'))
     )
 ''', '''
@@ -1237,6 +1241,32 @@ REBUILT_TABLES = (
         'indexes': ('''
             CREATE INDEX IF NOT EXISTS metric_snapshots_user_metric_idx
                 ON metric_snapshots (user_id, metric, date DESC)
+        ''',),
+    },
+    {
+        # The reasons a miss can have, before 'concept' (a conceptual
+        # misunderstanding) was one of them. On Postgres the same widening is
+        # `pg.finish_schema`'s.
+        'table': 'amc_miss_reasons',
+        'test': lambda ddl: "'concept'" in ddl,
+        'columns': ('user_id', 'ref', 'problem_id', 'reason', 'source', 'number', 'level', 'at'),
+        'create': '''
+            CREATE TABLE amc_miss_reasons (
+                user_id     TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+                ref         TEXT NOT NULL,
+                problem_id  TEXT NOT NULL,
+                reason      TEXT NOT NULL,
+                source      TEXT NOT NULL DEFAULT 'practice',
+                number      INTEGER NOT NULL DEFAULT 0,
+                level       TEXT DEFAULT '',
+                at          TEXT NOT NULL,
+                PRIMARY KEY (user_id, ref, problem_id),
+                CHECK (reason IN ('concept', 'careless', 'misread', 'time', 'guess', 'method')),
+                CHECK (source IN ('practice', 'review', 'mock'))
+            )
+        ''',
+        'indexes': ('''
+            CREATE INDEX IF NOT EXISTS amc_miss_reasons_user_idx ON amc_miss_reasons (user_id, at)
         ''',),
     },
 )

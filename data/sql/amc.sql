@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS amc_attempts (
     -- The set it was answered in (amc_set_runs.id), or '' for a problem
     -- answered on its own. What a set's report is read from.
     set_id      TEXT DEFAULT '',
+    -- How sure the student said they were before it was checked: 'certain',
+    -- 'somewhat' or 'guessed', '' when they did not say (backend/amc/confidence.py).
+    confidence  TEXT DEFAULT '',
     CHECK (source IN ('practice', 'review', 'mock', 'reveal'))
 );
 
@@ -70,7 +73,7 @@ CREATE TABLE IF NOT EXISTS amc_miss_reasons (
     level       TEXT DEFAULT '',
     at          TEXT NOT NULL,
     PRIMARY KEY (user_id, ref, problem_id),
-    CHECK (reason IN ('careless', 'method', 'misread', 'time', 'guess')),
+    CHECK (reason IN ('concept', 'careless', 'misread', 'time', 'guess', 'method')),
     CHECK (source IN ('practice', 'review', 'mock'))
 );
 
@@ -294,7 +297,8 @@ CREATE INDEX IF NOT EXISTS amc_posts_created_idx ON amc_posts (created_at);
 -- answers and flags so far and the seconds of contest time used. One per
 -- account and contest; handing it in or leaving it deletes the row. Kept on
 -- the account rather than in the browser so a sitting resumes on any device.
--- `answers` is JSON {"1": "C", ...}, `flags` a JSON list of problem numbers.
+-- `answers` is JSON {"1": "C", ...}, `flags` a JSON list of problem numbers,
+-- `confidence` JSON {"1": "certain", ...} for the answers marked with one.
 CREATE TABLE IF NOT EXISTS amc_sittings (
     user_id     TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
     contest_id  TEXT NOT NULL,
@@ -303,6 +307,7 @@ CREATE TABLE IF NOT EXISTS amc_sittings (
     flags       TEXT NOT NULL DEFAULT '[]',
     started_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL,
+    confidence  TEXT DEFAULT '{}',
     PRIMARY KEY (user_id, contest_id)
 );
 

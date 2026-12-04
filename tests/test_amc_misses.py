@@ -160,7 +160,7 @@ def test_the_profile_names_the_most_common_reason_and_where_on_the_paper(client,
     assert body['total'] == 4 and body['untagged'] == 1 and body['top'] == 'careless'
     careless = body['reasons'][0]
     assert careless['count'] == 3 and careless['band'] == '#1–10' and careless['action']['to'].endswith('mode=accuracy')
-    assert body['headline'] == 'Your most common reason is careless slips: 3 of your last 4 tagged misses, mostly on #1–10.'
+    assert body['headline'] == 'Your most common reason is calculation errors: 3 of your last 4 tagged misses, mostly on #1–10.'
     assert [r['id'] for r in body['reasons']] == ['careless', 'time']
 
 
@@ -169,8 +169,8 @@ def test_a_tie_names_no_leader(client, today):
         _tag(client, _miss(client, pid)['attempt_id'], reason)
     body = client.get('/api/amc/analytics').json()['misses']
     assert body['top'] is None
-    assert body['headline'] == ('No one reason leads yet: careless slips, not knowing the method and running out '
-                                'of time are level at 1 each.')
+    assert body['headline'] == ('No one reason leads yet: calculation errors, time pressure and not finding the '
+                                'approach are level at 1 each.')
 
 
 def test_with_too_few_reasons_there_is_no_pattern_yet(client, today):

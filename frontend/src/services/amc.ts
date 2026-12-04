@@ -806,6 +806,8 @@ export interface ProblemDetail {
   }[];
   /** The last answer, when it was a miss: why and what next. */
   miss?: MissState | null;
+  /** Shown as an answer is marked Certain, where Certain has often been wrong. */
+  confidence_nudge?: string | null;
   review: ReviewItem | null;
   /** Whether it is out of reach of the account's level for now. */
   reach: Reach;
@@ -847,7 +849,10 @@ export interface PlacementState {
 }
 
 /** Why a miss happened (backend/amc/misses.py). */
-export type MissReasonId = 'careless' | 'method' | 'misread' | 'time' | 'guess';
+export type MissReasonId = 'concept' | 'careless' | 'misread' | 'time' | 'guess' | 'method';
+
+/** How sure an answer is, said before it is checked (backend/amc/confidence.py). */
+export type ConfidenceId = 'certain' | 'somewhat' | 'guessed';
 
 export interface MissChoice { id: MissReasonId; label: string; means: string }
 
@@ -1151,6 +1156,8 @@ export interface SittingState {
   used: number;
   answers: Record<string, string>;
   flags: number[];
+  /** How sure each answer is, for the ones marked. */
+  confidence?: Record<string, ConfidenceId>;
   started_at?: string;
   updated_at?: string;
 }
@@ -1295,6 +1302,68 @@ export interface ScorePlanPayload {
   default_goal: number;
   plan: ScorePlan;
   sittings: (MockBrief & { review: PlanReview })[];
+  /** What to do, in a glance; null before there is a plan. */
+  strategy?: ExamStrategy | null;
+  execution?: ExecutionAnalysis | null;
+  confidence?: ConfidenceAnalysis | null;
+}
+
+/** The exam strategy (backend/amc/execution.py `strategy`). */
+export interface ExamStrategy {
+  rows: { id: 'secure' | 'solve' | 'selective' | 'skip'; name: string; questions: string; strategy: string; minutes: number | null }[];
+  position: { average: number | null; estimate: number | null; target: number };
+  opportunity: { kind: 'sit' | 'execution' | 'guessing' | 'learn' | 'grow'; text: string; points: number | null };
+  action: { text: string; links: { label: string; to: string; title?: string }[] };
+}
+
+/** One problem missed in a recent timed sitting. */
+export interface ExecutionMistake {
+  mock_id: string;
+  mock: string;
+  at: string;
+  number: number;
+  problem_id: string;
+  topic: string;
+  topic_name: string;
+  subject: CategoryId;
+  result: 'wrong' | 'blank';
+  zone: PlanZone | null;
+  /** One the plan counted on. */
+  expected: boolean;
+  /** The kind of error the student said it was; null until they say. */
+  type: MissReasonId | null;
+  type_label: string | null;
+  choices: MissChoice[];
+  lost: number;
+}
+
+/** What keeps going wrong in the recent sittings (backend/amc/execution.py `analysis`). */
+export interface ExecutionAnalysis {
+  sittings: number;
+  mistakes: ExecutionMistake[];
+  types: { id: MissReasonId; label: string; phrase: string; count: number; lost: number; numbers: number[] }[];
+  lost: number;
+  unmarked: { count: number; lost: number };
+  trends: { id: CategoryId; name: string; before: number; now: number; change: 'up' | 'down' | 'same' }[];
+  /** Where the most points are to be won back; the strategy's opportunity says the same. */
+  focus: 'execution' | 'guessing' | 'learn' | null;
+  title: string | null;
+  body: string | null;
+  summary: string | null;
+  advice: { text: string; to: string | null; label: string | null }[];
+}
+
+/** How sure they said they were against how often they were right (backend/amc/confidence.py). */
+export interface ConfidenceAnalysis {
+  tagged: number;
+  needed: number;
+  ready: boolean;
+  kind: 'over' | 'under' | 'steady' | null;
+  headline: string | null;
+  advice: string | null;
+  levels: { id: ConfidenceId; label: string; count: number; right: number; accuracy: number | null }[];
+  topics: { id: string; name: string; count: number; claimed: number; right: number; kind: 'over' | 'under' }[];
+  recheck: { id: string; short: string; topic_name: string }[];
 }
 
 export interface MockResult {
@@ -1572,8 +1641,10 @@ export const amc = {
    */
   problem: (id: string, walk: Record<string, string> = {}) =>
     get<ProblemDetail>(`/api/amc/problems/${encodeURIComponent(id)}`, walk),
-  attempt: (id: string, answer: string, seconds: number, source: 'practice' | 'review' = 'practice', setId = '') =>
-    post<AttemptReply>(`/api/amc/problems/${encodeURIComponent(id)}/attempt`, { answer, seconds, source, set_id: setId }),
+  attempt: (id: string, answer: string, seconds: number, source: 'practice' | 'review' = 'practice', setId = '',
+            confidence: ConfidenceId | '' = '') =>
+    post<AttemptReply>(`/api/amc/problems/${encodeURIComponent(id)}/attempt`,
+      { answer, seconds, source, set_id: setId, ...(confidence ? { confidence } : {}) }),
   placement: () => get<{ placement: PlacementState | null; offer: boolean; size: number }>('/api/amc/placement'),
   startPlacement: (level: Level) => post<{ placement: PlacementState }>('/api/amc/placement/start', { level }),
   /** Answer the problem dealt ('' for "Not sure"); replies with the next, or the result. */
@@ -1653,9 +1724,9 @@ export const amc = {
   contests: () => get<ContestList>('/api/amc/contests'),
   contest: (id: string) => get<ContestDetail>(`/api/amc/contests/${encodeURIComponent(id)}`),
   contestKey: (id: string) => get<{ key: KeyRow[]; written: number }>(`/api/amc/contests/${encodeURIComponent(id)}/key`),
-  submit: (id: string, answers: Record<string, string>, seconds: number) =>
-    post<{ id: string }>(`/api/amc/contests/${encodeURIComponent(id)}/submit`, { answers, seconds }),
-  saveSitting: (id: string, sitting: Pick<SittingState, 'used' | 'answers' | 'flags'>) =>
+  submit: (id: string, answers: Record<string, string>, seconds: number, confidence: Record<string, ConfidenceId> = {}) =>
+    post<{ id: string }>(`/api/amc/contests/${encodeURIComponent(id)}/submit`, { answers, seconds, confidence }),
+  saveSitting: (id: string, sitting: Pick<SittingState, 'used' | 'answers' | 'flags' | 'confidence'>) =>
     put<{ sitting: SittingState }>(`/api/amc/contests/${encodeURIComponent(id)}/sitting`, sitting),
   discardSitting: (id: string) => del<object>(`/api/amc/contests/${encodeURIComponent(id)}/sitting`),
   unlock: (id: string, on: boolean) =>

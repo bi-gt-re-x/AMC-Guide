@@ -2577,6 +2577,68 @@ a.am-take:hover { border-color: var(--am-sage); }
     .am-sp-controls { align-items: flex-start; }
 }
 
+/* Your Exam Strategy (components/Amc/ExamStrategy.tsx), and the two folds below
+   it on the Score Plan page (pages/amc/ScorePlan.tsx). */
+.am-st { margin-bottom: var(--space-4); }
+.am-st-table { font-size: 15px; }
+.am-table th.am-st-name { padding: 12px var(--space-2); border-top: 1px solid var(--am-line-soft); color: var(--am-ink); font-size: 15px; letter-spacing: 0; text-transform: none; white-space: nowrap; vertical-align: top; }
+.am-st-name > span { display: inline-flex; align-items: center; gap: 10px; }
+.am-st-table td { padding: 12px var(--space-2); color: var(--am-body); vertical-align: top; }
+.am-st-table td.am-st-questions { font-weight: 600; color: var(--am-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.am-st-facts { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: var(--space-5) var(--space-6); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--am-line); }
+.am-st-facts h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--am-muted); }
+.am-st-facts p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--am-ink); text-wrap: pretty; }
+.am-st-nums { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; }
+.am-st-nums dt { font-size: 12px; color: var(--am-muted); }
+.am-st-nums dd { margin: 2px 0 0; font-family: var(--am-serif); font-size: 26px; color: var(--am-ink); font-variant-numeric: tabular-nums; }
+.am-st-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.am-st-fold { margin-bottom: var(--space-3); }
+.am-st-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 4px; border-bottom: 1px solid var(--am-line); cursor: pointer; list-style: none; }
+.am-st-fold > summary::-webkit-details-marker { display: none; }
+.am-st-fold > summary::before { content: '+'; width: 14px; font-size: 18px; line-height: 1; color: var(--am-sage); }
+.am-st-fold[open] > summary::before { content: '−'; }
+.am-st-fold > summary:focus-visible { outline: 2px solid var(--am-sage); outline-offset: 2px; border-radius: 6px; }
+.am-st-fold-title { font-family: var(--am-serif); font-size: 20px; color: var(--am-ink); }
+.am-st-fold-hint { font-size: 13px; }
+.am-st-fold-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 0 8px; }
+/* Execution analysis and confidence (components/Amc/Execution.tsx). */
+.am-ex-sub { font-size: 12px; }
+.am-ex-none { margin: 0; font-size: 14px; }
+.am-ex-title { margin: 0; font-family: var(--am-serif); font-size: 20px; line-height: 1.4; color: var(--am-ink); text-wrap: pretty; }
+.am-ex-body { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: var(--am-body); max-width: 72ch; }
+.am-ex-h { margin: 20px 0 8px; font-size: 14px; font-weight: 600; color: var(--am-ink); }
+.am-ex-advice { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; color: var(--am-body); }
+.am-ex-trends { list-style: none; margin: 12px 0 0; padding: 0; display: grid; font-size: 14px; }
+.am-ex-h + .am-ex-trends { margin-top: 0; }
+.am-ex-trends li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--am-line-soft); font-variant-numeric: tabular-nums; }
+.am-ex-trends strong { font-weight: 600; color: var(--am-ink); }
+.am-ex-change.is-up { color: var(--am-good); }
+.am-ex-change.is-down { color: var(--am-bad); }
+.am-ex-change.is-same { color: var(--am-muted); }
+.am-ex-foot { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--am-muted); }
+.am-ex-table td { vertical-align: middle; }
+.am-ex-table th.num { text-align: right; }
+.am-ex-mock { display: block; font-size: 12px; color: var(--am-muted); }
+.am-ex-select { min-height: 34px; padding: 4px 8px; font-size: 13px; max-width: 220px; }
+.am-ex-select.is-empty { color: var(--am-muted); }
+.am-ex-all { margin-top: 12px; }
+/* How sure are you? (components/Amc/ConfidencePick.tsx) */
+.am-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 0; }
+.am-sure-ask { font-size: 13px; color: var(--am-body); }
+.am-sure-nudge { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.5; color: var(--am-ink); }
+@media (max-width: 860px) { .am-st-facts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+    .am-st-table, .am-table th.am-st-name { font-size: 14px; }
+    /* A phone stacks each row: the priority and its questions, the strategy below. */
+    .am-st-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .am-st-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--am-line-soft); }
+    .am-st-table th, .am-st-table td { display: block; padding: 0; border: 0; }
+    .am-table th.am-st-name { padding: 0; border: 0; }
+    .am-st-table td:last-child { grid-column: 1 / -1; margin-top: 4px; }
+    .am-ex-select { max-width: 150px; }
+    .am-st-nums { justify-content: space-between; }
+}
+
 /* Position drills at the top of Topics (pages/amc/Topics.tsx Drills): four
    cards, one a stretch of the paper, each with its clock at the student's pace. */
 .am-drills { margin-bottom: var(--space-6); }

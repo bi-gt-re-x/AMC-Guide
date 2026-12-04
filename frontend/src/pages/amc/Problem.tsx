@@ -19,6 +19,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useNotice, ErrorState, Loading } from '@/components';
 import { AIHelp } from '@/components/Amc/AIHelp';
 import { MathText } from '@/components/Amc/MathText';
+import { ConfidencePick } from '@/components/Amc/ConfidencePick';
 import { MissReason } from '@/components/Amc/MissReason';
 import {
   AnswerInput,
@@ -37,7 +38,7 @@ import { useApi, useDocumentTitle, usePageSwap } from '@/hooks';
 import { useAmcSummary } from '@/hooks/useAmcSummary';
 import { SettingsContext } from '@/context/contexts';
 import {
-  amc, announceAmcChanged, holdReturn, shortDate, type AttemptReply, type MissState, type Problem as ProblemData,
+  amc, announceAmcChanged, holdReturn, shortDate, type AttemptReply, type ConfidenceId, type MissState, type Problem as ProblemData,
 } from '@/services/amc';
 import { activePracticeSet, practiceSetHome, readPracticeSet, updatePracticeSet } from './practiceSetStore';
 import { readWeakRun, readWeakSet, setWeakRun } from './weakSet';
@@ -144,6 +145,8 @@ export default function Problem() {
   useDocumentTitle(data ? data.problem.sources[0] ? `${data.problem.sources[0].name} #${data.problem.sources[0].number}` : 'Problem' : 'Problem');
 
   const [answer, setAnswer] = useState('');
+  // How sure they say they are, before it is checked (optional).
+  const [sure, setSure] = useState<ConfidenceId | ''>('');
   const [result, setResult] = useState<AttemptReply | null>(null);
   const [revealed, setRevealed] = useState<ProblemData | null>(null);
   const [busy, setBusy] = useState(false);
@@ -156,6 +159,7 @@ export default function Problem() {
   // it and not yet checked (kept through a refresh).
   useEffect(() => {
     setAnswer(draftKey ? readDraft(draftKey, problemId) : '');
+    setSure('');
     setResult(null);
     setRevealed(null);
     setMessage('');
@@ -277,7 +281,7 @@ export default function Problem() {
     setMessage('');
     try {
       const run = await setRun();
-      const reply = await amc.attempt(problemId, answer, seconds, reviewing ? 'review' : 'practice', run);
+      const reply = await amc.attempt(problemId, answer, seconds, reviewing ? 'review' : 'practice', run, sure);
       if (reply.success) {
         if (draftKey) writeDraft(draftKey, problemId, '');
         setResult({ ...reply, seconds });
@@ -534,6 +538,8 @@ export default function Problem() {
               autoFocus
             />
 
+            {!locked && answer && <ConfidencePick value={sure} onChange={setSure} nudge={data.confidence_nudge} />}
+
             {!locked && (
               <div className="am-answer-bar">
                 {setLeft !== null ? (
@@ -587,7 +593,7 @@ export default function Problem() {
               <div className={`am-verdict ${last.correct ? 'is-right' : 'is-wrong'}`}>
                 {last.correct ? 'You solved this.' : 'You missed this last time.'}
                 <span>
-                  <button type="button" className="am-btn am-btn-sm" onClick={() => setRetry(true)}>
+                  <button type="button" className="am-btn am-btn-sm" onClick={() => { setSure(''); setRetry(true); }}>
                     Try it again
                   </button>
                 </span>

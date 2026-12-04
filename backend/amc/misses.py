@@ -3,16 +3,21 @@
 A wrong answer on its own says little: a careless slip on a problem the
 student could do and a problem whose method they had never seen look the same
 in the history, and they want opposite training. So after a miss the student
-says which it was, from five reasons (`REASONS`), and each reason has its own
+says which it was, from six reasons (`REASONS`), and each reason has its own
 next step (`next_step`):
 
+    concept   a learn set in the topic and the idea behind the problem: what they
+              believed about it was wrong, so more practice alone repeats it
     careless  an accuracy drill in the topic: the slip, not the idea, is the gap
-    method    the technique's idea, the worked solution, then two problems that
-              use the same technique, near this one's rating and within reach
     misread   two wordier problems in the topic, where the question is easy to
               misread, and the habit of rereading what is asked
     time      a timed set in the topic: sprint problems and heavy ones
     guess     a learn set: no way in yet, so start easy, with worked solutions
+    method    the technique's idea, the worked solution, then two problems that
+              use the same technique, near this one's rating and within reach
+
+Where the points went by reason, over the timed sittings, is
+backend/amc/execution.py.
 
 Over time the reasons add up to a profile (`profile`): which reason comes up
 most, and on which stretch of the paper ("mostly careless slips, on #1-10").
@@ -28,11 +33,12 @@ from backend.amc import problems as pb
 
 #: (id, label on the button, what it means, phrase for "your most common reason is ...").
 REASONS = [
-    ('careless', 'Careless slip', 'I knew how, but slipped: arithmetic, a sign, the wrong letter.', 'careless slips'),
-    ('method', 'Didn’t know the method', 'I didn’t see how to start, or which idea to use.', 'not knowing the method'),
-    ('misread', 'Misread it', 'I answered a different question from the one asked.', 'misreading the question'),
-    ('time', 'Ran out of time', 'I could have got it with more time.', 'running out of time'),
-    ('guess', 'Guessed', 'I picked an answer without really working it out.', 'guessing'),
+    ('concept', 'Conceptual misunderstanding', 'I had the idea or the rule wrong.', 'conceptual misunderstandings'),
+    ('careless', 'Calculation error', 'I knew how, but slipped: arithmetic, a sign, the wrong letter.', 'calculation errors'),
+    ('misread', 'Misread question', 'I answered a different question from the one asked.', 'misreading the question'),
+    ('time', 'Time pressure', 'I could have got it with more time.', 'time pressure'),
+    ('guess', 'Incorrect guessing', 'I picked an answer without really working it out.', 'incorrect guessing'),
+    ('method', 'Couldn’t find the approach', 'I didn’t see how to start, or which idea to use.', 'not finding the approach'),
 ]
 IDS = [r[0] for r in REASONS]
 LABEL = {r[0]: r[1] for r in REASONS}
@@ -40,14 +46,14 @@ MEANS = {r[0]: r[2] for r in REASONS}
 PHRASE = {r[0]: r[3] for r in REASONS}
 #: What a blank in a sitting can be put down to: nothing was answered, so it
 #: was neither a slip, a misreading nor a guess.
-BLANK_REASONS = ('method', 'time')
+BLANK_REASONS = ('time', 'method')
 
 #: The weakness kind (backend/amc/planning.py KINDS) each reason is evidence of.
-KIND = {'careless': 'execution', 'misread': 'execution', 'method': 'conceptual', 'guess': 'conceptual',
+KIND = {'concept': 'conceptual', 'careless': 'execution', 'misread': 'execution', 'method': 'conceptual', 'guess': 'conceptual',
         'time': 'speed'}
 
 #: The practice set each reason leads to (backend/amc/practice.py MODES).
-MODE = {'careless': 'accuracy', 'time': 'timed', 'guess': 'learn'}
+MODE = {'concept': 'learn', 'careless': 'accuracy', 'time': 'timed', 'guess': 'learn'}
 
 #: How far back the profile reads, and the fewest reasons it says anything about.
 WINDOW_DAYS = 90
@@ -139,6 +145,14 @@ def next_step(reason, problem, hist, review_by_id, today):
             body='A slip is the cheapest point there is: you had the method. Before you check an answer, '
                  'redo the last line of arithmetic and make sure the letter you pick is the value you found.',
             action=practice('accuracy', 'Accuracy drill: {}'.format(topic['name'])))
+    elif reason == 'concept':
+        idea = catalog.TECHNIQUE_IDEA.get(tech)
+        step.update(
+            title='Fix the idea first',
+            body='Read the worked solution and find the exact line where your thinking went another way. '
+                 'Then do a learn set, which starts easy, so the right idea is the one that sticks.',
+            idea={'technique': tech, 'name': tech_name, 'text': idea} if idea else None,
+            action=practice('learn', 'Learn set: {}'.format(topic['name'])))
     elif reason == 'method':
         idea = catalog.TECHNIQUE_IDEA.get(tech)
         near = lambda q: abs(q['rating'] - (rating - 0.5))

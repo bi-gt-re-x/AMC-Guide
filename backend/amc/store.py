@@ -47,7 +47,7 @@ def attempts(user):
     """Every answer, oldest first, with the kind and mode of the set it was
     given in ('' for a problem answered on its own): a mixed set hides the
     topic and a timed one runs on a clock, which the analysis reads."""
-    rows = _read('SELECT a.id, a.problem_id, a.answer, a.correct, a.seconds, a.source, a.at, a.set_id, '
+    rows = _read('SELECT a.id, a.problem_id, a.answer, a.correct, a.seconds, a.source, a.at, a.set_id, a.confidence, '
                  'r.kind AS set_kind, r.mode AS set_mode, m.reason AS miss_reason '
                  'FROM amc_attempts a LEFT JOIN amc_set_runs r ON r.id = a.set_id AND r.user_id = a.user_id '
                  'LEFT JOIN amc_miss_reasons m ON m.user_id = a.user_id AND m.ref = a.id AND m.problem_id = a.problem_id '
@@ -57,6 +57,7 @@ def attempts(user):
         row['set_kind'] = row.get('set_kind') or ''
         row['set_mode'] = row.get('set_mode') or ''
         row['miss_reason'] = row.get('miss_reason') or ''
+        row['confidence'] = row.get('confidence') or ''
     return rows
 
 
@@ -71,13 +72,14 @@ def new_id():
     return uuid.uuid4().hex
 
 
-def attempt_rows(user, problem_id, answer, correct, seconds, source, set_id='', attempt_id=None):
+def attempt_rows(user, problem_id, answer, correct, seconds, source, set_id='', attempt_id=None,
+                 confidence=''):
     """The INSERT for one answer. Pass `attempt_id` (from `new_id`) to know the
     row's id before it is written."""
-    return ('INSERT INTO amc_attempts (id, user_id, problem_id, answer, correct, seconds, source, at, set_id) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    return ('INSERT INTO amc_attempts (id, user_id, problem_id, answer, correct, seconds, source, at, set_id, '
+            'confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             (attempt_id or uuid.uuid4().hex, user, problem_id, str(answer), 1 if correct else 0,
-             int(seconds or 0), source, _now(), set_id or ''))
+             int(seconds or 0), source, _now(), set_id or '', confidence or ''))
 
 
 # -- The placement check ---------------------------------------------------
@@ -456,33 +458,36 @@ def delete_plan(user):
 # -- Sittings in progress ---------------------------------------------------
 def sitting(user, contest_id):
     """The account's timed contest in progress on this paper, or None."""
-    rows = _read('SELECT used, answers, flags, started_at, updated_at FROM amc_sittings '
+    rows = _read('SELECT used, answers, flags, confidence, started_at, updated_at FROM amc_sittings '
                  'WHERE user_id = ? AND contest_id = ?', (user, contest_id))
     if not rows:
         return None
     row = rows[0]
     answers = _json(row.get('answers'), {})
     flags = _json(row.get('flags'), [])
+    sure = _json(row.get('confidence'), {})
     return {
         'used': float(row.get('used') or 0),
         'answers': {str(k): str(v) for k, v in answers.items()} if isinstance(answers, dict) else {},
         'flags': sorted({int(n) for n in flags if isinstance(n, int) or str(n).isdigit()})
         if isinstance(flags, list) else [],
+        'confidence': {str(k): str(v) for k, v in sure.items()} if isinstance(sure, dict) else {},
         'started_at': row.get('started_at') or '',
         'updated_at': row.get('updated_at') or '',
     }
 
 
-def save_sitting(user, contest_id, used, answers, flags):
+def save_sitting(user, contest_id, used, answers, flags, confidence=None):
     """Write the sitting as it stands, keeping when it was first started."""
     now = _now()
     existing = sitting(user, contest_id)
     started = existing['started_at'] if existing and existing['started_at'] else now
     _write([
         ('DELETE FROM amc_sittings WHERE user_id = ? AND contest_id = ?', (user, contest_id)),
-        ('INSERT INTO amc_sittings (user_id, contest_id, used, answers, flags, started_at, updated_at) '
-         'VALUES (?, ?, ?, ?, ?, ?, ?)',
-         (user, contest_id, max(0.0, float(used or 0)), json.dumps(answers), json.dumps(flags), started, now)),
+        ('INSERT INTO amc_sittings (user_id, contest_id, used, answers, flags, started_at, updated_at, '
+         'confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+         (user, contest_id, max(0.0, float(used or 0)), json.dumps(answers), json.dumps(flags), started, now,
+          json.dumps(confidence or {}))),
     ])
 
 

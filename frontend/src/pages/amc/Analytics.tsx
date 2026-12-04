@@ -311,9 +311,8 @@ function WhyYouMiss({ misses }: { misses?: MissProfile }) {
         </>
       ) : (
         <Empty title="No reasons yet">
-          After a wrong answer, pick why you missed it: a careless slip, a method you didn't know, a misreading,
-          running out of time, or a guess. Each one sends you to different practice, and after a few the pattern
-          shows here.
+          After a wrong answer, pick why you missed it, like a calculation error or a misread question.
+          Each reason gives you different practice. After a few, the pattern shows here.
         </Empty>
       )}
       {misses.untagged > 0 && (

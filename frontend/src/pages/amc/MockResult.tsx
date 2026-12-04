@@ -93,10 +93,16 @@ export default function MockResult() {
           <h2>Problem by problem</h2>
           {missed > 0 && (
             <span className="am-muted" style={{ fontSize: 12 }}>
-              {untold ? `Say why for ${untold} of ${missed} misses: it shapes what you practice next` : 'Every miss has a reason'}
+              {untold ? `${untold} of ${missed} mistakes still need an error type` : 'Every mistake has an error type'}
             </span>
           )}
         </div>
+        {untold > 0 && (
+          <p className="am-ex-foot">
+            Mark what went wrong on each mistake. Your <Link className="am-link" to="/score-plan">Score Plan</Link>{' '}
+            then shows which kind of error costs you the most points.
+          </p>
+        )}
         {rows.map((r) => (
           <div key={r.number} className="am-result-row">
             <span className="am-result-num">{r.number}</span>

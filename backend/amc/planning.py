@@ -358,7 +358,7 @@ def classify(level, theta, problems, topic_theta=None):
 
 #: How a weakness kind's evidence reads when it comes from the reasons given.
 TOLD = {'execution': 'you put {n} miss{s} down to a slip or misreading',
-        'conceptual': 'you said {n} miss{s} came from not knowing the method, or guessing',
+        'conceptual': 'you said {n} miss{s} came from a wrong idea, no approach, or a guess',
         'speed': 'you ran out of time on {n} miss{s}'}
 
 

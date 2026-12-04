@@ -68,7 +68,7 @@ describe('TakeMock sitting storage', () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Begin' }));
     expect(await screen.findByText('Andy rides north.')).toBeInTheDocument();
-    await waitFor(() => expect(save).toHaveBeenCalledWith('step-mock-10', { used: 0, answers: {}, flags: [] }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith('step-mock-10', { used: 0, answers: {}, flags: [], confidence: {} }));
   });
 
   it('carries the score plan on the cover page, when there is one', async () => {
@@ -139,7 +139,23 @@ describe('TakeMock sitting storage', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'Hand in' }))[0]!);
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Hand in' }));
     expect(await screen.findByText('Result page')).toBeInTheDocument();
-    expect(submit).toHaveBeenCalledWith('step-mock-10', { 1: 'A' }, 0);
+    expect(submit).toHaveBeenCalledWith('step-mock-10', { 1: 'A' }, 0, {});
+  });
+
+  it('keeps how sure an answer is, drops it when the answer changes, and names the guesses at hand-in', async () => {
+    vi.spyOn(amc, 'contest').mockResolvedValue({ success: true, ...detail({ used: 0, answers: { 1: 'A' }, flags: [] }) });
+    const submit = vi.spyOn(amc, 'submit').mockResolvedValue({ success: true, id: 'm1' });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Certain' }));
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith('step-mock-10', expect.objectContaining({ confidence: { 1: 'certain' } })));
+    fireEvent.click(screen.getByRole('button', { name: 'Problem 1, answer C' }));
+    expect(screen.getByRole('button', { name: 'Certain' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Guessed' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hand in' })[0]!);
+    const ask = await screen.findByRole('alertdialog');
+    expect(within(ask).getByText(/You marked #1 as guessed/)).toBeInTheDocument();
+    fireEvent.click(within(ask).getByRole('button', { name: 'Hand in' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('step-mock-10', { 1: 'C' }, 0, { 1: 'guessed' }));
   });
 
   it('discards the sitting on the server only through Discard', async () => {

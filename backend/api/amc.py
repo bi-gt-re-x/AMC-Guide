@@ -11,7 +11,8 @@ from typing import Annotated, Dict, List, Optional, Union
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AfterValidator, BaseModel
 
-from backend.amc import catalog, coach, drills, engine, insights, misses, mockscore, planning, practice, results, store, weak
+from backend.amc import catalog, coach, confidence, drills, engine, execution, insights, misses, mockscore, planning
+from backend.amc import practice, results, store, weak
 from backend.amc import intake, official, placement, plan_view, reach, scoreplan, setreport, smart
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
@@ -457,6 +458,8 @@ def get_problem(problem_id: str, request: Request, topic: str = '', in_list: str
                          'miss_reason': a.get('miss_reason') or None}
                         for a in mine],
               miss=miss,
+              # Said as they mark an answer Certain, in a topic where that has often been wrong.
+              confidence_nudge=confidence.nudge(attempts, p),
               review=_set_safe(_review_view(rev, hist, review_by_id, _today()), in_set and not revealed) if rev else None,
               related=related,
               topic=topic if in_topic else None,
@@ -478,6 +481,8 @@ class AttemptBody(BaseModel):
     source: Optional[str] = 'practice'
     #: The set it is answered in (POST /api/amc/sets), if any.
     set_id: Optional[str] = ''
+    #: How sure they say they are: one of backend/amc/confidence.py IDS, or ''.
+    confidence: Optional[str] = ''
 
 
 class RevealBody(BaseModel):
@@ -508,7 +513,8 @@ def attempt(problem_id: str, body: AttemptBody, username: str = Depends(current_
     today = _today()
     set_id = _set_for(username, body.set_id, problem_id)
     attempt_id = store.new_id()
-    statements = [store.attempt_rows(username, problem_id, given, correct, body.seconds, source, set_id, attempt_id)]
+    statements = [store.attempt_rows(username, problem_id, given, correct, body.seconds, source, set_id, attempt_id,
+                                     confidence.clean(body.confidence))]
     existing = store.review(username, problem_id)
     new_review = engine.after_answer(existing, problem_id, correct, today)
     if new_review:
@@ -1207,6 +1213,8 @@ class SittingBody(BaseModel):
     used: float = 0
     answers: Dict[str, Union[str, int, None]] = {}
     flags: List[int] = []
+    #: {number: how sure}, for the answers marked with one (backend/amc/confidence.py).
+    confidence: Dict[str, Optional[str]] = {}
 
 
 @router.put('/api/amc/contests/{contest_id}/sitting')
@@ -1227,7 +1235,8 @@ def save_sitting(contest_id: str, body: SittingBody, username: str = Depends(cur
         if text:
             answers[str(int(key))] = text
     flags = sorted({n for n in body.flags if 1 <= n <= count})
-    store.save_sitting(username, contest_id, min(max(0.0, body.used), float(limit)), answers, flags)
+    store.save_sitting(username, contest_id, min(max(0.0, body.used), float(limit)), answers, flags,
+                       confidence.clean_map(body.confidence, count))
     return ok(sitting=store.sitting(username, contest_id))
 
 
@@ -1355,6 +1364,7 @@ def remove_import(contest_id: str, username: str = Depends(current_username)):
 class SubmitBody(BaseModel):
     answers: Dict[str, Union[str, int, None]] = {}
     seconds: Seconds = 0
+    confidence: Dict[str, Optional[str]] = {}
 
 
 @router.post('/api/amc/contests/{contest_id}/submit')
@@ -1368,13 +1378,15 @@ def submit(contest_id: str, body: SubmitBody, username: str = Depends(current_us
     statements = []
     answers = {}
     attempt_ids = {}
+    sure = confidence.clean_map(body.confidence, len(mock['problems']))
     for row in graded['rows']:
         answers[str(row['number'])] = row['given']
         correct = row['result'] == 'correct'
         if row['result'] != 'blank':
             attempt_ids[str(row['number'])] = store.new_id()
             statements.append(store.attempt_rows(username, row['problem_id'], row['given'], correct, 0, 'mock',
-                                                 attempt_id=attempt_ids[str(row['number'])]))
+                                                 attempt_id=attempt_ids[str(row['number'])],
+                                                 confidence=sure.get(str(row['number']), '')))
         # A blank is still a problem you could not do: it goes to review
         # without counting as an attempt.
         new_review = engine.after_answer(reviews.get(row['problem_id']), row['problem_id'], correct, today)
@@ -1456,7 +1468,7 @@ def score_plan(level: str = '', goal: Optional[float] = None, username: str = De
     mocks = store.mocks(username)
     built = scoreplan.build(hist, level, default if goal is None else goal, mocks, _today())
     given = {(r['ref'], r['problem_id']): r['reason'] for r in store.miss_reasons(username)}
-    sittings = []
+    sittings, read = [], []
     for m in sorted(mocks, key=lambda m: m['at'], reverse=True):
         if m['kind'] != 'mock' or mockscore.contest_level(m['contest_id']) != level:
             continue
@@ -1464,11 +1476,26 @@ def score_plan(level: str = '', goal: Optional[float] = None, username: str = De
         found = graded and scoreplan.review(
             m, graded['rows'], attempts, mocks, goal=built['goal'],
             reason_of=lambda g, m=m: given.get((_mock_ref(m, g), g['problem_id'])))
-        if found:
-            sittings.append({**_mock_brief(m), 'review': _plan_review(found)})
+        if not found:
+            continue
+        sittings.append({**_mock_brief(m), 'review': _plan_review(found)})
+        read.append({'id': m['id'], 'name': sittings[-1]['name'], 'at': m['at'], 'level': level,
+                     'rows': graded['rows'], 'zones': found['zones'], 'lost_guessing': found['lost_guessing'],
+                     'reason_of': lambda g, m=m: given.get((_mock_ref(m, g), g['problem_id']))})
         if len(sittings) == 5:
             break
-    return ok(target=target, default_goal=default, plan=built, sittings=sittings)
+    mistakes = execution.analysis(level, built, read)
+    # The scores behind "average": the sittings read above, else the scores logged by hand.
+    scores = [s['score'] for s in sittings] or [m['score'] for m in mocks if m['kind'] == 'logged'
+                                                and mockscore.contest_level(m['contest_id']) == level][-5:]
+    right_at = {}
+    for a in attempts:
+        if a['correct']:
+            right_at[a['problem_id']] = max(str(a['at']), right_at.get(a['problem_id'], ''))
+    return ok(target=target, default_goal=default, plan=built, sittings=sittings, execution=mistakes,
+              strategy=execution.strategy(built, read, mistakes, scores,
+                                          lambda m: right_at.get(m['problem_id'], '') > str(m['at'])),
+              confidence=confidence.analysis(attempts))
 
 
 class LogBody(BaseModel):
