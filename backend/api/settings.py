@@ -523,6 +523,8 @@ FIELDS: Dict[str, Any] = {
     'ask_confidence': (True, _boolean),
     #: "Why did you miss it?" under a wrong answer.
     'ask_miss_reason': (True, _boolean),
+    #: "Work through it step by step" offered under a miss (backend/amc/tutor.py).
+    'tutor_offer': (True, _boolean),
     #: Asked first before Show solution, which counts as a miss.
     'confirm_reveal': (True, _boolean),
     #: The topic, technique and rating stay hidden until the problem is
@@ -881,11 +883,14 @@ ACCOUNT_TABLES = (
     # Why each miss happened, as the student said (data/sql/amc.sql).
     'amc_attempts', 'amc_reviews', 'amc_mocks', 'amc_plans', 'amc_set_runs', 'amc_plan_days', 'amc_plan_weeks',
     'amc_plan_day_edits', 'amc_plan_layouts', 'amc_miss_reasons', 'amc_placements',
+    # The tutor's runs through misses (backend/amc/tutor.py).
+    'amc_tutor_runs',
 )
 
 #: The AMC tables, cleared together by the `amc` reset.
 AMC_TABLES = ('amc_attempts', 'amc_reviews', 'amc_mocks', 'amc_plans', 'amc_set_runs', 'amc_plan_days',
-              'amc_plan_weeks', 'amc_plan_day_edits', 'amc_plan_layouts', 'amc_miss_reasons', 'amc_placements')
+              'amc_plan_weeks', 'amc_plan_day_edits', 'amc_plan_layouts', 'amc_miss_reasons', 'amc_placements',
+              'amc_tutor_runs')
 
 #: What `progress` puts an account's counters back to. The XP ledger and the
 #: metric snapshots are cleared alongside these, because a level of 1 over a

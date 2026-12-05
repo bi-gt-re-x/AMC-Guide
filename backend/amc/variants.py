@@ -617,6 +617,36 @@ def make(source, seed):
     }
 
 
+def slips(pid):
+    """The values the usual slips give on variant `pid` (its template's
+    `mistakes`), or [] for anything else. The tutor (backend/amc/tutor.py)
+    reads a wrong answer that is one of them as that slip."""
+    found = split_id(pid)
+    if not found:
+        return []
+    source, seed = found
+    t = TEMPLATES[source]
+    q = t.draw(random.Random('{}|{}'.format(source, seed)))
+    return [F(m) for m in t.mistakes(q)]
+
+
+def unseen(pid, seen):
+    """A variant of the same template as `pid` (a bank problem with a template,
+    or one of its variants) that is not `pid` and not in `seen`, lowest seed
+    first; None when `pid` has no template or every seed is used."""
+    found = split_id(pid)
+    source = found[0] if found else pid
+    if source not in TEMPLATES:
+        return None
+    for seed in range(1, SEEDS + 1):
+        vid = variant_id(source, seed)
+        if vid != pid and vid not in seen:
+            p = get(vid)
+            if p:
+                return p
+    return None
+
+
 _CACHE = {}
 
 

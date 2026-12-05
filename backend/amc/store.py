@@ -131,8 +131,61 @@ def miss_reason_rows(user, ref, problem_id, reason, source, number, level):
     return statements
 
 
+# -- The tutor's runs (backend/amc/tutor.py) ----------------------------------
+_TUTOR_COLUMNS = ('id, problem_id, attempt_id, technique, reason, given, diagnosis, steps, broken, twins, stage, outcome, '
+                  'started_at, updated_at')
+
+
+def _tutor_run(row):
+    steps = _json(row.get('steps'), [])
+    twins = _json(row.get('twins'), [])
+    row['steps'] = [str(s or '') for s in steps] if isinstance(steps, list) else []
+    row['twins'] = [t for t in twins if isinstance(t, dict) and t.get('id')] if isinstance(twins, list) else []
+    row['broken'] = None if row.get('broken') is None or int(row['broken']) < 0 else int(row['broken'])
+    for key in ('reason', 'given', 'diagnosis', 'outcome'):
+        row[key] = row.get(key) or ''
+    return row
+
+
+def tutor_run(user, run_id):
+    rows = _read('SELECT {} FROM amc_tutor_runs WHERE user_id = ? AND id = ?'.format(_TUTOR_COLUMNS), (user, run_id))
+    return _tutor_run(rows[0]) if rows else None
+
+
+def tutor_runs(user, problem_id=None):
+    """The account's runs, oldest first; only `problem_id`'s when given."""
+    if problem_id:
+        rows = _read('SELECT {} FROM amc_tutor_runs WHERE user_id = ? AND problem_id = ? ORDER BY started_at'
+                     .format(_TUTOR_COLUMNS), (user, problem_id))
+    else:
+        rows = _read('SELECT {} FROM amc_tutor_runs WHERE user_id = ? ORDER BY started_at'.format(_TUTOR_COLUMNS),
+                     (user,))
+    return [_tutor_run(r) for r in rows]
+
+
+def start_tutor_run(user, problem_id, attempt_id, technique, reason, given, diagnosis, steps):
+    """A new run on `problem_id` after the miss that is attempt `attempt_id`, at
+    the idea; returns its id."""
+    run_id = new_id()
+    at = _now()
+    _write([('INSERT INTO amc_tutor_runs (id, user_id, problem_id, attempt_id, technique, reason, given, diagnosis, '
+             'steps, broken, twins, stage, outcome, started_at, updated_at) '
+             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+             (run_id, user, problem_id, attempt_id or '', technique or '', reason or '', given or '', diagnosis or '',
+              json.dumps(steps), -1, '[]', 'idea', '', at, at))])
+    return run_id
+
+
+def save_tutor_run(user, run):
+    """Write back a run's stage, marks, twins and outcome."""
+    _write([('UPDATE amc_tutor_runs SET steps = ?, broken = ?, twins = ?, stage = ?, outcome = ?, updated_at = ? '
+             'WHERE user_id = ? AND id = ?',
+             (json.dumps(run['steps']), -1 if run['broken'] is None else int(run['broken']), json.dumps(run['twins']),
+              run['stage'], run['outcome'], _now(), user, run['id']))])
+
+
 # -- Sets walked one problem after another ------------------------------------
-_RUN_COLUMNS = 'id, kind, topic, mode, title, problems, seconds, started_at, finished_at, time_up, skipped'
+_RUN_COLUMNS ='id, kind, topic, mode, title, problems, seconds, started_at, finished_at, time_up, skipped'
 
 
 def _run(row):

@@ -1131,6 +1131,29 @@ ADDED_TABLES = ('''
 ''', '''
     CREATE INDEX IF NOT EXISTS amc_miss_reasons_user_idx ON amc_miss_reasons (user_id, at)
 ''', '''
+    -- The tutor's runs through a miss. The DDL is data/sql/amc.sql's.
+    CREATE TABLE IF NOT EXISTS amc_tutor_runs (
+        id           TEXT PRIMARY KEY,
+        user_id      TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+        problem_id   TEXT NOT NULL,
+        attempt_id   TEXT NOT NULL DEFAULT '',
+        technique    TEXT DEFAULT '',
+        reason       TEXT DEFAULT '',
+        given        TEXT DEFAULT '',
+        diagnosis    TEXT DEFAULT '',
+        steps        TEXT NOT NULL DEFAULT '[]',
+        broken       INTEGER NOT NULL DEFAULT -1,
+        twins        TEXT NOT NULL DEFAULT '[]',
+        stage        TEXT NOT NULL DEFAULT 'idea',
+        outcome      TEXT DEFAULT '',
+        started_at   TEXT NOT NULL,
+        updated_at   TEXT NOT NULL,
+        CHECK (stage IN ('idea', 'steps', 'twin', 'done')),
+        CHECK (outcome IN ('', 'passed', 'failed', 'closed'))
+    )
+''', '''
+    CREATE INDEX IF NOT EXISTS amc_tutor_runs_user_idx ON amc_tutor_runs (user_id, problem_id, started_at)
+''', '''
     -- The placement check at sign-up. The DDL is data/sql/amc.sql's.
     CREATE TABLE IF NOT EXISTS amc_placements (
         user_id      TEXT PRIMARY KEY REFERENCES users (username) ON DELETE CASCADE,

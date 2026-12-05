@@ -35,7 +35,7 @@ import re
 import time
 from datetime import datetime
 
-from backend.amc import catalog, official_solutions, store
+from backend.amc import catalog, official_solutions, store, tagging
 from backend.config.settings import database_url
 from backend.database.connection import connect
 
@@ -698,15 +698,16 @@ def _shape(row):
     rating = problem_rating(pid, contest['level'], number)
     # AMC Guide's own write-up, when one has been written for this answer.
     ours = official_solutions.for_problem(pid, answer) or {}
-    # Its topics are a person's reading. Without one, tagged from the text each
-    # time it is read, so better rules reach contests imported before them.
-    tags = list(ours.get('topics') or guess_topics(row['statement']))
+    # Its topics are a person's reading. Without one, the hand-sorted tags
+    # (backend/amc/tagging.py); a paper imported after those were made falls
+    # back to keywords in its text.
+    tags = list(ours.get('topics') or tagging.topics_for(pid) or guess_topics(row['statement']))
     return {
         'id': pid,
         'level': contest['level'],
         'topic': tags[0],
         'also': tags[1:],
-        'technique': 'official',
+        'technique': tagging.technique_for(pid) or 'official',
         'rating': rating,
         'aops': rating / 2,
         'difficulty': _tier(rating),

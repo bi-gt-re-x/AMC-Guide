@@ -14,13 +14,14 @@
  * (its last problem, or a practice set's clock) closes the set and opens its
  * report, which says what was right and what was missed in that set.
  */
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useNotice, ErrorState, Loading } from '@/components';
 import { AIHelp } from '@/components/Amc/AIHelp';
 import { MathText } from '@/components/Amc/MathText';
 import { ConfidencePick } from '@/components/Amc/ConfidencePick';
 import { MissReason } from '@/components/Amc/MissReason';
+import { Tutor } from '@/components/Amc/Tutor';
 import {
   AnswerInput,
   clock,
@@ -58,7 +59,7 @@ export function ReviewStage({ stage }: { stage: number }) {
 }
 
 /** The query parameters that pick a mode rather than a list to walk. */
-const WALK_IGNORES = new Set(['review', 'weak', 'set']);
+const WALK_IGNORES = new Set(['review', 'weak', 'set', 'tutor']);
 
 /**
  * Previous and Skip inside a set, never out of it. Skip is there until the
@@ -97,6 +98,8 @@ export default function Problem() {
   const reviewAt = reviewSet.indexOf(problemId);
   const reviewNext = reviewAt >= 0 ? reviewSet[reviewAt + 1] : undefined;
   const inSet = !reviewing && !weak && params.get('set') === '1';
+  // A problem dealt by the step-by-step help after a miss of `tutorFrom`.
+  const tutorFrom = params.get('tutor') ?? '';
   const practiceSet = inSet ? readPracticeSet() : null;
   const setIds = practiceSet?.ids ?? [];
   const setAt = setIds.indexOf(problemId);
@@ -158,6 +161,12 @@ export default function Problem() {
   const [retry, setRetry] = useState(false);
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  // The miss reason as just picked (before the page's record catches up), and
+  // whether the step-by-step help is open, which folds the full solution away.
+  const [liveReason, setLiveReason] = useState<{ attempt: string; reason: string } | null>(null);
+  const [tutoring, setTutoring] = useState(false);
+  const [solutionAnyway, setSolutionAnyway] = useState(false);
+  const onTutorOpen = useCallback((open: boolean) => setTutoring(open), []);
 
   // A fresh slate per problem: blank, or inside a set, the answer picked on
   // it and not yet checked (kept through a refresh).
@@ -168,6 +177,8 @@ export default function Problem() {
     setRevealed(null);
     setMessage('');
     setRetry(false);
+    setTutoring(false);
+    setSolutionAnyway(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- per problem
   }, [problemId]);
   // Inside a set, a problem already answered in it shows that answer again,
@@ -502,6 +513,14 @@ export default function Problem() {
     if (result) return data.miss ?? null;
     return seenBefore && last && !last.correct ? data.miss ?? null : null;
   })();
+  // The miss the step-by-step help is offered after: a wrong answer (its
+  // attempt), a reveal, or a miss from before reopened. Its reason as given.
+  const tutorMiss = revealed ? 'reveal'
+    : result && !result.correct ? result.attempt_id ?? 'miss'
+      : seenBefore && last && !last.correct ? missNow?.attempt_id ?? 'before' : '';
+  const tutorReason = revealed || (seenBefore && last?.source === 'reveal') ? 'reveal'
+    : liveReason && liveReason.attempt === missNow?.attempt_id ? liveReason.reason
+      : missNow?.reason ?? null;
 
   /** A choice picked (or cleared), by click or key. Inside a set it is kept
    *  for this tab until it is checked. */
@@ -700,21 +719,43 @@ export default function Problem() {
             {/* A miss: why it happened, and the next step that reason calls for. */}
             {missNow && prefs.ask_miss_reason && (
               <MissReason key={missNow.attempt_id} choices={missNow.choices} reason={missNow.reason}
-                          step={missNow.step} save={(reason) => amc.missReason(missNow.attempt_id, reason)} />
+                          step={missNow.step} save={async (reason) => {
+                            const reply = await amc.missReason(missNow.attempt_id, reason);
+                            if (reply.success) setLiveReason({ attempt: missNow.attempt_id, reason });
+                            return reply;
+                          }} />
+            )}
+
+            {/* Step-by-step help after a miss: offered, never opened (Settings can turn it off).
+                Not inside a timed practice set, nor on a problem it dealt itself. */}
+            {tutorMiss && !inSet && !tutorFrom && (
+              <Tutor key={`${problemId}:${tutorMiss}`} problemId={problemId} missKey={tutorMiss}
+                     reason={tutorReason} topic={p.topic} onOpenChange={onTutorOpen} />
+            )}
+            {tutorFrom && tutorFrom !== problemId && (
+              <p className="am-tutor-note">
+                {answered || seenBefore ? 'Done? ' : 'One to do on your own. '}
+                <Link className="am-link" to={`/problems/${encodeURIComponent(tutorFrom)}`}>Back to the step-by-step →</Link>
+              </p>
             )}
 
             {/* Keyed to the problem: its hints and explanation belong to this one only. */}
-            <AIHelp key={problemId} problemId={problemId} answered={Boolean(result || revealed || seenBefore)}
+            <AIHelp key={`ai:${problemId}`} problemId={problemId} answered={Boolean(result || revealed || seenBefore)}
                     wrong={Boolean((result && !result.correct) || (seenBefore && last && !last.correct))} />
 
-            {(result || revealed || seenBefore) && (
+            {(result || revealed || seenBefore) && tutoring && !solutionAnyway ? (
+              <p className="am-tutor-note">
+                The full solution is folded away while you work through it.{' '}
+                <button type="button" className="am-tutor-quiet" onClick={() => setSolutionAnyway(true)}>Show it anyway</button>
+              </p>
+            ) : (result || revealed || seenBefore) && (
               p.official && !p.solution?.length ? (
                 <p className="am-muted" style={{ margin: '16px 0 0', fontSize: 13, lineHeight: 1.6 }}>
                   Official problem: no AMC Guide write-up yet.{' '}
                   {p.aops_url && <a className="am-link" href={p.aops_url} target="_blank" rel="noreferrer">Solutions on AoPS ↗</a>}
                 </p>
               ) : (
-                <Solution key={problemId} solution={p.solution} insight={p.insight} trap={p.trap}
+                <Solution key={`solution:${problemId}`} solution={p.solution} insight={p.insight} trap={p.trap}
                           stepwise={prefs.solution_steps === 'one'} />
               )
             )}

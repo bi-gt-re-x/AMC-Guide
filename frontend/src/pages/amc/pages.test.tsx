@@ -91,6 +91,7 @@ beforeEach(() => {
     drills: reply({ success: true, level: 'AMC 10', drills: DRILLS }),
     editDay: reply({ success: false, message: 'stub' }),
     moveBlock: reply({ success: false, message: 'stub' }),
+    tutor: reply({ success: true, teachable: false, run: null, lesson: null }),
   };
   const target = amc as unknown as Record<string, (...args: unknown[]) => unknown>;
   for (const [name, fn] of Object.entries(stubs)) vi.spyOn(target, name).mockImplementation(fn as any);
@@ -908,6 +909,144 @@ describe('A topic practice set', () => {
     show('/problems/step-10-01?set=1', '/problems/:problemId', <Problem />);
     await settled(/What is the value of/);
     expect(screen.queryByRole('link', { name: problem.problem.topic_name })).not.toBeInTheDocument();
+  });
+});
+
+describe('Step-by-step help after a miss', () => {
+  const fresh = { ...problem, success: true, attempts: [], miss: null };
+  const choice = (letter: string) => document.querySelectorAll('.am-choice')['ABCDE'.indexOf(letter)]!;
+  const LESSON = {
+    technique: { id: 'similarity-ratios', name: 'Similarity ratios', idea: 'Areas scale as the square of the ratio.' },
+    insight: 'Triangle ADE is a scaled copy of ABC.',
+    trap: 'Forgetting to subtract the small triangle.',
+    steps: [
+      { text: 'The ratio is $1:3$, so $[ABC] = 9 \\cdot 5 = 45$.',
+        check: { prompt: 'The ratio is $1:3$, so $[ABC] = 9 \\cdot 5 = \\boxed{\\,?\\,}$.', value: '45' } },
+      { text: 'Take away the small triangle: forty is left.', check: null },
+    ],
+    diagnosis: { kind: 'step', step: 0, value: '45' },
+    aops_url: null,
+  };
+  const RUN = { id: 'run-1', problem_id: 'step-10-01', stage: 'idea', steps: ['', ''], broken: null, twins: [],
+                outcome: '', can_retry: false };
+  const TWIN = { id: 'step-10-09', short: 'S10·9', rating: 3, topic_name: 'Triangles', source: 'Step Mock AMC 10 #9',
+                 preview: 'A triangle', why: 'Uses similarity ratios', result: '' };
+
+  /** A wrong answer checked on the page, with the tutor's replies stubbed. */
+  async function missIt(path = '/problems/step-10-01', settings?: ReturnType<typeof settingsValue>) {
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    vi.spyOn(amc, 'attempt').mockResolvedValue({
+      success: true, correct: false, given: 'E', problem: problem.problem, review: null, moved: true, set_id: '',
+      attempt_id: 'att-9', reasons: [],
+    } as any);
+    vi.spyOn(amc, 'tutor').mockResolvedValue({ success: true, teachable: true, run: null, lesson: null } as any);
+    let run: any = { ...RUN };
+    vi.spyOn(amc, 'startTutor').mockImplementation(async () => ({ success: true, run, lesson: LESSON }) as any);
+    const save = vi.spyOn(amc, 'saveTutor').mockImplementation(async (_id: string, body: any) => {
+      run = { ...run, ...(body.stage ? { stage: body.stage } : {}), ...(body.steps ? { steps: body.steps } : {}),
+              ...(body.twin ? { twins: [TWIN] } : {}), ...(body.close ? { outcome: 'closed' } : {}) };
+      return { success: true, run, none_left: false } as any;
+    });
+    const page = (
+      <AuthContext.Provider value={SIGNED_IN}>
+        <NoticesProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes><Route path="/problems/:problemId" element={<Problem />} /></Routes>
+          </MemoryRouter>
+        </NoticesProvider>
+      </AuthContext.Provider>
+    );
+    render(settings ? <SettingsContext.Provider value={settings}>{page}</SettingsContext.Provider> : page);
+    await settled(/What is the value of/);
+    fireEvent.click(choice('E'));
+    fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
+    await screen.findByText('Not quite.');
+    return save;
+  }
+
+  it('is offered, not opened, and goes idea → steps → a twin one stage at a time', async () => {
+    const save = await missIt();
+    const offer = await screen.findByRole('button', { name: 'Work through it step by step' });
+    expect(screen.queryByText(/Areas scale as the square/)).not.toBeInTheDocument();
+    // The full solution is on the page until it is opened.
+    expect(screen.queryByText(/folded away/)).not.toBeInTheDocument();
+
+    fireEvent.click(offer);
+    expect(await screen.findByText(/Areas scale as the square/)).toBeInTheDocument();
+    expect(screen.getByText(/is what step 1 works out to/)).toBeInTheDocument();
+    expect(screen.getByText(/folded away/)).toBeInTheDocument();
+    // The problem's own idea waits until asked for.
+    expect(screen.queryByText(/scaled copy of ABC/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'How it applies here' }));
+    expect(screen.getByText(/scaled copy of ABC/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go through the steps' }));
+    const box = await screen.findByRole('textbox', { name: /Step 1: the number in the box/ });
+    expect(screen.queryByText(/Take away the small triangle/)).not.toBeInTheDocument();
+    fireEvent.change(box, { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText(/Not that one/)).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: '45' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    // Right on the second try is marked as shown, not worked out.
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith('run-1', { steps: ['wrong', ''] }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show step 2' }));
+    expect(screen.getByText(/Take away the small triangle/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'I had this' }));
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith('run-1', { steps: ['wrong', 'had'] }));
+
+    expect(await screen.findByText(/Forgetting to subtract/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try one on your own' }));
+    const open = await screen.findByRole('link', { name: 'Open it' });
+    expect(open).toHaveAttribute('href', '/problems/step-10-09?tutor=step-10-01');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith('run-1', { close: true }));
+    expect(await screen.findByRole('button', { name: 'Pick up the step-by-step' })).toBeInTheDocument();
+  });
+
+  it('"Not now" hides it for this miss only', async () => {
+    await missIt();
+    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('button', { name: 'Work through it step by step' })).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('am-tutor-skip:step-10-01:att-9')).toBe('1');
+  });
+
+  it('is not offered when Settings turns it off, and "Don\'t offer this" turns it off', async () => {
+    const off = settingsValue({ prefs: { tutor_offer: false } });
+    await missIt('/problems/step-10-01', off);
+    await screen.findByText('Not quite.');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: 'Work through it step by step' })).not.toBeInTheDocument();
+    cleanup();
+
+    const on = settingsValue();
+    await missIt('/problems/step-10-01', on);
+    fireEvent.click(await screen.findByRole('button', { name: "Don't offer this" }));
+    await waitFor(() => expect(on.update).toHaveBeenCalledWith({ tutor_offer: false }));
+    expect(await screen.findByText(/Step-by-step help is off/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Settings → Solving problems/ })).toHaveAttribute('href', '/settings/solving');
+  });
+
+  it('is not offered after a miss put down to a slip', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue({
+      ...problem, success: true,
+      attempts: [{ id: 'att-3', answer: 'B', correct: false, at: '2026-11-12T10:00:00', seconds: 60, source: 'practice',
+                   miss_reason: 'careless' }],
+      miss: { attempt_id: 'att-3', reason: 'careless', choices: [], step: null },
+    } as any);
+    const asked = vi.spyOn(amc, 'tutor').mockResolvedValue({ success: true, teachable: true, run: null, lesson: null } as any);
+    show('/problems/step-10-01', '/problems/:problemId', <Problem />);
+    await settled(/What is the value of/);
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Work through it step by step' })).not.toBeInTheDocument();
+  });
+
+  it('a twin it dealt links back, and offers nothing of its own', async () => {
+    await missIt('/problems/step-10-01?tutor=step-10-12');
+    expect(screen.getByRole('link', { name: /Back to the step-by-step/ })).toHaveAttribute('href', '/problems/step-10-12');
+    expect(screen.queryByRole('button', { name: 'Work through it step by step' })).not.toBeInTheDocument();
   });
 });
 

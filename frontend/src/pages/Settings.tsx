@@ -832,6 +832,21 @@ export default function Settings() {
               />
             ),
           },
+          {
+            id: 'tutor',
+            label: 'Offer step-by-step help after a miss',
+            hint: 'After a reveal, or a miss you put down to the idea, a small "Work through it" button '
+              + 'appears. It never opens on its own. It walks the solution one step at a time, then '
+              + 'gives you a similar problem to do alone.',
+            control: (
+              <Toggle
+                on={prefs.tutor_offer}
+                busy={busy}
+                label="Offer step-by-step help after a miss"
+                onFlip={() => void savePref({ tutor_offer: !prefs.tutor_offer }, 'Step-by-step help')}
+              />
+            ),
+          },
         ],
       },
       {

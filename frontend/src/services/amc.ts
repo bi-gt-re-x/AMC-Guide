@@ -890,6 +890,47 @@ export interface MissState {
   step: MissStep | null;
 }
 
+/** The tutor (backend/amc/tutor.py): a miss worked back through one step at a time. */
+export interface TutorStep {
+  /** The step as the write-up has it. */
+  text: string;
+  /** The number the step works out, asked for before it is read: the step
+   *  with that number boxed out, and the number ("32", "2/3"). */
+  check: { prompt: string; value: string } | null;
+}
+
+export interface TutorLesson {
+  technique: { id: string; name: string; idea: string } | null;
+  insight: string | null;
+  trap: string | null;
+  steps: TutorStep[];
+  /** What the wrong answer says before any step: a usual slip, or what step `step` works out. */
+  diagnosis: { kind: 'slip' } | { kind: 'step'; step: number; value: string } | null;
+  /** No write-up: the solutions on AoPS. */
+  aops_url: string | null;
+}
+
+export type TutorMark = 'right' | 'wrong' | 'had' | 'missed' | '';
+export type TutorStage = 'idea' | 'steps' | 'twin' | 'done';
+
+export interface TutorTwin extends MissProblem {
+  /** From the student's own next answer to it. */
+  result: '' | 'passed' | 'failed';
+}
+
+export interface TutorRun {
+  id: string;
+  problem_id: string;
+  stage: TutorStage;
+  /** One mark per step of the write-up. */
+  steps: TutorMark[];
+  broken: number | null;
+  twins: TutorTwin[];
+  outcome: '' | 'passed' | 'failed' | 'closed';
+  /** Another twin is on offer after the last was missed. */
+  can_retry: boolean;
+}
+
 /** Why the misses happen, from the reasons given (Analytics). */
 export interface MissProfile {
   total: number;
@@ -1661,6 +1702,18 @@ export const amc = {
   mockMissReason: (mockId: string, number: number, reason: MissReasonId | '') =>
     post<{ reason: MissReasonId | null; step: MissStep | null }>(
       `/api/amc/mocks/${encodeURIComponent(mockId)}/reason`, { number, reason }),
+  /** The tutor after this problem's latest miss: whether there is anything to
+   *  work through, and the run begun on it (with its lesson while open). */
+  tutor: (id: string) =>
+    get<{ teachable: boolean; run: TutorRun | null; lesson: TutorLesson | null }>(
+      `/api/amc/problems/${encodeURIComponent(id)}/tutor`),
+  /** Begin (or pick up) working back through the latest miss. */
+  startTutor: (id: string) =>
+    post<{ run: TutorRun; lesson: TutorLesson }>(`/api/amc/problems/${encodeURIComponent(id)}/tutor`, {}),
+  /** Save a run's stage and marks, deal a twin, or put it away. `none_left`:
+   *  a twin was asked for and none is left within reach. */
+  saveTutor: (runId: string, body: { stage?: TutorStage; steps?: TutorMark[]; twin?: boolean; close?: boolean }) =>
+    post<{ run: TutorRun; none_left: boolean }>(`/api/amc/tutor/${encodeURIComponent(runId)}`, body),
   reveal: (id: string, setId = '') =>
     post<{ problem: Problem }>(`/api/amc/problems/${encodeURIComponent(id)}/reveal`, { set_id: setId }),
   /** Record a set as it is dealt; its answers then carry the id it returns. */

@@ -22,6 +22,8 @@ ALLOWED = {
     'utils/themeLook.ts': 'a cache of the account\'s look, read before the first paint',
     'components/Rail.tsx': 'a cache of the account\'s folded-rail preference, and which rail groups are open',
     'components/VerifyBanner.tsx': 'per-tab: the banner was dismissed for this tab',
+    'components/Amc/Tutor.tsx': 'per-tab: "Not now" on the step-by-step offer for one miss; turning the '
+                                'offer off for good is the tutor_offer setting, on the account',
     'components/Topbar.tsx': 'per-tab: the easter-egg chain\'s pass for this tab',
     'utils/settingsExit.ts': 'per-tab: the page to go back to when Settings closes',
     'utils/easterEgg.ts': 'the easter-egg chain, which has no server side by design',

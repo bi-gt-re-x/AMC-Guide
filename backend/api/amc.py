@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AfterValidator, BaseModel
 
 from backend.amc import catalog, coach, confidence, drills, engine, execution, insights, misses, mockscore, planning
-from backend.amc import practice, results, store, weak
+from backend.amc import practice, results, store, tutor, weak
 from backend.amc import intake, official, placement, plan_view, reach, scoreplan, setreport, smart
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
@@ -673,6 +673,130 @@ def mock_miss_reason(mock_id: str, body: MockReasonBody, username: str = Depends
         return ok(reason=None, step=None)
     _, _, hist, review_by_id = _context(username)
     return ok(reason=reason, step=misses.next_step(reason, pb.get(hit['problem_id']), hist, review_by_id, _today()))
+
+
+# ---------------------------------------------------------------------------
+# The tutor: a miss worked back through one step at a time (backend/amc/tutor.py)
+# ---------------------------------------------------------------------------
+def _last_miss(attempts, problem_id):
+    """The latest answer to `problem_id` if it was a miss (wrong, or a reveal), else None."""
+    mine = [a for a in attempts if a['problem_id'] == problem_id]
+    return mine[-1] if mine and not mine[-1]['correct'] else None
+
+
+def _run_for(username, problem_id, miss):
+    """The run begun after `miss` (the attempt it follows), or None: a run
+    after an earlier miss of the same problem belonged to that one."""
+    if not miss:
+        return None
+    runs = [r for r in store.tutor_runs(username, problem_id) if r['attempt_id'] == miss['id']]
+    return runs[-1] if runs else None
+
+
+def _settled(username, run, attempts):
+    run, changed = tutor.settle(run, attempts)
+    if changed:
+        store.save_tutor_run(username, run)
+    return run
+
+
+@router.get('/api/amc/problems/{problem_id}/tutor')
+def tutor_state(problem_id: str, username: str = Depends(current_username)):
+    """Whether the tutor has something to offer after this problem's latest
+    miss, and the run on it (with its lesson while it is open), if one began."""
+    p = pb.get(problem_id)
+    if not p:
+        return fail('No such problem.')
+    attempts = store.attempts(username)
+    miss = _last_miss(attempts, problem_id)
+    run = _run_for(username, problem_id, miss)
+    if run:
+        # Twin results are read from the answers, not saved: a GET never
+        # writes (tests/test_get_requests_do_not_write.py). The next POST keeps them.
+        run, _ = tutor.settle(run, attempts)
+    open_run = run and run['outcome'] != 'closed'
+    return ok(teachable=bool(miss) and tutor.teachable(p), run=tutor.view(run) if run else None,
+              lesson=tutor.lesson(p, run['given']) if open_run else None)
+
+
+@router.post('/api/amc/problems/{problem_id}/tutor')
+def tutor_start(problem_id: str, username: str = Depends(current_username)):
+    """Begin working back through this problem's latest miss, or pick up the
+    run already begun on it. Only after a miss: the answer and the solution
+    are on the page by then, so nothing is given away."""
+    p = pb.get(problem_id)
+    if not p:
+        return fail('No such problem.')
+    attempts = store.attempts(username)
+    miss = _last_miss(attempts, problem_id)
+    if not miss:
+        return fail('Answer the problem or show its solution first.')
+    if not tutor.teachable(p):
+        return fail('There is nothing to work through on this one yet.')
+    lesson = tutor.lesson(p, miss['answer'])
+    run = _run_for(username, problem_id, miss)
+    if run:
+        if run['outcome'] == 'closed':
+            run['outcome'] = ''
+            store.save_tutor_run(username, run)
+    else:
+        found = lesson['diagnosis']
+        code = '' if not found else 'slip' if found['kind'] == 'slip' else 'step:{}'.format(found['step'])
+        reason = 'reveal' if miss['source'] == 'reveal' else (miss.get('miss_reason') or '')
+        run_id = store.start_tutor_run(username, problem_id, miss['id'], p['technique'], reason, miss['answer'], code,
+                                       [''] * len(lesson['steps']))
+        run = store.tutor_run(username, run_id)
+    run = _settled(username, run, attempts)
+    return ok(run=tutor.view(run), lesson=lesson)
+
+
+class TutorBody(BaseModel):
+    #: The stage reached: one of backend/amc/tutor.py STAGES.
+    stage: Optional[str] = None
+    #: Every step's mark so far, one per step ('' for one not reached).
+    steps: Optional[List[str]] = None
+    #: Deal a problem to do alone (the first, or another after a miss).
+    twin: bool = False
+    #: Put the run away for now (it can be picked up again).
+    close: bool = False
+
+
+@router.post('/api/amc/tutor/{run_id}')
+def tutor_update(run_id: str, body: TutorBody, username: str = Depends(current_username)):
+    """Save where a run has got to: its stage, its step marks, a twin dealt."""
+    run = store.tutor_run(username, run_id)
+    if not run:
+        return fail('No such run.')
+    p = pb.get(run['problem_id'])
+    if not p:
+        return fail('No such problem.')
+    attempts, _, hist, review_by_id = _context(username)
+    run, _ = tutor.settle(run, attempts)
+    if body.stage is not None:
+        if body.stage not in tutor.STAGES:
+            return fail('No such stage.')
+        run['stage'] = body.stage
+    if body.steps is not None:
+        if len(body.steps) != len(run['steps']) or any(s not in tutor.STEP_MARKS + ('',) for s in body.steps):
+            return fail('Those marks do not fit this solution.')
+        run['steps'] = list(body.steps)
+        run['broken'] = next((i for i, s in enumerate(run['steps']) if s in ('wrong', 'missed')), None)
+    # Asked for a twin and none is left within reach: the page offers a learn set instead.
+    none_left = False
+    if body.twin and run['outcome'] in ('', 'closed') and len(run['twins']) < tutor.MAX_TWINS \
+            and (not run['twins'] or run['twins'][-1]['result'] == 'failed'):
+        q = tutor.twin(p, hist, review_by_id, _today(), exclude=[t['id'] for t in run['twins']])
+        if q:
+            run['twins'].append({'id': q['id'], 'why': q['why'], 'at': store.now(), 'result': ''})
+        else:
+            none_left = True
+    if body.close:
+        if run['outcome'] == '':
+            run['outcome'] = 'closed'
+    elif run['outcome'] == 'closed':
+        run['outcome'] = ''
+    store.save_tutor_run(username, run)
+    return ok(run=tutor.view(run), none_left=none_left)
 
 
 def _mock_ref(row, graded_row):

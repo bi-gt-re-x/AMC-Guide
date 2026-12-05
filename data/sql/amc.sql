@@ -79,6 +79,40 @@ CREATE TABLE IF NOT EXISTS amc_miss_reasons (
 
 CREATE INDEX IF NOT EXISTS amc_miss_reasons_user_idx ON amc_miss_reasons (user_id, at);
 
+-- The tutor's runs (backend/amc/tutor.py): a miss worked back through one step
+-- at a time, after the miss that is amc_attempts row `attempt_id` (a later miss
+-- of the same problem starts a new run). `reason` is the miss reason it followed ('reveal' for a reveal,
+-- '' for none given) and `given` the wrong answer. `diagnosis` is what that
+-- answer said before any step ('slip', 'step:<i>' or ''). `steps` is the JSON
+-- list of marks, one per step of the write-up: 'right' or 'wrong' for a number
+-- asked for, 'had' or 'missed' for a step read, '' for one not reached; and
+-- `broken` the first step missed (-1 for none). `twins` is the JSON list of
+-- problems dealt to do alone, each {id, why, at, result}, where `result` is
+-- 'passed' or 'failed' from the student's next answer to it. `outcome` is
+-- 'passed' (a twin solved), 'failed' (two missed), 'closed' (put away before
+-- either) or '' while it is open.
+CREATE TABLE IF NOT EXISTS amc_tutor_runs (
+    id           TEXT PRIMARY KEY,
+    user_id      TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
+    problem_id   TEXT NOT NULL,
+    attempt_id   TEXT NOT NULL DEFAULT '',
+    technique    TEXT DEFAULT '',
+    reason       TEXT DEFAULT '',
+    given        TEXT DEFAULT '',
+    diagnosis    TEXT DEFAULT '',
+    steps        TEXT NOT NULL DEFAULT '[]',
+    broken       INTEGER NOT NULL DEFAULT -1,
+    twins        TEXT NOT NULL DEFAULT '[]',
+    stage        TEXT NOT NULL DEFAULT 'idea',
+    outcome      TEXT DEFAULT '',
+    started_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL,
+    CHECK (stage IN ('idea', 'steps', 'twin', 'done')),
+    CHECK (outcome IN ('', 'passed', 'failed', 'closed'))
+);
+
+CREATE INDEX IF NOT EXISTS amc_tutor_runs_user_idx ON amc_tutor_runs (user_id, problem_id, started_at);
+
 -- The placement check at sign-up (backend/amc/placement.py): one row per
 -- account. `answers` is the JSON list of problems answered in order, each
 -- {id, answer ('' for "Not sure"), correct, seconds}; `next_id` the problem

@@ -252,6 +252,8 @@ export interface Prefs {
   ask_confidence: boolean;
   /** "Why did you miss it?" under a wrong answer. */
   ask_miss_reason: boolean;
+  /** Offer to work back through a miss one step at a time (components/Amc/Tutor.tsx). */
+  tutor_offer: boolean;
   /** Ask before Show solution, which counts as a miss. */
   confirm_reveal: boolean;
   /** Topic, technique and rating hidden until the problem is answered. */
@@ -373,6 +375,7 @@ export const DEFAULTS: Prefs = {
   show_stopwatch: true,
   ask_confidence: true,
   ask_miss_reason: true,
+  tutor_offer: true,
   confirm_reveal: true,
   blind_practice: false,
   solution_steps: 'all',

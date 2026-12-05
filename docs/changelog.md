@@ -2,6 +2,42 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-05 — Every official problem sorted by technique, and step-by-step help after a miss
+
+**All 3,355 official problems have a technique** (backend/amc/technique_tags.json,
+read by backend/amc/tagging.py). They were all `official` before, so nothing keyed
+on technique worked for them: "problems that use this idea", technique filters, the
+next step after "couldn't find the approach". Each was sorted by hand from its
+statement and solution into the catalogue's techniques (casework 374, setting up
+equations 314, direct computation 236, ...), and the ones without a write-up got
+their topics too. scripts/tag_techniques.py tags papers imported later through the
+AI layer.
+
+**Step-by-step help after a miss** (backend/amc/tutor.py, components/Amc/Tutor.tsx).
+After a reveal, or a wrong answer put down to the approach, a guess or nothing,
+one quiet line offers "Work through it step by step", with "Not now" and "Don't
+offer this". It is never opened unasked. It is not offered after a calculation
+slip, a misreading or time pressure, which have their own drills, and it can be
+turned off in Settings → Solving problems. Opened, it is the problem's own write-up
+in stages, each shown only when asked for:
+
+- **The idea**: what the wrong answer says (a template's usual slip, or the number
+  an earlier step works out, "the work was on track up to there"), then the
+  technique's one-line idea, and on request the problem's own key idea.
+- **The steps**, one at a time. A step that works out a number (1,970 of the 6,060
+  steps) hides it in a box and asks for it first; the rest are read and marked "I
+  had this" or "I missed this". The first step missed is kept as where it went off.
+  The trap comes after the last step. The full solution is folded away meanwhile,
+  with "Show it anyway".
+- **One to do alone**: a new version with new numbers where the problem has a
+  template, else one using the same technique near its rating. It opens on its own
+  page, and its result is the student's own answer there. Missed, one more; missed
+  twice (or none left within reach), a learn set on the topic.
+
+Nothing is written for it and no model runs: every word is the write-up's, the
+technique's idea or the template's trap. Each run is kept in `amc_tutor_runs`, tied
+to the attempt it follows, so it is picked up where it was left.
+
 ## 2026-12-04 — Settings for how a problem page works
 
 Settings had one practice switch. It now has eleven more, each read by the page it

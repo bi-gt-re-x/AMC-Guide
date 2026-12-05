@@ -602,6 +602,92 @@ html[data-theme="dark"] .am-choice.is-picked .am-choice-letter { background: var
     overflow: hidden;
 }
 .am-miss-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-1); }
+/* Step-by-step help after a miss (components/Amc/Tutor.tsx): a quiet offer
+   line, then a card in the miss card's style. Text at reading size, scaled with
+   Settings' text size. */
+.am-tutor-offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    animation: am-miss-in .22s ease-out;
+}
+.am-tutor-quiet {
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    color: var(--am-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.am-tutor-quiet:hover:not(:disabled) { color: var(--am-ink); }
+.am-tutor-quiet:focus-visible { outline: 2px solid var(--am-sage); outline-offset: 2px; border-radius: 4px; }
+.am-tutor-quiet:disabled { opacity: .55; cursor: default; }
+.am-tutor-left { justify-self: start; }
+.am-tutor-note { margin: var(--space-3) 0 0; color: var(--am-muted); font-size: 14px; line-height: 1.6; }
+.am-tutor {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--am-line);
+    border-radius: 12px;
+    background: var(--am-card);
+    animation: am-miss-in .22s ease-out;
+}
+.am-tutor .am-miss-head .am-kicker { margin: 0; }
+.am-tutor .am-miss-body { font-size: 15px; }
+.am-steps-solution.am-tutor-steps li,
+.am-steps-solution.am-tutor-steps li:last-child {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    background: var(--am-inset);
+    color: var(--am-body);
+}
+.am-steps-solution.am-tutor-steps li.is-right, .am-steps-solution.am-tutor-steps li.is-had { background: var(--am-good-soft); }
+.am-tutor-mark {
+    margin-left: var(--space-2);
+    font-style: normal;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--am-muted);
+}
+.am-tutor-steps li.is-right .am-tutor-mark, .am-tutor-steps li.is-had .am-tutor-mark { color: var(--am-good); }
+.am-tutor-card {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--am-line);
+    border-radius: 12px;
+}
+.am-tutor-text { color: var(--am-ink); font-size: 15px; line-height: 1.7; white-space: pre-line; }
+.am-tutor-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.am-tutor-ask { font-size: 14px; }
+.am-tutor-input {
+    width: 9.5em;
+    min-height: 34px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--am-line);
+    border-radius: 8px;
+    background: var(--am-card);
+    color: var(--am-ink);
+    font: inherit;
+    font-size: 15px;
+}
+.am-tutor-input:focus { outline: 2px solid var(--am-sage); outline-offset: 1px; border-color: var(--am-sage); }
+.am-tutor-input[aria-invalid="true"] { border-color: var(--am-bad); }
+.am-tutor-miss { margin: 0; color: var(--am-bad); font-size: 14px; }
+.am-tutor-end { display: grid; gap: var(--space-3); }
+.am-tutor-result { font-size: 12px; font-weight: 700; }
+.am-tutor-result.is-passed { color: var(--am-good); }
+.am-tutor-result.is-failed { color: var(--am-bad); }
+[data-text-size] .am-tutor .am-miss-body,
+[data-text-size] .am-tutor-text,
+[data-text-size] .am-tutor-input { font-size: calc(15px * var(--am-read, 1)); }
 /* The mock report's one-line form. */
 .am-miss.is-compact {
     display: flex;
