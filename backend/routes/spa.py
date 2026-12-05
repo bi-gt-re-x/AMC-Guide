@@ -121,6 +121,7 @@ SPA_ROUTES = (
     '/placement',
     '/score-plan',
     '/rating',
+    '/techniques',
 )
 
 INDEX = os.path.join(DIST_DIR, 'index.html')

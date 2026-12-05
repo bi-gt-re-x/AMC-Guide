@@ -176,6 +176,32 @@ export interface StrategyFamily {
   })[];
 }
 
+/** One line of the Techniques page (backend/amc/techniques.py). */
+export interface TechniqueEntry {
+  name: string;
+  /** 1 the basics, 2 core contest tools, 3 advanced (TechniqueTier). */
+  tier: number;
+  /** TeX in `$...$`, rendered with MathText. */
+  formulas: string[];
+  tip: string;
+  /** The bank's technique this entry is, with its problems and the account's solved ones. */
+  technique: { id: string; name: string; problems: number; solved: number } | null;
+}
+
+export interface TechniqueTier {
+  tier: number;
+  name: string;
+  blurb: string;
+}
+
+export interface TechniqueSection {
+  id: string;
+  name: string;
+  color: string;
+  blurb: string;
+  entries: TechniqueEntry[];
+}
+
 export interface Topic extends TopicStats {
   id: string;
   category: CategoryId;
@@ -1778,6 +1804,7 @@ export const amc = {
       next: NextPick[];
     }>(`/api/amc/topics/${encodeURIComponent(id)}`),
   strategies: () => get<{ families: StrategyFamily[]; untagged: number }>('/api/amc/strategies'),
+  techniques: () => get<{ tiers: TechniqueTier[]; sections: TechniqueSection[] }>('/api/amc/techniques'),
   contests: () => get<ContestList>('/api/amc/contests'),
   contest: (id: string) => get<ContestDetail>(`/api/amc/contests/${encodeURIComponent(id)}`),
   contestKey: (id: string) => get<{ key: KeyRow[]; written: number }>(`/api/amc/contests/${encodeURIComponent(id)}/key`),

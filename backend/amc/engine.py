@@ -1303,6 +1303,7 @@ PAGES = [
     {'name': 'Past Contests', 'to': '/contests', 'words': 'contests past papers official exam amc aime'},
     {'name': 'Study Plan', 'to': '/study-plan', 'words': 'study plan schedule weeks calendar goal'},
     {'name': 'Score Plan', 'to': '/score-plan', 'words': 'score plan strategy guess guessing blank skip cutoff qualify points paper'},
+    {'name': 'Techniques', 'to': '/techniques', 'words': 'techniques formulas formula sheet equations identities tricks theorems cheat sheet reference'},
     {'name': 'Analytics', 'to': '/analytics', 'words': 'analytics performance accuracy trend stats cutoff format prepare goal'},
     {'name': 'Settings', 'to': '/settings', 'words': 'settings account preferences theme'},
     {'name': 'Posts', 'to': '/posts', 'words': 'posts post write share problem test answer key'},

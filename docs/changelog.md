@@ -2,6 +2,21 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-05 — Techniques: the formula sheet
+
+**A Techniques page at the bottom of Prep** (/techniques, pages/amc/Techniques.tsx),
+one page to read through with every formula, identity and trick worth knowing for
+the AMC 10, AMC 12 and AIME: 143 entries in seven subjects. Each subject runs from
+the basics (Basics), through the standard contest tools (Core), to the rarer ones of
+the late AMC 12 and the AIME (Advanced), numbered in that order. Each entry has its
+formulas, drawn with KaTeX, and a line on when to use it. The sheet is content in
+backend/amc/techniques.py, served by `GET /api/amc/techniques`.
+
+Every one of the 92 techniques the problems are tagged with is on the sheet
+(tests/test_amc_techniques.py checks it), and its entry links to its problems with
+how many this account has solved. A filter box narrows every subject at once, and
+the level buttons keep one tier. The page is in the site search too.
+
 ## 2026-12-05 — Ten mock sets per contest, mocks in review, AIME choices, and the technique where you want it
 
 **Three more AMC Guide Mock sets for each contest** (backend/amc/sets/amc10_8-10,

@@ -150,6 +150,17 @@ export const TABS: Tab[] = [
     ),
   },
   {
+    to: '/techniques',
+    label: 'Techniques',
+    section: 'prep',
+    icon: (
+      <svg {...stroke}>
+        <path d="M4 4h16v16H4z" />
+        <path d="M8 8.5h3M9.5 7v3M13.5 8.5h3M8 15.5l3-3M8 12.5l3 3M13.5 14.5h3M13.5 16.5h3" />
+      </svg>
+    ),
+  },
+  {
     to: '/problems',
     label: 'Problems',
     section: 'practice',

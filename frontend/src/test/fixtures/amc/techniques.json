@@ -1,0 +1,368 @@
+{
+ "success": true,
+ "tiers": [
+  {
+   "tier": 1,
+   "name": "Basics",
+   "blurb": "Used all over the AMC 10 and 12, from the first problems on."
+  },
+  {
+   "tier": 2,
+   "name": "Core",
+   "blurb": "The standard tools of the middle of the AMC and the AIME."
+  },
+  {
+   "tier": 3,
+   "name": "Advanced",
+   "blurb": "Late AMC 12 and AIME: rarer, but decisive when they fit."
+  }
+ ],
+ "sections": [
+  {
+   "id": "algebra",
+   "name": "Algebra",
+   "color": "blue",
+   "blurb": "Equations, exponents, sequences, polynomials, logs and complex numbers.",
+   "entries": [
+    {
+     "name": "Setting up equations",
+     "tier": 1,
+     "formulas": [
+      "Let $x$ be the quantity the question asks for, then translate each sentence."
+     ],
+     "tip": "Name the unknown you are asked for, not a convenient one, and check the answer against the wording.",
+     "technique": {
+      "id": "set-up-equations",
+      "name": "Set up equations",
+      "problems": 18,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Quadratic formula and discriminant",
+     "tier": 2,
+     "formulas": [
+      "$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$",
+      "$\\Delta = b^2 - 4ac$: two real roots if $\\Delta > 0$, one double root if $\\Delta = 0$, none if $\\Delta < 0$"
+     ],
+     "tip": "For integer roots the discriminant must be a perfect square. A quadratic that is always positive has $a > 0$ and $\\Delta < 0$.",
+     "technique": null
+    },
+    {
+     "name": "Vieta's formulas",
+     "tier": 2,
+     "formulas": [
+      "$ax^2 + bx + c$: $\\;r + s = -\\frac{b}{a}$, $\\;rs = \\frac{c}{a}$",
+      "$ax^3 + bx^2 + cx + d$: $\\;\\sum r = -\\frac{b}{a}$, $\\;\\sum rs = \\frac{c}{a}$, $\\;rst = -\\frac{d}{a}$"
+     ],
+     "tip": "Read sums and products of roots off the coefficients without finding the roots. The signs alternate, starting with minus.",
+     "technique": {
+      "id": "vieta",
+      "name": "Vieta's formulas",
+      "problems": 17,
+      "solved": 3
+     }
+    },
+    {
+     "name": "Polar form and De Moivre",
+     "tier": 3,
+     "formulas": [
+      "$z = r(\\cos\\theta + i\\sin\\theta) = re^{i\\theta}$",
+      "$z^n = r^n(\\cos n\\theta + i\\sin n\\theta)$: multiply moduli, add angles"
+     ],
+     "tip": "Powers and products of complex numbers are easy in polar form; sums are easy in $a + bi$ form.",
+     "technique": {
+      "id": "polar-form",
+      "name": "Polar form",
+      "problems": 3,
+      "solved": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "number-theory",
+   "name": "Number Theory",
+   "color": "amber",
+   "blurb": "Divisibility, primes, remainders, digits and factorials.",
+   "entries": [
+    {
+     "name": "Divisibility rules",
+     "tier": 1,
+     "formulas": [
+      "$2, 4, 8$: the last $1, 2, 3$ digits; $\\;5, 10$: the last digit",
+      "$3, 9$: the digit sum; $\\;11$: the alternating digit sum",
+      "$7, 11, 13$: $1001 = 7 \\cdot 11 \\cdot 13$, so alternate sums of 3-digit blocks"
+     ],
+     "tip": "Divisible by $6$, $12$, $15$, $\\ldots$ means divisible by each coprime factor.",
+     "technique": {
+      "id": "divisibility-rules",
+      "name": "Divisibility rules",
+      "problems": 3,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Euclidean algorithm",
+     "tier": 2,
+     "formulas": [
+      "$\\gcd(a, b) = \\gcd(b, a \\bmod b) = \\gcd(a - kb, b)$",
+      "$\\gcd(n, n + 1) = 1$; $\\;\\gcd(2^a - 1, 2^b - 1) = 2^{\\gcd(a, b)} - 1$"
+     ],
+     "tip": "Subtract multiples to shrink one side: $\\gcd(n^2 + 1, n + 1) = \\gcd(2, n + 1)$.",
+     "technique": {
+      "id": "euclidean-algorithm",
+      "name": "Euclidean algorithm",
+      "problems": 1,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Orders",
+     "tier": 3,
+     "formulas": [
+      "The order of $a$ mod $n$ is the least $k > 0$ with $a^k \\equiv 1$; it divides $\\varphi(n)$",
+      "$a^m \\equiv 1 \\iff \\operatorname{ord}(a) \\mid m$"
+     ],
+     "tip": "Test only the divisors of $\\varphi(n)$. Example: $\\operatorname{ord}_{7}(2) = 3$, so $2^m \\equiv 1 \\pmod 7$ exactly when $3 \\mid m$.",
+     "technique": {
+      "id": "orders",
+      "name": "Orders",
+      "problems": 4,
+      "solved": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "counting",
+   "name": "Counting & Probability",
+   "color": "green",
+   "blurb": "Ways to count, probability and expected value.",
+   "entries": [
+    {
+     "name": "Multiplication principle",
+     "tier": 1,
+     "formulas": [
+      "$m$ ways then $n$ ways: $mn$ ways in all"
+     ],
+     "tip": "Fill the most restricted slot first, so later slots do not depend on earlier ones.",
+     "technique": {
+      "id": "multiplication-principle",
+      "name": "Multiplication principle",
+      "problems": 6,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Stars and bars",
+     "tier": 2,
+     "formulas": [
+      "$x_1 + \\cdots + x_k = n$ in nonnegative integers: $\\binom{n + k - 1}{k - 1}$",
+      "In positive integers: $\\binom{n - 1}{k - 1}$"
+     ],
+     "tip": "Identical items into distinct boxes. For a lower bound $x_i \\ge c$, hand out the $c$ first; for an upper bound, subtract the overflow cases.",
+     "technique": {
+      "id": "stars-and-bars",
+      "name": "Stars and bars",
+      "problems": 13,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Reflection principle and Catalan numbers",
+     "tier": 3,
+     "formulas": [
+      "Paths that touch a forbidden line $\\leftrightarrow$ paths to the reflected endpoint",
+      "$C_n = \\frac{1}{n + 1}\\binom{2n}{n}$: $1, 1, 2, 5, 14, 42, 132$"
+     ],
+     "tip": "Catalan numbers count balanced parentheses, paths that never go below the diagonal, and triangulations of a polygon.",
+     "technique": {
+      "id": "reflection",
+      "name": "Reflection",
+      "problems": 3,
+      "solved": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "geometry",
+   "name": "Geometry",
+   "color": "rose",
+   "blurb": "Angles, triangles, circles, area, coordinates and solids.",
+   "entries": [
+    {
+     "name": "Angle chasing",
+     "tier": 1,
+     "formulas": [
+      "A straight angle is $180^\\circ$; a triangle’s angles add to $180^\\circ$",
+      "Exterior angle $=$ the sum of the two remote interior angles",
+      "Parallel lines make equal alternate and corresponding angles; isosceles base angles are equal"
+     ],
+     "tip": "Mark every angle you can, in terms of one unknown if needed, until the one you want appears.",
+     "technique": {
+      "id": "angle-chasing",
+      "name": "Angle chasing",
+      "problems": 3,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Area ratios",
+     "tier": 2,
+     "formulas": [
+      "Same height: areas are in the ratio of the bases",
+      "A median splits a triangle into two equal areas"
+     ],
+     "tip": "Compare triangles that share a height or a base instead of computing either area.",
+     "technique": {
+      "id": "area-ratios",
+      "name": "Area ratios",
+      "problems": 1,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Triangle centers",
+     "tier": 3,
+     "formulas": [
+      "Centroid: medians meet, $2 : 1$ from each vertex. Incenter: angle bisectors. Circumcenter: perpendicular bisectors. Orthocenter: altitudes",
+      "Euler: $OI^2 = R(R - 2r)$; $\\;$ the centroid lies on $OH$ with $OG : GH = 1 : 2$"
+     ],
+     "tip": "Coordinates of the centroid are the averages of the vertices’.",
+     "technique": null
+    }
+   ]
+  },
+  {
+   "id": "trigonometry",
+   "name": "Trigonometry",
+   "color": "rose",
+   "blurb": "Ratios, identities and the laws of sines and cosines.",
+   "entries": [
+    {
+     "name": "Right-triangle trig",
+     "tier": 1,
+     "formulas": [
+      "$\\sin\\theta = \\frac{\\text{opp}}{\\text{hyp}}$, $\\;\\cos\\theta = \\frac{\\text{adj}}{\\text{hyp}}$, $\\;\\tan\\theta = \\frac{\\text{opp}}{\\text{adj}}$",
+      "$\\sin 30^\\circ = \\frac{1}{2}$, $\\;\\sin 45^\\circ = \\frac{\\sqrt{2}}{2}$, $\\;\\sin 60^\\circ = \\frac{\\sqrt{3}}{2}$"
+     ],
+     "tip": "$\\cos\\theta = \\sin(90^\\circ - \\theta)$: the cosines are the sines in reverse order.",
+     "technique": null
+    },
+    {
+     "name": "Law of sines",
+     "tier": 2,
+     "formulas": [
+      "$\\frac{a}{\\sin A} = \\frac{b}{\\sin B} = \\frac{c}{\\sin C} = 2R$"
+     ],
+     "tip": "Links sides, opposite angles and the circumradius. Two angles and a side give everything.",
+     "technique": {
+      "id": "law-of-sines",
+      "name": "Law of sines",
+      "problems": 0,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Sum-to-product and product-to-sum",
+     "tier": 3,
+     "formulas": [
+      "$\\sin a + \\sin b = 2\\sin\\frac{a + b}{2}\\cos\\frac{a - b}{2}$; $\\;\\cos a + \\cos b = 2\\cos\\frac{a + b}{2}\\cos\\frac{a - b}{2}$",
+      "$2\\sin a\\sin b = \\cos(a - b) - \\cos(a + b)$; $\\;2\\sin a\\cos b = \\sin(a + b) + \\sin(a - b)$"
+     ],
+     "tip": "Turns a sum of sines into a product you can set to zero, or a product into a sum that telescopes.",
+     "technique": null
+    }
+   ]
+  },
+  {
+   "id": "misc",
+   "name": "Statistics, Logic & Misc",
+   "color": "slate",
+   "blurb": "Averages, clocks and calendars, logic and games.",
+   "entries": [
+    {
+     "name": "Mean, median, mode and range",
+     "tier": 1,
+     "formulas": [
+      "Mean $= \\frac{\\text{sum}}{n}$, so sum $=$ mean $\\times$ count",
+      "Median: the middle value, or the average of the two middle values"
+     ],
+     "tip": "Changing one value by $d$ moves the mean by $\\frac{d}{n}$. Track the sum, not the mean.",
+     "technique": null
+    },
+    {
+     "name": "Games and strategy",
+     "tier": 2,
+     "formulas": [
+      "A position is losing exactly when every move leads to a winning one"
+     ],
+     "tip": "Work backwards from the end to label positions; look for a mirror strategy that copies the opponent.",
+     "technique": null
+    },
+    {
+     "name": "Variance and standard deviation",
+     "tier": 3,
+     "formulas": [
+      "$\\sigma^2 = \\frac{1}{n}\\sum (x_i - \\bar{x})^2 = \\overline{x^2} - \\bar{x}^2$"
+     ],
+     "tip": "Adding a constant does not change the spread; multiplying by $c$ multiplies $\\sigma$ by $|c|$.",
+     "technique": null
+    }
+   ]
+  },
+  {
+   "id": "general",
+   "name": "General problem solving",
+   "color": "slate",
+   "blurb": "Habits that help in every subject.",
+   "entries": [
+    {
+     "name": "Direct computation",
+     "tier": 1,
+     "formulas": [
+      "Sometimes the fastest path is to just compute, carefully"
+     ],
+     "tip": "On the first ten problems, a clean computation beats a clever idea. Simplify before multiplying out.",
+     "technique": {
+      "id": "direct-computation",
+      "name": "Direct computation",
+      "problems": 62,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Pairing",
+     "tier": 2,
+     "formulas": [
+      "Pair $k$ with $n + 1 - k$: $1 + \\cdots + n = \\frac{n(n + 1)}{2}$",
+      "Pair $\\sin x$ with $\\cos(90^\\circ - x)$, or $f(x)$ with $f(1 - x)$"
+     ],
+     "tip": "Look for terms that combine nicely when taken two at a time from opposite ends.",
+     "technique": {
+      "id": "pairing",
+      "name": "Pairing",
+      "problems": 8,
+      "solved": 0
+     }
+    },
+    {
+     "name": "Extremal principle",
+     "tier": 3,
+     "formulas": [
+      "Look at the largest or smallest element and see what it forces"
+     ],
+     "tip": "The biggest number, the closest pair or the first time something happens usually has an extra property to use.",
+     "technique": {
+      "id": "extremal-principle",
+      "name": "Extremal principle",
+      "problems": 0,
+      "solved": 0
+     }
+    }
+   ]
+  }
+ ]
+}

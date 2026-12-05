@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AfterValidator, BaseModel
 
 from backend.amc import catalog, coach, confidence, drills, engine, execution, insights, misses, mockscore, planning
-from backend.amc import practice, results, store, tutor, weak
+from backend.amc import practice, results, store, techniques, tutor, weak
 from backend.amc import intake, official, placement, plan_view, reach, scoreplan, setreport, smart
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
@@ -1122,6 +1122,28 @@ def strategies(username: str = Depends(current_username)):
                          'problems': sum(len(t['pills']) for t in techniques),
                          'solved': sum(t['solved'] for t in techniques)})
     return ok(families=families, untagged=len(untagged))
+
+
+@router.get('/api/amc/techniques')
+def technique_sheet(username: str = Depends(current_username)):
+    """The Techniques page (backend/amc/techniques.py): every formula and trick by
+    subject, easiest first. An entry that is one of the bank's techniques carries
+    how many problems use it and how many of those this account has solved."""
+    _, _, hist, _ = _context(username)
+    counts = {}
+    for p in pb.all_problems():
+        row = counts.setdefault(p['technique'], [0, 0])
+        row[0] += 1
+        row[1] += bool(hist.get(p['id'], {}).get('solved'))
+
+    def entry(e):
+        tid = e['technique']
+        problems, solved = counts.get(tid, [0, 0])
+        return {**e, 'technique': tid and {'id': tid, 'name': catalog.technique_name(tid),
+                                           'problems': problems, 'solved': solved}}
+
+    return ok(tiers=techniques.TIERS,
+              sections=[{**s, 'entries': [entry(e) for e in s['entries']]} for s in techniques.SECTIONS])
 
 
 def _topic_next(problems):
