@@ -56,6 +56,7 @@ const ScorePlan = lazy(() => import('@/pages/amc/ScorePlan'));
 const RatingScale = lazy(() => import('@/pages/amc/RatingScale'));
 const Analytics = lazy(() => import('@/pages/amc/Analytics'));
 const Techniques = lazy(() => import('@/pages/amc/Techniques'));
+const Technique = lazy(() => import('@/pages/amc/Technique'));
 const Search = lazy(() => import('@/pages/amc/Search'));
 const PlacementPage = lazy(() => import('@/pages/amc/Placement'));
 
@@ -70,7 +71,7 @@ const PAGE_LOADERS = [
   () => import('@/pages/amc/Topics'), () => import('@/pages/amc/Topic'), () => import('@/pages/amc/Contests'),
   () => import('@/pages/amc/MockContests'), () => import('@/pages/amc/Contest'), () => import('@/pages/amc/TakeMock'),
   () => import('@/pages/amc/MockResult'), () => import('@/pages/amc/StudyPlan'), () => import('@/pages/amc/ScorePlan'), () => import('@/pages/amc/Analytics'),
-  () => import('@/pages/amc/Techniques'), () => import('@/pages/amc/Search'), () => import('@/pages/amc/Posts'), () => import('@/pages/Settings'),
+  () => import('@/pages/amc/Techniques'), () => import('@/pages/amc/Technique'), () => import('@/pages/amc/Search'), () => import('@/pages/amc/Posts'), () => import('@/pages/Settings'),
 ];
 
 function whenIdle(work: () => void): () => void {
@@ -333,6 +334,7 @@ export default function App() {
               <Route path="/rating" element={<RatingScale />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/techniques" element={<Techniques />} />
+              <Route path="/techniques/:techniqueId" element={<Technique />} />
               <Route path="/search" element={<Search />} />
               <Route path="/placement" element={<PlacementPage />} />
               <Route path="/settings" element={<Settings />} />

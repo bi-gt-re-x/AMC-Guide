@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AfterValidator, BaseModel
 
 from backend.amc import catalog, coach, confidence, drills, engine, execution, insights, misses, mockscore, planning
-from backend.amc import practice, results, store, techniques, tutor, weak
+from backend.amc import practice, results, store, techniques, tutor, variants, weak
 from backend.amc import intake, official, placement, plan_view, reach, scoreplan, setreport, smart
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
@@ -1144,6 +1144,39 @@ def technique_sheet(username: str = Depends(current_username)):
 
     return ok(tiers=techniques.TIERS,
               sections=[{**s, 'entries': [entry(e) for e in s['entries']]} for s in techniques.SECTIONS])
+
+
+#: How many of a technique's own problems its page offers to try.
+TRY_COUNT = 3
+
+
+@router.get('/api/amc/techniques/{technique_id}')
+def technique_page(technique_id: str, username: str = Depends(current_username)):
+    """One technique's page (/techniques/:id): its formulas and tip, where it sits
+    in its subject, the ones before and after it, and, when it is one of the
+    bank's techniques, a few of its problems to try: ones this account has not
+    solved first, easiest first."""
+    found = techniques.BY_ID.get(technique_id)
+    if not found:
+        return fail('No such technique.', 404)
+    e, section = found
+    _, _, hist, _ = _context(username)
+    tid = e['technique']
+    technique, tries = None, []
+    if tid:
+        own = [p for p in pb.all_problems() if p['technique'] == tid and not p['id'].startswith(variants.PREFIX)]
+        solved = lambda p: bool(hist.get(p['id'], {}).get('solved'))
+        technique = {'id': tid, 'name': catalog.technique_name(tid), 'problems': len(own),
+                     'solved': sum(1 for p in own if solved(p))}
+        own.sort(key=lambda p: (solved(p), p.get('rating') or 0, p['id']))
+        tries = [{**misses._brief(p), 'solved': solved(p)} for p in own[:TRY_COUNT]]
+    near = lambda i: (lambda x: x and {'id': x['id'], 'name': x['name']})(
+        section['entries'][i] if 0 <= i < len(section['entries']) else None)
+    i = e['number'] - 1
+    tier = next(t for t in techniques.TIERS if t['tier'] == e['tier'])
+    return ok(entry={**e, 'technique': technique}, tier=tier, tries=tries,
+              section={k: section[k] for k in ('id', 'name', 'color', 'blurb')} | {'count': len(section['entries'])},
+              previous=near(i - 1), next=near(i + 1))
 
 
 def _topic_next(problems):

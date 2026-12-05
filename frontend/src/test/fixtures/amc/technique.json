@@ -1,0 +1,69 @@
+{
+ "success": true,
+ "entry": {
+  "name": "Vieta's formulas",
+  "tier": 2,
+  "formulas": [
+   "$ax^2 + bx + c$: $\\;r + s = -\\frac{b}{a}$, $\\;rs = \\frac{c}{a}$",
+   "$ax^3 + bx^2 + cx + d$: $\\;\\sum r = -\\frac{b}{a}$, $\\;\\sum rs = \\frac{c}{a}$, $\\;rst = -\\frac{d}{a}$"
+  ],
+  "tip": "Read sums and products of roots off the coefficients without finding the roots. The signs alternate, starting with minus.",
+  "technique": {
+   "id": "vieta",
+   "name": "Vieta's formulas",
+   "problems": 17,
+   "solved": 3
+  },
+  "id": "vietas-formulas",
+  "number": 13
+ },
+ "tier": {
+  "tier": 2,
+  "name": "Core",
+  "blurb": "The standard tools of the middle of the AMC and the AIME."
+ },
+ "tries": [
+  {
+   "id": "mock12-10-04",
+   "short": "M12-10·4",
+   "rating": 2.0,
+   "topic_name": "Quadratics",
+   "source": "AMC Guide Mock AMC 12 · Set 10 #4",
+   "preview": "What is the product of the roots of 3x² - 7x - 6 = 0?",
+   "solved": false
+  },
+  {
+   "id": "mock12-8-04",
+   "short": "M12-8·4",
+   "rating": 2.0,
+   "topic_name": "Quadratics",
+   "source": "AMC Guide Mock AMC 12 · Set 8 #4",
+   "preview": "What is the sum of the squares of the roots of x² - 6x + 4 = 0?",
+   "solved": false
+  },
+  {
+   "id": "mock12-10-10",
+   "short": "M12-10·10",
+   "rating": 3.0,
+   "topic_name": "Polynomials",
+   "source": "AMC Guide Mock AMC 12 · Set 10 #10",
+   "preview": "The polynomial x³ + ax + b, with a and b real, has 1 + i as a root. What is a + b?",
+   "solved": true
+  }
+ ],
+ "section": {
+  "id": "algebra",
+  "name": "Algebra",
+  "color": "blue",
+  "blurb": "Equations, exponents, sequences, polynomials, logs and complex numbers.",
+  "count": 35
+ },
+ "previous": {
+  "id": "completing-the-square",
+  "name": "Completing the square"
+ },
+ "next": {
+  "id": "symmetric-expressions",
+  "name": "Symmetric expressions"
+ }
+}

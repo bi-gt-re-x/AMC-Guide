@@ -36,7 +36,9 @@
       "name": "Set up equations",
       "problems": 18,
       "solved": 0
-     }
+     },
+     "id": "setting-up-equations",
+     "number": 1
     },
     {
      "name": "Quadratic formula and discriminant",
@@ -46,7 +48,9 @@
       "$\\Delta = b^2 - 4ac$: two real roots if $\\Delta > 0$, one double root if $\\Delta = 0$, none if $\\Delta < 0$"
      ],
      "tip": "For integer roots the discriminant must be a perfect square. A quadratic that is always positive has $a > 0$ and $\\Delta < 0$.",
-     "technique": null
+     "technique": null,
+     "id": "quadratic-formula-and-discriminant",
+     "number": 11
     },
     {
      "name": "Vieta's formulas",
@@ -61,7 +65,9 @@
       "name": "Vieta's formulas",
       "problems": 17,
       "solved": 3
-     }
+     },
+     "id": "vietas-formulas",
+     "number": 13
     },
     {
      "name": "Polar form and De Moivre",
@@ -76,7 +82,9 @@
       "name": "Polar form",
       "problems": 3,
       "solved": 0
-     }
+     },
+     "id": "polar-form-and-de-moivre",
+     "number": 30
     }
    ]
   },
@@ -100,7 +108,9 @@
       "name": "Divisibility rules",
       "problems": 3,
       "solved": 0
-     }
+     },
+     "id": "divisibility-rules",
+     "number": 1
     },
     {
      "name": "Euclidean algorithm",
@@ -115,7 +125,9 @@
       "name": "Euclidean algorithm",
       "problems": 1,
       "solved": 0
-     }
+     },
+     "id": "euclidean-algorithm",
+     "number": 10
     },
     {
      "name": "Orders",
@@ -130,7 +142,9 @@
       "name": "Orders",
       "problems": 4,
       "solved": 0
-     }
+     },
+     "id": "orders",
+     "number": 19
     }
    ]
   },
@@ -152,7 +166,9 @@
       "name": "Multiplication principle",
       "problems": 6,
       "solved": 0
-     }
+     },
+     "id": "multiplication-principle",
+     "number": 1
     },
     {
      "name": "Stars and bars",
@@ -167,7 +183,9 @@
       "name": "Stars and bars",
       "problems": 13,
       "solved": 0
-     }
+     },
+     "id": "stars-and-bars",
+     "number": 10
     },
     {
      "name": "Reflection principle and Catalan numbers",
@@ -182,7 +200,9 @@
       "name": "Reflection",
       "problems": 3,
       "solved": 0
-     }
+     },
+     "id": "reflection-principle-and-catalan-numbers",
+     "number": 20
     }
    ]
   },
@@ -206,7 +226,9 @@
       "name": "Angle chasing",
       "problems": 3,
       "solved": 0
-     }
+     },
+     "id": "angle-chasing",
+     "number": 1
     },
     {
      "name": "Area ratios",
@@ -221,7 +243,9 @@
       "name": "Area ratios",
       "problems": 1,
       "solved": 0
-     }
+     },
+     "id": "area-ratios",
+     "number": 12
     },
     {
      "name": "Triangle centers",
@@ -231,7 +255,9 @@
       "Euler: $OI^2 = R(R - 2r)$; $\\;$ the centroid lies on $OH$ with $OG : GH = 1 : 2$"
      ],
      "tip": "Coordinates of the centroid are the averages of the vertices’.",
-     "technique": null
+     "technique": null,
+     "id": "triangle-centers",
+     "number": 30
     }
    ]
   },
@@ -249,7 +275,9 @@
       "$\\sin 30^\\circ = \\frac{1}{2}$, $\\;\\sin 45^\\circ = \\frac{\\sqrt{2}}{2}$, $\\;\\sin 60^\\circ = \\frac{\\sqrt{3}}{2}$"
      ],
      "tip": "$\\cos\\theta = \\sin(90^\\circ - \\theta)$: the cosines are the sines in reverse order.",
-     "technique": null
+     "technique": null,
+     "id": "right-triangle-trig",
+     "number": 1
     },
     {
      "name": "Law of sines",
@@ -263,7 +291,9 @@
       "name": "Law of sines",
       "problems": 0,
       "solved": 0
-     }
+     },
+     "id": "law-of-sines",
+     "number": 4
     },
     {
      "name": "Sum-to-product and product-to-sum",
@@ -273,7 +303,9 @@
       "$2\\sin a\\sin b = \\cos(a - b) - \\cos(a + b)$; $\\;2\\sin a\\cos b = \\sin(a + b) + \\sin(a - b)$"
      ],
      "tip": "Turns a sum of sines into a product you can set to zero, or a product into a sum that telescopes.",
-     "technique": null
+     "technique": null,
+     "id": "sum-to-product-and-product-to-sum",
+     "number": 8
     }
    ]
   },
@@ -291,7 +323,9 @@
       "Median: the middle value, or the average of the two middle values"
      ],
      "tip": "Changing one value by $d$ moves the mean by $\\frac{d}{n}$. Track the sum, not the mean.",
-     "technique": null
+     "technique": null,
+     "id": "mean-median-mode-and-range",
+     "number": 1
     },
     {
      "name": "Games and strategy",
@@ -300,7 +334,9 @@
       "A position is losing exactly when every move leads to a winning one"
      ],
      "tip": "Work backwards from the end to label positions; look for a mirror strategy that copies the opponent.",
-     "technique": null
+     "technique": null,
+     "id": "games-and-strategy",
+     "number": 5
     },
     {
      "name": "Variance and standard deviation",
@@ -309,7 +345,9 @@
       "$\\sigma^2 = \\frac{1}{n}\\sum (x_i - \\bar{x})^2 = \\overline{x^2} - \\bar{x}^2$"
      ],
      "tip": "Adding a constant does not change the spread; multiplying by $c$ multiplies $\\sigma$ by $|c|$.",
-     "technique": null
+     "technique": null,
+     "id": "variance-and-standard-deviation",
+     "number": 7
     }
    ]
   },
@@ -331,7 +369,9 @@
       "name": "Direct computation",
       "problems": 62,
       "solved": 0
-     }
+     },
+     "id": "direct-computation",
+     "number": 1
     },
     {
      "name": "Pairing",
@@ -346,7 +386,9 @@
       "name": "Pairing",
       "problems": 8,
       "solved": 0
-     }
+     },
+     "id": "pairing",
+     "number": 8
     },
     {
      "name": "Extremal principle",
@@ -360,7 +402,9 @@
       "name": "Extremal principle",
       "problems": 0,
       "solved": 0
-     }
+     },
+     "id": "extremal-principle",
+     "number": 13
     }
    ]
   }

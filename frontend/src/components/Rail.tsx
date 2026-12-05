@@ -153,6 +153,7 @@ export const TABS: Tab[] = [
     to: '/techniques',
     label: 'Techniques',
     section: 'prep',
+    under: ['/techniques/'],
     icon: (
       <svg {...stroke}>
         <path d="M4 4h16v16H4z" />

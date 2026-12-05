@@ -178,6 +178,10 @@ export interface StrategyFamily {
 
 /** One line of the Techniques page (backend/amc/techniques.py). */
 export interface TechniqueEntry {
+  /** Its address: /techniques/<id>. */
+  id: string;
+  /** Its place in its subject, 1 the easiest. */
+  number: number;
   name: string;
   /** 1 the basics, 2 core contest tools, 3 advanced (TechniqueTier). */
   tier: number;
@@ -192,6 +196,27 @@ export interface TechniqueTier {
   tier: number;
   name: string;
   blurb: string;
+}
+
+/** A problem of the bank offered to try on a technique's page. */
+export interface TechniqueTry {
+  id: string;
+  short: string;
+  rating: number | null;
+  topic_name: string;
+  source: string;
+  preview: string;
+  solved: boolean;
+}
+
+/** GET /api/amc/techniques/:id: one technique's page. */
+export interface TechniquePage {
+  entry: TechniqueEntry;
+  tier: TechniqueTier;
+  section: { id: string; name: string; color: string; blurb: string; count: number };
+  tries: TechniqueTry[];
+  previous: { id: string; name: string } | null;
+  next: { id: string; name: string } | null;
 }
 
 export interface TechniqueSection {
@@ -1805,6 +1830,7 @@ export const amc = {
     }>(`/api/amc/topics/${encodeURIComponent(id)}`),
   strategies: () => get<{ families: StrategyFamily[]; untagged: number }>('/api/amc/strategies'),
   techniques: () => get<{ tiers: TechniqueTier[]; sections: TechniqueSection[] }>('/api/amc/techniques'),
+  technique: (id: string) => get<TechniquePage>(`/api/amc/techniques/${encodeURIComponent(id)}`),
   contests: () => get<ContestList>('/api/amc/contests'),
   contest: (id: string) => get<ContestDetail>(`/api/amc/contests/${encodeURIComponent(id)}`),
   contestKey: (id: string) => get<{ key: KeyRow[]; written: number }>(`/api/amc/contests/${encodeURIComponent(id)}/key`),

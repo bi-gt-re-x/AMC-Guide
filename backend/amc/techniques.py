@@ -10,6 +10,7 @@ when one of the bank's techniques (catalog.STRATEGY_FAMILIES) is the same idea,
 its id, so the page can count its problems and link to them. Every technique
 in the bank appears here at least once (tests/test_amc_techniques.py).
 """
+import re
 
 TIERS = [
     {'tier': 1, 'name': 'Basics', 'blurb': 'Used all over the AMC 10 and 12, from the first problems on.'},
@@ -731,3 +732,17 @@ SECTIONS = [
     {'id': 'general', 'name': 'General problem solving', 'color': 'slate',
      'blurb': 'Habits that help in every subject.', 'entries': GENERAL},
 ]
+
+
+def slug(name):
+    """An entry's id in its address, /techniques/ and the id: "Vieta's formulas" is vietas-formulas."""
+    return re.sub(r'[^a-z0-9]+', '-', name.lower().replace('’', '').replace("'", '')).strip('-')
+
+
+for _section in SECTIONS:
+    for _number, _entry in enumerate(_section['entries'], 1):
+        _entry['id'] = slug(_entry['name'])
+        _entry['number'] = _number
+
+#: Each entry by id, with the subject it is in.
+BY_ID = {e['id']: (e, s) for s in SECTIONS for e in s['entries']}

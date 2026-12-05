@@ -2,14 +2,14 @@
  * Techniques (/techniques): every formula, identity and trick worth knowing for
  * the AMC 10, AMC 12 and AIME, as one page to read through. Seven subjects, each
  * running from the basics to the advanced tools (backend/amc/techniques.py),
- * numbered in that order. An entry that is one of the bank's techniques links to
- * its problems, with how many of them this account has solved.
+ * numbered in that order. Each is one row, the name and the gist, that opens its
+ * own page (Technique.tsx) with the formulas, an example and problems to try.
  *
  * The filter box narrows every subject at once to the entries whose name,
  * formulas or tip mention the words typed; the level buttons keep one tier.
  */
-import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ErrorState, Loading } from '@/components';
 import { MathText } from '@/components/Amc/MathText';
 import { PageHeader } from '@/components/Amc/bits';
@@ -29,26 +29,24 @@ function jump(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function Entry({ entry, number }: { entry: TechniqueEntry; number: number }) {
+/** One technique as a row of the list: its number in the subject, name, the gist, and its problems. Opens its page. */
+function Row({ entry }: { entry: TechniqueEntry }) {
   const t = entry.technique;
   return (
-    <li className="am-tech">
-      <span className="am-tech-num" aria-hidden="true">{number}</span>
-      <div className="am-tech-body">
-        <div className="am-tech-head">
-          <h4 className="am-tech-name">{entry.name}</h4>
-          {t && t.problems > 0 && (
-            <Link className="am-tech-practice" to={`/problems?technique=${encodeURIComponent(t.id)}`}
-                  title={`Problems that use ${t.name.toLowerCase()}`}>
-              {t.problems} problem{t.problems === 1 ? '' : 's'} · {t.solved} solved →
-            </Link>
-          )}
-        </div>
-        <div className="am-tech-formulas">
-          {entry.formulas.map((f) => <MathText key={f} text={f} as="div" className="am-tech-formula" />)}
-        </div>
-        <MathText text={entry.tip} as="p" className="am-tech-tip" />
-      </div>
+    <li>
+      <Link className="am-tech-row" to={`/techniques/${entry.id}`}>
+        <span className="am-tech-num" aria-hidden="true">{entry.number}</span>
+        <span className="am-tech-row-text">
+          <strong>{entry.name}</strong>
+          <MathText text={entry.tip} className="am-tech-row-tip" />
+        </span>
+        {t && t.problems > 0 && (
+          <span className="am-tech-row-count" title={`${t.solved} of ${t.problems} solved`}>
+            {t.problems} problem{t.problems === 1 ? '' : 's'}
+          </span>
+        )}
+        <span className="am-tech-row-go" aria-hidden="true">›</span>
+      </Link>
     </li>
   );
 }
@@ -56,18 +54,18 @@ function Entry({ entry, number }: { entry: TechniqueEntry; number: number }) {
 function Section({ section, tiers, tier, query }: {
   section: TechniqueSection; tiers: TechniqueTier[]; tier: number | null; query: string;
 }) {
-  // Numbered over the whole subject, so the order easiest to hardest shows through a filter.
-  const numbered = section.entries.map((entry, i) => ({ entry, number: i + 1 }));
-  const shown = numbered.filter(({ entry }) => (tier == null || entry.tier === tier) && matches(query, entry));
+  // Numbered over the whole subject (entry.number), so the order easiest to hardest shows through a filter.
+  const shown = section.entries.filter((entry) => (tier == null || entry.tier === tier) && matches(query, entry));
   if (!shown.length) return null;
   return (
     <section id={`tech-sec-${section.id}`} className="am-cat am-anchor am-tech-section">
       <div className="am-cat-head">
         <h2><i className={`am-dot am-tone-${section.color}`} aria-hidden="true" /> {section.name}</h2>
+        <span className="am-muted am-tech-count">{section.entries.length} techniques</span>
         <p>{section.blurb}</p>
       </div>
       {tiers.map((t) => {
-        const rows = shown.filter(({ entry }) => entry.tier === t.tier);
+        const rows = shown.filter((entry) => entry.tier === t.tier);
         if (!rows.length) return null;
         return (
           <div key={t.tier} className="am-tech-tier">
@@ -75,7 +73,7 @@ function Section({ section, tiers, tier, query }: {
               {t.name} <span>{t.blurb}</span>
             </h3>
             <ol className="am-tech-list">
-              {rows.map(({ entry, number }) => <Entry key={entry.name} entry={entry} number={number} />)}
+              {rows.map((entry) => <Row key={entry.id} entry={entry} />)}
             </ol>
           </div>
         );
@@ -98,6 +96,13 @@ export default function Techniques() {
     else p.delete(key);
     setParams(p, { replace: true });
   };
+
+  // From a technique's breadcrumb (/techniques#tech-sec-algebra): its subject, once drawn.
+  const { hash } = useLocation();
+  const ready = Boolean(data);
+  useEffect(() => {
+    if (ready && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
+  }, [ready, hash]);
 
   const total = useMemo(() => data?.sections.reduce((n, s) => n + s.entries.length, 0) ?? 0, [data]);
   const visible = useMemo(

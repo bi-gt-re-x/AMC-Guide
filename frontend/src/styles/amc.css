@@ -2774,12 +2774,15 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-drill-note { margin: 0; font-size: 12px; color: var(--am-muted); }
 .am-drill-go { justify-self: start; }
 
-/* ---- Techniques (pages/amc/Techniques.tsx) ----------------------------------
-   The formula sheet: a subject, its tiers, and numbered entries in the order
-   easiest to hardest, each with its formulas set off on an inset panel. */
+/* ---- Techniques (pages/amc/Techniques.tsx, Technique.tsx) -------------------
+   The list: a subject, its tiers, and one row per technique in the order
+   easiest to hardest, each opening its own page. The page: formulas on an
+   inset panel, when to use it, problems to try, and the easier and harder
+   techniques beside it. */
 .am-tech-jump { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-5); }
 .am-tech-section { margin-bottom: var(--space-8); }
 .am-tech-section .am-cat-head h2 { display: inline-flex; align-items: center; gap: 10px; }
+.am-tech-count { font-size: 12px; }
 .am-tech-tier { display: grid; gap: var(--space-2); }
 .am-tech-tier + .am-tech-tier { margin-top: var(--space-4); }
 .am-tech-tier-head {
@@ -2788,32 +2791,68 @@ a.am-take:hover { border-color: var(--am-sage); }
     font-size: var(--text-xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--am-ink);
 }
 .am-tech-tier-head span { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--am-muted); font-size: 12px; }
-.am-tech-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
-.am-tech {
-    display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--am-line); border-radius: var(--am-radius); background: var(--am-card);
+.am-tech-list {
+    list-style: none; margin: 0; padding: 0;
+    border: 1px solid var(--am-line); border-radius: var(--am-radius); background: var(--am-card); overflow: hidden;
 }
+.am-tech-list li + li { border-top: 1px solid var(--am-line); }
+.am-tech-row {
+    display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3);
+    padding: 10px var(--space-4);
+    color: var(--am-ink); text-decoration: none;
+}
+.am-tech-row:hover { background: var(--am-hover); }
+.am-tech-row:focus-visible { outline: 2px solid var(--am-sage); outline-offset: -2px; }
 .am-tech-num {
     width: 28px; height: 28px; border-radius: 50%;
     display: inline-grid; place-items: center;
     background: var(--am-inset); color: var(--am-muted);
     font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.am-tech-body { display: grid; gap: var(--space-2); min-width: 0; }
-.am-tech-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
-.am-tech-name { margin: 0; font-size: 16px; font-weight: 600; color: var(--am-ink); }
-.am-tech-practice { font-size: 12px; color: var(--am-muted); text-decoration: none; white-space: nowrap; }
-.am-tech-practice:hover { color: var(--am-ink); text-decoration: underline; }
+.am-tech-row-text { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
+.am-tech-row-text strong { flex: none; font-size: 15px; font-weight: 600; }
+.am-tech-row-tip { min-width: 0; color: var(--am-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.am-tech-row-count { font-size: 12px; color: var(--am-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.am-tech-row-go { color: var(--am-faint); font-size: 20px; line-height: 1; }
+.am-tech-row:hover .am-tech-row-go { color: var(--am-ink); }
+
+.am-tech-crumbs { display: flex; gap: var(--space-2); align-items: center; margin-bottom: 12px; font-size: 13px; color: var(--am-muted); }
+.am-tech-level { margin: 0; }
+.am-tech-tier-chip {
+    display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; padding: 1px 10px;
+    border: 1px solid var(--am-line); border-radius: 999px; background: var(--am-card);
+    font-size: 12px; font-weight: 600; color: var(--am-ink); vertical-align: 1px;
+}
+.am-tech-block { display: grid; gap: var(--space-2); max-width: 820px; margin-bottom: var(--space-6); }
+.am-tech-block h2 { margin: 0; font-size: var(--text-xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--am-muted); }
 .am-tech-formulas {
-    display: grid; gap: 6px;
-    padding: var(--space-2) var(--space-3);
-    border-radius: 8px; background: var(--am-inset);
-    font-size: 15px; line-height: 1.6; overflow-x: auto;
+    display: grid; gap: 10px;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--am-line); border-radius: var(--am-radius); background: var(--am-inset);
+    font-size: 16px; line-height: 1.6; overflow-x: auto;
 }
 .am-tech-formula { min-width: 0; }
-.am-tech-tip { margin: 0; color: var(--am-muted); font-size: 13.5px; line-height: 1.5; }
+.am-tech-tip { margin: 0; font-size: 15px; line-height: 1.6; }
+.am-tech-tries { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.am-tech-try {
+    display: grid; gap: 4px; padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--am-line); border-radius: var(--am-radius); background: var(--am-card);
+    color: var(--am-ink); text-decoration: none;
+}
+.am-tech-try:hover { background: var(--am-hover); }
+.am-tech-try-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: 13px; }
+.am-tech-try-preview { color: var(--am-muted); font-size: 13.5px; line-height: 1.5; }
+.am-tech-solved { font-size: 12px; font-weight: 600; color: var(--am-sage); }
+.am-tech-pager {
+    display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); max-width: 820px;
+    margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--am-line);
+}
+.am-tech-pager-link { display: grid; gap: 2px; color: var(--am-ink); text-decoration: none; font-weight: 600; }
+.am-tech-pager-link small { color: var(--am-muted); font-weight: 500; font-size: 12px; }
+.am-tech-pager-link:hover span { text-decoration: underline; }
+.am-tech-pager-link.is-next { text-align: right; }
 @media (max-width: 640px) {
-    .am-tech { grid-template-columns: minmax(0, 1fr); padding: var(--space-3); }
-    .am-tech-num { display: none; }
+    .am-tech-row { grid-template-columns: minmax(0, 1fr) auto; padding: 10px var(--space-3); }
+    .am-tech-num, .am-tech-row-count { display: none; }
+    .am-tech-row-text { display: grid; gap: 2px; }
 }

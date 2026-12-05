@@ -61,7 +61,7 @@ GATED_PATHS = ('/dashboard', '/calendar', '/goals', '/growth', '/analytics',
 
 #: Pages with an id in the path: one per subject, settings section and space.
 GATED_PREFIXES = ('/analytics/subject/', '/settings/', '/spaces/', '/team/',
-                  '/problems/', '/topics/', '/contests/', '/mocks/')
+                  '/problems/', '/topics/', '/contests/', '/mocks/', '/techniques/')
 
 
 def register(app):
