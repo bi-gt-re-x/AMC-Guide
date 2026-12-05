@@ -25,7 +25,7 @@ import {
   type TodayItem,
 } from '@/services/amc';
 import { activePracticeSet, isActiveSetLink } from './practiceSetStore';
-import { REVIEW_SET } from './reviewSet';
+import { useReviewSetSize } from './reviewSet';
 import '@/styles/amc.css';
 
 const LEVELS: Level[] = ['AMC 10', 'AMC 12', 'AIME'];
@@ -209,6 +209,7 @@ export default function Dashboard() {
   useDocumentTitle('Dashboard');
   const tag = useNametag();
   const { data, error, loading, reload, mutate } = useApi(() => amc.dashboard(), []);
+  const setSize = useReviewSetSize();
   // The hidden chain's first door: the title, clicked ten times in a row
   // (frontend/secret/door-egg.js). Loaded once the page and its title are on screen.
   useSecretScripts(data ? ['egg.css', 'door-egg.js'] : []);
@@ -302,8 +303,8 @@ export default function Dashboard() {
         </div>
         <div className="am-stat">
           <dt>Today's review set</dt>
-          <dd className="am-stat-value">{Math.min(REVIEW_SET, stats.due)}</dd>
-          <dd className="am-stat-hint">{stats.due > REVIEW_SET ? 'One set a day is enough' : `${stats.in_review} in Review`}</dd>
+          <dd className="am-stat-value">{Math.min(setSize, stats.due)}</dd>
+          <dd className="am-stat-hint">{stats.due > setSize ? 'One set a day is enough' : `${stats.in_review} in Review`}</dd>
         </div>
         <div className="am-stat">
           <dt>Mock contests</dt>

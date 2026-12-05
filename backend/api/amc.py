@@ -196,7 +196,7 @@ def dashboard(username: str = Depends(current_username)):
 
     plan_view = None
     if plan:
-        built = _build_plan(plan, today, attempts, reviews, hist, tstats, mocks)
+        built = _build_plan(plan, today, attempts, reviews, hist, tstats, mocks, username)
         items = built['today']
         week = next((w for w in built['weeks'] if w['current']), None)
         plan_view = {'target': plan['target'], 'exam_date': plan['exam_date'], 'goal_score': plan['goal_score'],
@@ -1533,9 +1533,11 @@ def delete_mock(mock_id: str, username: str = Depends(current_username)):
 # ---------------------------------------------------------------------------
 # Study plan
 # ---------------------------------------------------------------------------
-def _build_plan(plan, today, attempts, reviews, hist, tstats, every_score):
-    """The weeks, today's checklist and what they were built from (backend/amc/plan_view.py)."""
-    return plan_view.build(plan, today, attempts, reviews, hist, tstats, every_score)
+def _build_plan(plan, today, attempts, reviews, hist, tstats, every_score, username):
+    """The weeks, today's checklist and what they were built from (backend/amc/plan_view.py),
+    with today's review set at the account's own size."""
+    return plan_view.build(plan, today, attempts, reviews, hist, tstats, every_score,
+                           plan_view.review_set_size(username))
 
 
 def _plan_payload(username):
@@ -1546,7 +1548,7 @@ def _plan_payload(username):
     today = _today()
     attempts, reviews, hist, review_by_id = _context(username)
     tstats = engine.topic_stats(hist, review_by_id)
-    built = _build_plan(plan, today, attempts, reviews, hist, tstats, store.mocks(username))
+    built = _build_plan(plan, today, attempts, reviews, hist, tstats, store.mocks(username), username)
     study, weeks = built['study'], built['weeks']
     relevant = [t for t in catalog.TOPICS if plan['target'] in t['levels']]
     shown = {k: v for k, v in plan.items() if k not in ('kept', 'user')}
@@ -1690,7 +1692,7 @@ def coach_plan(body: CoachBody, username: str = Depends(current_username)):
               'mastered': sum(1 for r in reviews if r['status'] == 'mastered')}
     answers = {str(q)[:300]: str(a)[:600] for q, a in (body.answers or {}).items()}
     try:
-        built = _build_plan(plan, today, attempts, reviews, hist, tstats, every_score)
+        built = _build_plan(plan, today, attempts, reviews, hist, tstats, every_score, username)
         study = dict(built['study'], start=built['start'])
         # The week the plan is in, numbered as the page numbers it, so the
         # coach's phases and milestones line up with the weeks shown.
@@ -1751,7 +1753,7 @@ def mark_day(body: DayBody, username: str = Depends(current_username)):
         return _plan_payload(username)
     attempts, reviews, hist, review_by_id = _context(username)
     built = _build_plan(plan, _today(), attempts, reviews, hist, engine.topic_stats(hist, review_by_id),
-                        store.mocks(username))
+                        store.mocks(username), username)
     items = built['today']
     if not items:
         return fail('Nothing is on today\'s list.')
@@ -1828,7 +1830,7 @@ def edit_day(body: DayEditBody, username: str = Depends(current_username)):
         return fail('A day gone by cannot be changed.')
     attempts, reviews, hist, review_by_id = _context(username)
     built = _build_plan(plan, _today(), attempts, reviews, hist, engine.topic_stats(hist, review_by_id),
-                        store.mocks(username))
+                        store.mocks(username), username)
     week, found = _plan_day(built, body.date)
     if not found:
         return fail('That day is not in the plan.')
@@ -1878,7 +1880,7 @@ def move_block(body: BlockMoveBody, username: str = Depends(current_username)):
         return fail('Make a plan first.')
     attempts, reviews, hist, review_by_id = _context(username)
     built = _build_plan(plan, _today(), attempts, reviews, hist, engine.topic_stats(hist, review_by_id),
-                        store.mocks(username))
+                        store.mocks(username), username)
     week, target = _plan_day(built, body.date)
     if not target:
         return fail('That day is not in the plan.')

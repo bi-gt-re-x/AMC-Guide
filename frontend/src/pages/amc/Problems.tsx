@@ -5,11 +5,12 @@
  * filtered list can be bookmarked, shared, and linked to from the topic pages
  * and the plan. On a phone the chooser folds into a "Filters" panel.
  */
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ErrorState, Loading } from '@/components';
 import { Empty, PageHeader, ProblemRow } from '@/components/Amc/bits';
 import { useApi, useDocumentTitle } from '@/hooks';
+import { SettingsContext } from '@/context/contexts';
 import { amc, RATING_TOP, type ProblemFilters, type ProblemSummary, type Status } from '@/services/amc';
 import '@/styles/amc.css';
 
@@ -114,11 +115,19 @@ export default function Problems() {
     const value = params.get(key);
     if (value) filters[key] = value;
   }
-  const signature = KEYS.map((k) => filters[k] ?? '').join('|');
+  // The order: the address's, or else the one Settings opens the page in
+  // ("Problems list order"). What is asked of the server, and what a problem
+  // opened from here walks, is the order on screen, so the list and its Next
+  // agree whichever one chose it.
+  const defaultSort = useContext(SettingsContext)?.prefs.problems_sort ?? 'source';
+  const sort = filters.sort ?? defaultSort;
+  const { sort: _named, ...unsorted } = filters;
+  const query: ProblemFilters = sort === 'source' ? unsorted : { ...unsorted, sort };
+  const signature = KEYS.map((k) => query[k] ?? '').join('|');
   // A problem opened from here walks this list, filters and order included,
   // and nothing outside it (backend/api/amc.py get_problem).
-  const walkQuery = new URLSearchParams({ list: '1', ...(filters as Record<string, string>) }).toString();
-  const { data, error, loading, reload } = useApi(() => amc.problems(filters), [signature]);
+  const walkQuery = new URLSearchParams({ list: '1', ...(query as Record<string, string>) }).toString();
+  const { data, error, loading, reload } = useApi(() => amc.problems(query), [signature]);
 
   // The chooser starts open beside the list, folded on a phone.
   const [wide] = useState(() => typeof window === 'undefined' || window.innerWidth > 860);
@@ -297,8 +306,10 @@ export default function Problems() {
           <div className="am-filters-row" style={{ marginBottom: 12 }}>
             <input className="am-input" type="search" placeholder="Search problem text, topic or technique"
                    aria-label="Search problems" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 220px' }} />
-            <select className="am-select" aria-label="Sort" value={filters.sort ?? 'source'}
-                    onChange={(e) => set('sort', e.target.value === 'source' ? '' : e.target.value)}>
+            {/* The order Settings opens on is left out of the address; any other is written in, Contest
+                order included when it is not that one, or the default would take over again. */}
+            <select className="am-select" aria-label="Sort" value={sort}
+                    onChange={(e) => set('sort', e.target.value === defaultSort ? '' : e.target.value)}>
               <option value="source">Contest order</option>
               <option value="difficulty">Easiest first</option>
               <option value="hardest">Hardest first</option>

@@ -8,9 +8,21 @@ same set for the same day.
 from datetime import timedelta
 
 from backend.amc import consistency, engine, mockscore, planning, store
+from backend.database.connection import user_setting
 
 
-def build(plan, today, attempts, reviews, hist, tstats, every_score):
+def review_set_size(username):
+    """How many due misses make one review set for this account: the size it
+    chose in Settings (`review_set_size`), or engine.REVIEW_SET. A stored value
+    that is not one of the sizes offered reads as the default."""
+    try:
+        chosen = int(user_setting(username, 'review_set_size'))
+    except (TypeError, ValueError):
+        return engine.REVIEW_SET
+    return chosen if chosen in engine.REVIEW_SET_SIZES else engine.REVIEW_SET
+
+
+def build(plan, today, attempts, reviews, hist, tstats, every_score, review_set=engine.REVIEW_SET):
     """The weeks, today's checklist and what they were built from.
 
     One builder for the study plan page and the dashboard: the dashboard used
@@ -58,7 +70,7 @@ def build(plan, today, attempts, reviews, hist, tstats, every_score):
                  if a['at'][:10] == today.isoformat() and a['source'] == 'practice'}
     reviewed = len({a['problem_id'] for a in attempts
                     if a['at'][:10] == today.isoformat() and a['source'] == 'review'})
-    items = engine.today_items(plan, weeks, due, today, plan['checks'], practiced, reviewed)
+    items = engine.today_items(plan, weeks, due, today, plan['checks'], practiced, reviewed, review_set)
     projected_now = mockscore.projected_score(hist, plan['target'], every_score, today)
     done_today = (plan.get('days_done') or {}).get(today.isoformat())
     return {'study': study, 'projected': projected_now, 'start': start, 'weeks': weeks, 'today': items,

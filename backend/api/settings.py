@@ -58,6 +58,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
+from backend.amc.engine import REVIEW_SET, REVIEW_SET_SIZES
 from backend.api.guard import current_username
 from backend.api.reply import fail, ok
 from backend.config.settings import THEME_COOKIE_MAX_AGE
@@ -501,6 +502,38 @@ FIELDS: Dict[str, Any] = {
     #: without a number moving beside them; the dashboard and each set's report
     #: still show it.
     'show_set_rating': (True, _boolean),
+    #: How many due misses make one review set: what "Start a review set"
+    #: deals, what today's plan and the review notification count, and what
+    #: the dashboard calls today's set (backend/amc/plan_view.py
+    #: `review_set_size`). Twelve is the default and what it always was.
+    'review_set_size': (REVIEW_SET, _one_of(*REVIEW_SET_SIZES)),
+    #: The order the Problems page opens in, the same four as its sort menu
+    #: (frontend/src/pages/amc/Problems.tsx). An order in the address still wins.
+    'problems_sort': ('source', _one_of('source', 'difficulty', 'hardest', 'topic')),
+
+    # Solving a problem (frontend/src/pages/amc/Problem.tsx reads every one).
+    #: A-E, Enter and the arrows on a problem page.
+    'keyboard_shortcuts': (True, _boolean),
+    #: The line under a problem saying which of those keys do something now.
+    'key_hints': (True, _boolean),
+    #: The stopwatch on a problem outside a timed set. The time is still
+    #: recorded either way; a timed set's own clock always shows.
+    'show_stopwatch': (True, _boolean),
+    #: "How sure are you?" once a choice is picked.
+    'ask_confidence': (True, _boolean),
+    #: "Why did you miss it?" under a wrong answer.
+    'ask_miss_reason': (True, _boolean),
+    #: Asked first before Show solution, which counts as a miss.
+    'confirm_reveal': (True, _boolean),
+    #: The topic, technique and rating stay hidden until the problem is
+    #: answered, as on a mixed set: practice in seeing what a problem needs.
+    'blind_practice': (False, _boolean),
+    #: A solution all at once, or a step at a time so the next one can be
+    #: tried before it is read.
+    'solution_steps': ('all', _one_of('all', 'one')),
+    #: How large a problem's statement, choices and solution are drawn
+    #: (frontend/src/context/SettingsProvider.tsx sets `data-text-size`).
+    'problem_text_size': ('standard', _one_of('standard', 'large', 'larger')),
 }
 
 

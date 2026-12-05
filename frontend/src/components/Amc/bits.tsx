@@ -270,16 +270,27 @@ export function Solution({
   solution,
   insight,
   trap,
+  stepwise = false,
 }: {
   solution?: string | string[] | null;
   insight?: string | null;
   trap?: string | null;
+  /**
+   * Open on the first step only, with a button for the next (Settings, "How
+   * solutions open"), so each step can be tried before it is read. The main
+   * idea waits for the last step, since it gives the whole way in away. Key
+   * the component by its problem, or a step count carries over to the next.
+   */
+  stepwise?: boolean;
 }) {
-  if (!solution || (Array.isArray(solution) && !solution.length)) return null;
-  const steps = Array.isArray(solution) ? solution : [solution];
+  const steps = !solution ? [] : Array.isArray(solution) ? solution : [solution];
+  const [shown, setShown] = useState(stepwise ? 1 : steps.length);
+  if (!steps.length) return null;
+  const upTo = Math.min(Math.max(shown, 1), steps.length);
+  const whole = upTo >= steps.length;
   return (
     <div className="am-solution">
-      {insight && (
+      {insight && whole && (
         <div className="am-callout am-callout-insight">
           <span>Main idea</span>
           <MathText text={insight} as="p" />
@@ -290,8 +301,8 @@ export function Solution({
         {steps.length === 1 ? (
           <MathText text={steps[0] ?? ''} as="p" />
         ) : (
-          <ol className="am-steps-solution">
-            {steps.map((step, i) => (
+          <ol className={`am-steps-solution${whole ? '' : ' is-partial'}`}>
+            {steps.slice(0, upTo).map((step, i) => (
               <li key={i}>
                 <span className="am-step-num">Step {i + 1}</span>
                 <MathText text={step} as="div" />
@@ -299,8 +310,18 @@ export function Solution({
             ))}
           </ol>
         )}
+        {!whole && (
+          <div className="am-steps-more">
+            <button type="button" className="am-btn am-btn-sm am-btn-primary" onClick={() => setShown(upTo + 1)}>
+              Next step ({upTo + 1} of {steps.length})
+            </button>
+            <button type="button" className="am-btn am-btn-sm am-btn-ghost" onClick={() => setShown(steps.length)}>
+              Show the rest
+            </button>
+          </div>
+        )}
       </div>
-      {trap && (
+      {trap && whole && (
         <div className="am-callout am-callout-trap">
           <span>Common mistake</span>
           <MathText text={trap} as="p" />

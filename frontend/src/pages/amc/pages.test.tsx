@@ -1541,3 +1541,124 @@ describe('The problem page by keyboard', () => {
     expect(document.querySelector('.am-key-hints')).not.toHaveTextContent('next');
   });
 });
+
+describe('Settings that change a problem page', () => {
+  const fresh = { ...problem, attempts: [], status: 'new', review: null, success: true };
+
+  /** A page with the account's preferences set as given, the rest at their defaults. */
+  function withPrefs(path: string, route: string, element: React.ReactElement, prefs: Record<string, unknown>) {
+    render(
+      <AuthContext.Provider value={SIGNED_IN}>
+        <SettingsContext.Provider value={settingsValue({ prefs })}>
+          <NoticesProvider>
+            <MemoryRouter initialEntries={[path]}>
+              <Routes><Route path={route} element={<>{element}<WhereAmI /></>} /></Routes>
+            </MemoryRouter>
+          </NoticesProvider>
+        </SettingsContext.Provider>
+      </AuthContext.Provider>,
+    );
+  }
+  const onProblem = (prefs: Record<string, unknown>, path = '/problems/step-10-01') =>
+    withPrefs(path, '/problems/:problemId', <Problem />, prefs);
+
+  it('asks before showing a solution, and only shows it once confirmed', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    const reveal = vi.spyOn(amc, 'reveal').mockResolvedValue({ success: true, problem: problem.problem } as any);
+    onProblem({});
+    await settled(/What is the value of/);
+    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }));
+    expect(await screen.findByText('Show the solution?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep trying' }));
+    await waitFor(() => expect(screen.queryByText('Show the solution?')).not.toBeInTheDocument());
+    expect(reveal).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the solution' }));
+    await waitFor(() => expect(reveal).toHaveBeenCalledWith('step-10-01', ''));
+  });
+
+  it('shows a solution straight away when asked not to check first', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    const reveal = vi.spyOn(amc, 'reveal').mockResolvedValue({ success: true, problem: problem.problem } as any);
+    onProblem({ confirm_reveal: false });
+    await settled(/What is the value of/);
+    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }));
+    await waitFor(() => expect(reveal).toHaveBeenCalled());
+    expect(screen.queryByText('Show the solution?')).toBeNull();
+  });
+
+  it('blind practice hides the topic, technique and rating until it is answered', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    onProblem({ blind_practice: true });
+    await settled(/What is the value of/);
+    expect(screen.queryByRole('link', { name: problem.problem.topic_name })).toBeNull();
+    expect(screen.getAllByText('Hidden until you answer')).toHaveLength(2);   // topic, rating
+    expect(screen.queryByRole('button', { name: 'Too challenging?' })).toBeNull();
+  });
+
+  it('turns off the keys, the stopwatch and the "how sure" question', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    onProblem({ keyboard_shortcuts: false, show_stopwatch: false, ask_confidence: false });
+    await settled(/What is the value of/);
+    fireEvent.keyDown(document.body, { key: 'b' });
+    expect(screen.getAllByRole('radio')[1]).toHaveAttribute('aria-checked', 'false');
+    expect(document.querySelector('.am-key-hints')).toBeNull();
+    expect(screen.queryByLabelText('Time on this problem')).toBeNull();
+    fireEvent.click(screen.getAllByRole('radio')[1]!);
+    expect(screen.queryByText(/How sure are you/)).toBeNull();
+  });
+
+  it('keeps the keys but drops their line when only the hints are off', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    onProblem({ key_hints: false });
+    await settled(/What is the value of/);
+    expect(document.querySelector('.am-key-hints')).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'b' });
+    expect(screen.getAllByRole('radio')[1]).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('opens a solution one step at a time, the main idea after the last', async () => {
+    onProblem({ solution_steps: 'one' });              // the fixture was solved before: its solution shows
+    await settled(/What is the value of/);
+    const steps = problem.problem.solution as string[];
+    expect(document.querySelectorAll('.am-steps-solution li')).toHaveLength(1);
+    expect(screen.queryByText('Main idea')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: `Next step (2 of ${steps.length})` }));
+    expect(document.querySelectorAll('.am-steps-solution li')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Show the rest' }));
+    expect(document.querySelectorAll('.am-steps-solution li')).toHaveLength(steps.length);
+    expect(screen.getByText('Main idea')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Next step/ })).toBeNull();
+  });
+
+  it('opens the Problems list in the order Settings names, and the address still wins', async () => {
+    withPrefs('/problems', '/problems', <Problems />, { problems_sort: 'difficulty' });
+    await settled(new RegExp(problems.problems[0]!.topic_name));
+    expect(amc.problems).toHaveBeenLastCalledWith({ sort: 'difficulty' });
+    expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveValue('difficulty');
+    cleanup();
+    withPrefs('/problems?sort=hardest', '/problems', <Problems />, { problems_sort: 'difficulty' });
+    await settled(new RegExp(problems.problems[0]!.topic_name));
+    expect(amc.problems).toHaveBeenLastCalledWith({ sort: 'hardest' });
+  });
+
+  it('keeps Contest order in the address when another order is the default', async () => {
+    withPrefs('/problems', '/problems', <Problems />, { problems_sort: 'difficulty' });
+    await settled(new RegExp(problems.problems[0]!.topic_name));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'source' } });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/problems?sort=source'));
+    await waitFor(() => expect(amc.problems).toHaveBeenLastCalledWith({}));
+  });
+
+  it('deals a review set of the size Settings names', async () => {
+    const recordSet = vi.spyOn(amc, 'recordSet').mockResolvedValue('run-9' as any);
+    const one = (review as { due: { id: string }[] }).due[0]!;
+    const due = Array.from({ length: 10 }, (_, i) => ({ ...one, id: `due-${i}` }));
+    vi.spyOn(amc, 'review').mockResolvedValue({ ...review, due } as any);
+    withPrefs('/review', '/review', <Review />, { review_set_size: 6 });
+    const start = await screen.findByRole('button', { name: 'Start a review set (6)' });
+    expect(screen.getByText(/Work through them 6 at a time/)).toBeInTheDocument();
+    fireEvent.click(start);
+    await waitFor(() => expect(recordSet).toHaveBeenCalledWith({ kind: 'review', problems: due.slice(0, 6).map((d) => d.id) }));
+  });
+});

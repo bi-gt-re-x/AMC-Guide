@@ -1068,7 +1068,10 @@ def _practice_kind(focus, daily):
 
 #: Reviews come in sets: one set of this many a day, weakest topics first.
 #: A backlog of hundreds is worked down a set at a time, never all at once.
+#: An account can pick another size from REVIEW_SET_SIZES (Settings, "Review
+#: set size"); this is the default and what an account that never chose gets.
 REVIEW_SET = 12
+REVIEW_SET_SIZES = (6, 8, 12, 16, 20)
 
 #: What each kind of practice set is called on the Today list.
 SET_TITLE = {'learn': 'Learning set', 'accuracy': 'Accuracy set', 'timed': 'Timed set', 'mixed': 'Mixed set',
@@ -1099,17 +1102,18 @@ def _set_detail(focus, daily):
     return ', '.join(bits).capitalize() + '.'
 
 
-def today_items(settings, weeks, due_count, today, checks, practiced_today, reviewed_today=0):
+def today_items(settings, weeks, due_count, today, checks, practiced_today, reviewed_today=0, review_set=REVIEW_SET):
     """The checklist for today, from the current week of the plan.
 
     Each item is {'key', 'label', 'detail', 'minutes', 'to', 'done'} and, when
     it can be counted, 'progress' and 'goal'. `practiced_today` is the set of
     problem ids practised today; `reviewed_today` how many reviews were
-    answered today. Reviews are one set of REVIEW_SET, not the whole backlog."""
+    answered today. Reviews are one set of `review_set` (the account's review
+    set size), not the whole backlog."""
     week = next((w for w in weeks if w['current']), weeks[0] if weeks else None)
     day = next((d for d in (week or {}).get('days') or [] if d['date'] == today.isoformat()), None)
     if day is not None:
-        return _day_items(settings, week, day, due_count, today, checks, practiced_today, reviewed_today)
+        return _day_items(settings, week, day, due_count, today, checks, practiced_today, reviewed_today, review_set)
     level = settings['target']
     # One handpicked set of eight a day (backend/amc/practice.py SIZE).
     daily = 8 if week and week['problems'] else 0
@@ -1117,7 +1121,7 @@ def today_items(settings, weeks, due_count, today, checks, practiced_today, revi
     pace = 12 if level == 'AIME' else 3
     items = []
     if due_count or reviewed_today:
-        goal = min(REVIEW_SET, due_count + reviewed_today)
+        goal = min(review_set, due_count + reviewed_today)
         left = due_count + reviewed_today - goal
         items.append({'key': 'review', 'label': 'Review set: {} problem{} you missed'.format(goal, '' if goal == 1 else 's'),
                       'detail': ('Weakest topics first. One set a day is enough; the rest wait for later sets.'
@@ -1175,7 +1179,7 @@ def tick(keys, key, done):
     return sorted(keys)
 
 
-def _day_items(settings, week, day, due_count, today, checks, practiced_today, reviewed_today):
+def _day_items(settings, week, day, due_count, today, checks, practiced_today, reviewed_today, review_set=REVIEW_SET):
     """Today's checklist from today's day of the plan (`week_days`): its blocks,
     with what has been done of each. A rest day has nothing on it but a
     review set when one is due; a mock not yet sat this week stays on."""
@@ -1191,7 +1195,7 @@ def _day_items(settings, week, day, due_count, today, checks, practiced_today, r
         return name if dealt == day['date'] else '{}@{}'.format(name, dealt)
 
     def review_item(planned, name='review'):
-        goal = min(REVIEW_SET, due_count + reviewed_today)
+        goal = min(review_set, due_count + reviewed_today)
         if not goal:
             return None
         left = due_count + reviewed_today - goal

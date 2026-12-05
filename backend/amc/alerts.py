@@ -46,17 +46,18 @@ def candidates(username, today, channels):
     attempts = store.attempts(username)
     reviews = store.reviews(username)
     plan = store.plan(username)
+    set_size = plan_view.review_set_size(username)
     out = []
     built = None
     if plan and ({'plan', 'mocks'} & set(channels)):
         hist = engine.history(attempts)
         review_by_id = {r['problem_id']: r for r in reviews}
         tstats = engine.topic_stats(hist, review_by_id)
-        built = plan_view.build(plan, today, attempts, reviews, hist, tstats, store.mocks(username))
+        built = plan_view.build(plan, today, attempts, reviews, hist, tstats, store.mocks(username), set_size)
     if 'plan' in channels and built:
         out += _plan(plan, built, today)
     if 'review' in channels:
-        out += _review(reviews, attempts, today)
+        out += _review(reviews, attempts, today, set_size)
     if 'mocks' in channels:
         out += _mocks(username, plan, built, today)
     if 'streak' in channels:
@@ -92,14 +93,14 @@ def _plan(plan, built, today):
     return out
 
 
-def _review(reviews, attempts, today):
+def _review(reviews, attempts, today, set_size=engine.REVIEW_SET):
     day = today.isoformat()
     due = sum(1 for r in reviews if r['status'] == 'active' and r['due'] <= day)
     if not due:
         return []
     # Today's set, never the backlog: a count of every miss waiting is pressure
     # to clear them all, and reviews come a set at a time.
-    size = min(due, engine.REVIEW_SET)
+    size = min(due, set_size)
     return [{'fingerprint': 'review-due:' + day, 'channel': 'review', 'tone': 'info', 'for_day': day,
              'title': "Today's review set: {}".format(_plural(size, 'problem')),
              'body': 'Weakest topics first. One set a day is enough.', 'link': '/review?start=1'}]

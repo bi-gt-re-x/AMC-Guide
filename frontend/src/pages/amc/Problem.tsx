@@ -37,6 +37,7 @@ import {
 import { useApi, useDocumentTitle, usePageSwap } from '@/hooks';
 import { useAmcSummary } from '@/hooks/useAmcSummary';
 import { SettingsContext } from '@/context/contexts';
+import { DEFAULTS as PREF_DEFAULTS } from '@/services/settings';
 import {
   amc, announceAmcChanged, holdReturn, shortDate, type AttemptReply, type ConfidenceId, type MissState, type Problem as ProblemData,
 } from '@/services/amc';
@@ -131,7 +132,10 @@ export default function Problem() {
   // The rating out of 12, shown in the same spot on every set (refreshed after
   // each answer), unless Settings says to practise without it.
   const rating = useAmcSummary()?.rating;
-  const showRating = useContext(SettingsContext)?.prefs.show_set_rating ?? true;
+  // The account's preferences for this page (Settings, "Solving problems"),
+  // at their defaults where there is no provider (a page tested on its own).
+  const prefs = useContext(SettingsContext)?.prefs ?? PREF_DEFAULTS;
+  const showRating = prefs.show_set_rating;
   // Inside any set, the server is told so (and which stored set run): it then
   // sends nothing of an earlier try, not the key, the solution, the answers
   // given or the review note, only what was answered in this run.
@@ -202,8 +206,11 @@ export default function Problem() {
   // is answered, the attempts list says only whether each try was right, never
   // which answer was given, so neither the old wrong answer nor the key shows.
   const freshTry = !answered && (reviewing || weak || retry || inSet);
-  // A mixed set is practice in recognising the topic: its name waits until answered.
-  const hideTopic = Boolean(practiceSet?.hideTopic) && !answered;
+  // A mixed set is practice in recognising the topic: its name waits until
+  // answered. Blind practice (Settings) does the same on every problem, and
+  // hides the rating too, until it is answered or was answered before.
+  const blind = prefs.blind_practice && !locked;
+  const hideTopic = (Boolean(practiceSet?.hideTopic) && !answered) || blind;
   const [seconds, setSeconds] = useStopwatch(!locked && !loading);
   useEffect(() => setSeconds(0), [problemId, retry, setSeconds]);
   // A timed or challenge set runs on one clock for the whole set: when it is
@@ -314,6 +321,18 @@ export default function Problem() {
   }
 
   async function reveal() {
+    if (busy) return;
+    // It counts as a miss, so it asks first unless Settings says not to.
+    if (prefs.confirm_reveal) {
+      const answerOnly = p.official && !p.has_solution;
+      const yes = await confirm({
+        title: answerOnly ? 'Show the answer?' : 'Show the solution?',
+        body: 'It counts as a miss: the problem goes into your review log and comes back in 3 days.',
+        confirmLabel: answerOnly ? 'Show the answer' : 'Show the solution',
+        cancelLabel: 'Keep trying',
+      });
+      if (!yes) return;
+    }
     setBusy(true);
     try {
       const run = await setRun();
@@ -517,6 +536,7 @@ export default function Problem() {
    * is open, and while the next problem is still on its way.
    */
   onKeys.current = (event) => {
+    if (!prefs.keyboard_shortcuts) return;
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || busy) return;
     if (refreshing || data.problem.id !== problemId) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
@@ -542,12 +562,15 @@ export default function Problem() {
     }
   };
 
-  // The keys that do something right now, said under the answer sheet.
+  // The keys that do something right now, said under the answer sheet
+  // (unless Settings turned the keys, or the line, off).
   const keyHints: ReactNode[] = [];
-  if (letters) keyHints.push(<><kbd>A</kbd>–<kbd>{letters.slice(-1)}</kbd> pick</>);
-  if (!locked) keyHints.push(<><kbd>Enter</kbd> check</>);
-  if (goPrev) keyHints.push(<><kbd>←</kbd> previous</>);
-  if (goNext) keyHints.push(<><kbd>→</kbd> next</>);
+  if (prefs.keyboard_shortcuts && prefs.key_hints) {
+    if (letters) keyHints.push(<><kbd>A</kbd>–<kbd>{letters.slice(-1)}</kbd> pick</>);
+    if (!locked) keyHints.push(<><kbd>Enter</kbd> check</>);
+    if (goPrev) keyHints.push(<><kbd>←</kbd> previous</>);
+    if (goNext) keyHints.push(<><kbd>→</kbd> next</>);
+  }
 
   return (
     <div className={`amc-page ${swap}`.trim()}>
@@ -589,7 +612,7 @@ export default function Problem() {
               )}
               {!hideTopic && <Link className="am-tag" to={`/topics/${p.topic}`}>{p.topic_name}</Link>}
               {!hideTopic && p.also.map((t) => <Link key={t.id} className="am-tag" to={`/topics/${t.id}`}>{t.name}</Link>)}
-              <span className="am-tag"><Difficulty value={p.difficulty} rating={p.rating} /></span>
+              {!blind && <span className="am-tag"><Difficulty value={p.difficulty} rating={p.rating} /></span>}
               {p.official && <span className="am-tag">Official</span>}
               {p.ai && <span className="am-tag" title="Written by the AI; kept because an independent second solve agreed">AI practice</span>}
               {/* In a set, whether it was solved before is not shown until it is answered. */}
@@ -610,7 +633,7 @@ export default function Problem() {
               autoFocus
             />
 
-            {!locked && answer && <ConfidencePick value={sure} onChange={setSure} nudge={data.confidence_nudge} />}
+            {!locked && answer && prefs.ask_confidence && <ConfidencePick value={sure} onChange={setSure} nudge={data.confidence_nudge} />}
 
             {!locked && (
               <div className="am-answer-bar">
@@ -625,7 +648,9 @@ export default function Problem() {
                     {clock(seconds)} / {clock(practiceSet.seconds)}
                   </span>
                 ) : (
-                  <span className="am-timer" aria-label="Time on this problem">{clock(seconds)}</span>
+                  prefs.show_stopwatch
+                    ? <span className="am-timer" aria-label="Time on this problem">{clock(seconds)}</span>
+                    : <span />
                 )}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button type="button" className="am-btn am-btn-ghost" disabled={busy} onClick={() => void reveal()}>
@@ -673,7 +698,7 @@ export default function Problem() {
             )}
 
             {/* A miss: why it happened, and the next step that reason calls for. */}
-            {missNow && (
+            {missNow && prefs.ask_miss_reason && (
               <MissReason key={missNow.attempt_id} choices={missNow.choices} reason={missNow.reason}
                           step={missNow.step} save={(reason) => amc.missReason(missNow.attempt_id, reason)} />
             )}
@@ -689,7 +714,8 @@ export default function Problem() {
                   {p.aops_url && <a className="am-link" href={p.aops_url} target="_blank" rel="noreferrer">Solutions on AoPS ↗</a>}
                 </p>
               ) : (
-                <Solution solution={p.solution} insight={p.insight} trap={p.trap} />
+                <Solution key={problemId} solution={p.solution} insight={p.insight} trap={p.trap}
+                          stepwise={prefs.solution_steps === 'one'} />
               )
             )}
 
@@ -764,7 +790,7 @@ export default function Problem() {
             <div className="am-card-head">
               <h2>Details</h2>
               {/* Offered on any problem not already on hold or mastered: the student says when it is too hard. */}
-              {data.reach && data.review?.review_status !== 'parked' && data.review?.review_status !== 'mastered' && (
+              {data.reach && !blind && data.review?.review_status !== 'parked' && data.review?.review_status !== 'mastered' && (
                 <button type="button" className="am-btn am-btn-alarm am-btn-sm" onClick={() => void parkReview()}
                         title={`Rated ${data.reach.rating} against your level of about ${data.reach.level}`}>
                   Too challenging?
@@ -784,10 +810,14 @@ export default function Problem() {
                 </>
               )}
               <dt>Rating</dt>
-              <dd title="The AoPS rating times 2: an AMC 10 #1 is a 2 and the hardest AIME problem a 12">
-                {p.rating != null ? ratingText(p.rating) : '—'}
-                {p.aops != null && <span className="am-muted"> · AoPS {p.aops}</span>}
-              </dd>
+              {blind ? (
+                <dd className="am-muted">Hidden until you answer</dd>
+              ) : (
+                <dd title="The AoPS rating times 2: an AMC 10 #1 is a 2 and the hardest AIME problem a 12">
+                  {p.rating != null ? ratingText(p.rating) : '—'}
+                  {p.aops != null && <span className="am-muted"> · AoPS {p.aops}</span>}
+                </dd>
+              )}
               {p.aops_url && (
                 <><dt>Solutions</dt><dd><a className="am-link" href={p.aops_url} target="_blank" rel="noreferrer">AoPS wiki ↗</a></dd></>
               )}

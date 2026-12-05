@@ -238,7 +238,34 @@ export interface Prefs {
   notify_streak: boolean;
   /** The rating out of 12 at the top of each problem in a set. */
   show_set_rating: boolean;
+  /** Due misses in one review set (backend/amc/engine.py REVIEW_SET_SIZES). */
+  review_set_size: ReviewSetSize;
+  /** The order the Problems page opens in when the address names none. */
+  problems_sort: ProblemsSort;
+  /** A-E, Enter and the arrows on a problem page. */
+  keyboard_shortcuts: boolean;
+  /** The line under a problem naming the keys that do something now. */
+  key_hints: boolean;
+  /** The stopwatch on a problem outside a timed set (the time is recorded either way). */
+  show_stopwatch: boolean;
+  /** "How sure are you?" once a choice is picked. */
+  ask_confidence: boolean;
+  /** "Why did you miss it?" under a wrong answer. */
+  ask_miss_reason: boolean;
+  /** Ask before Show solution, which counts as a miss. */
+  confirm_reveal: boolean;
+  /** Topic, technique and rating hidden until the problem is answered. */
+  blind_practice: boolean;
+  /** A solution all at once, or one step at a time. */
+  solution_steps: 'all' | 'one';
+  /** How large a problem's text is drawn (`data-text-size` on the page). */
+  problem_text_size: ProblemTextSize;
 }
+
+export const REVIEW_SET_SIZES = [6, 8, 12, 16, 20] as const;
+export type ReviewSetSize = (typeof REVIEW_SET_SIZES)[number];
+export type ProblemsSort = 'source' | 'difficulty' | 'hardest' | 'topic';
+export type ProblemTextSize = 'standard' | 'large' | 'larger';
 
 export interface Settings extends Prefs {
   /** On the user row rather than in user_settings. Historical; see the API. */
@@ -339,6 +366,17 @@ export const DEFAULTS: Prefs = {
   notify_mocks: true,
   notify_streak: true,
   show_set_rating: true,
+  review_set_size: 12,
+  problems_sort: 'source',
+  keyboard_shortcuts: true,
+  key_hints: true,
+  show_stopwatch: true,
+  ask_confidence: true,
+  ask_miss_reason: true,
+  confirm_reveal: true,
+  blind_practice: false,
+  solution_steps: 'all',
+  problem_text_size: 'standard',
 };
 
 /** What the API gives an account that has never set one. */

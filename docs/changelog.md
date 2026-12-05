@@ -2,6 +2,26 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-04 — Settings for how a problem page works
+
+Settings had one practice switch. It now has eleven more, each read by the page it
+names (backend/api/settings.py FIELDS; frontend/src/services/settings.ts):
+
+- **Solving problems**, a new section, all read by pages/amc/Problem.tsx: keyboard
+  shortcuts, the line of key hints, the stopwatch (time is still recorded with it off;
+  a timed set's clock always shows), **ask before Show solution** (on by default, since
+  a reveal counts as a miss), **solutions one step at a time** (the main idea and the
+  common mistake wait for the last step), **blind practice** (topic, technique and
+  rating hidden until answered, as a mixed set already did), and the "how sure are
+  you?" and "why did you miss?" questions.
+- **Practice**: the **review set size** (6, 8, 12, 16 or 20), which the server reads
+  too, so "Start a review set", today's plan, the dashboard and the review
+  notification all deal the same number (backend/amc/plan_view.py
+  `review_set_size`); and the order the Problems page opens in. An order in the
+  address still wins, and Contest order is written into it when it is not the default.
+- **Appearance**: problem text size, Standard, Large or Larger, for statements,
+  choices and solutions (`data-text-size`, set by context/SettingsProvider.tsx).
+
 ## 2026-12-04 — A search box that keeps up, answers by keyboard, and a lighter server
 
 **The Problems list draws a page at a time** (pages/amc/Problems.tsx). It drew all

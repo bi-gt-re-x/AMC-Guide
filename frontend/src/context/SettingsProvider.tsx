@@ -211,6 +211,17 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     else root.removeAttribute('data-motion');
   }, [prefs.reduce_motion]);
 
+  /* How large a problem's text is drawn (styles/amc.css, `[data-text-size]`).
+     Absent at the default, like the two above. */
+  useEffect(() => {
+    const root = document.documentElement;
+    if (prefs.problem_text_size && prefs.problem_text_size !== 'standard') {
+      root.setAttribute('data-text-size', prefs.problem_text_size);
+    } else {
+      root.removeAttribute('data-text-size');
+    }
+  }, [prefs.problem_text_size]);
+
   /* The clock the whole app writes times on, set for the render that is about
      to happen rather than after it.
 

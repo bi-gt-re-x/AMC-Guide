@@ -58,9 +58,12 @@ import { ArrowLeft } from 'lucide-react';
 import { ErrorState, Loading } from '@/components';
 import { useApi, useAuth, useDocumentTitle, usePageEntrance, useSettings, useTheme } from '@/hooks';
 import { settings as service } from '@/services';
+import { REVIEW_SET_SIZES } from '@/services/settings';
 import type {
   Accent,
   Prefs,
+  ProblemsSort,
+  ProblemTextSize,
   ResetScope,
   Settings as Prefsheet,
   ThemeMode,
@@ -139,6 +142,43 @@ function Toggle({
     >
       <i aria-hidden="true" />
     </button>
+  );
+}
+
+/** One of a few answers, side by side: the row's whole choice at a glance. */
+function Segmented<T extends string | number>({
+  value,
+  options,
+  onPick,
+  busy,
+  label,
+  disabled = false,
+}: {
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onPick: (value: T) => void;
+  busy: boolean;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="st-seg" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={String(option.value)}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          className={`st-pick${value === option.value ? ' is-on' : ''}`}
+          disabled={busy || disabled}
+          onClick={() => {
+            if (value !== option.value) onPick(option.value);
+          }}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -614,6 +654,25 @@ export default function Settings() {
             ),
           },
           {
+            id: 'text-size',
+            label: 'Problem text size',
+            hint: 'The size of problem statements, answer choices and solutions.',
+            wide: true,
+            control: (
+              <Segmented<ProblemTextSize>
+                value={prefs.problem_text_size}
+                options={[
+                  { value: 'standard', label: 'Standard' },
+                  { value: 'large', label: 'Large' },
+                  { value: 'larger', label: 'Larger' },
+                ]}
+                busy={busy}
+                label="Problem text size"
+                onPick={(value) => void savePref({ problem_text_size: value }, 'Text size')}
+              />
+            ),
+          },
+          {
             id: 'motion',
             label: 'Reduce animations',
             hint: 'Turns off page transitions and bar animations across the app.',
@@ -655,10 +714,167 @@ export default function Settings() {
         ],
       },
       {
+        id: 'solving',
+        label: 'Solving problems',
+        group: 'Personalization',
+        note: 'How a problem page behaves while you work on it.',
+        items: [
+          {
+            id: 'keyboard',
+            label: 'Keyboard shortcuts',
+            hint: 'A–E picks a choice, Enter checks it, → and ← go to the next and previous problem.',
+            control: (
+              <Toggle
+                on={prefs.keyboard_shortcuts}
+                busy={busy}
+                label="Keyboard shortcuts"
+                onFlip={() => void savePref({ keyboard_shortcuts: !prefs.keyboard_shortcuts }, 'Keyboard shortcuts')}
+              />
+            ),
+          },
+          {
+            id: 'key-hints',
+            label: 'Show the keys under each problem',
+            hint: prefs.keyboard_shortcuts
+              ? 'A short line naming the keys that work right now. The keys still work with it off.'
+              : 'Turn keyboard shortcuts on to change this.',
+            control: (
+              <Toggle
+                on={prefs.key_hints && prefs.keyboard_shortcuts}
+                busy={busy}
+                disabled={!prefs.keyboard_shortcuts}
+                label="Show the keys under each problem"
+                onFlip={() => void savePref({ key_hints: !prefs.key_hints }, 'Key hints')}
+              />
+            ),
+          },
+          {
+            id: 'stopwatch',
+            label: 'Show the stopwatch',
+            hint: 'The time on a problem as you work. Your time is still recorded with it hidden, and a '
+              + "timed set's clock always shows.",
+            control: (
+              <Toggle
+                on={prefs.show_stopwatch}
+                busy={busy}
+                label="Show the stopwatch"
+                onFlip={() => void savePref({ show_stopwatch: !prefs.show_stopwatch }, 'Stopwatch')}
+              />
+            ),
+          },
+          {
+            id: 'confirm-reveal',
+            label: 'Ask before showing a solution',
+            hint: 'Show solution counts as a miss and brings the problem back for review, so it asks first.',
+            control: (
+              <Toggle
+                on={prefs.confirm_reveal}
+                busy={busy}
+                label="Ask before showing a solution"
+                onFlip={() => void savePref({ confirm_reveal: !prefs.confirm_reveal }, 'Solution check')}
+              />
+            ),
+          },
+          {
+            id: 'solution-steps',
+            label: 'How solutions open',
+            hint: 'One step at a time lets you try the next step yourself before reading it.',
+            wide: true,
+            control: (
+              <Segmented
+                value={prefs.solution_steps}
+                options={[{ value: 'all', label: 'All at once' }, { value: 'one', label: 'One step at a time' }] as const}
+                busy={busy}
+                label="How solutions open"
+                onPick={(value) => void savePref({ solution_steps: value }, 'Solutions')}
+              />
+            ),
+          },
+          {
+            id: 'blind',
+            label: 'Blind practice',
+            hint: 'Hides the topic, technique and rating until you answer, so you practise spotting what a '
+              + 'problem needs. Mixed sets always do this.',
+            control: (
+              <Toggle
+                on={prefs.blind_practice}
+                busy={busy}
+                label="Blind practice"
+                onFlip={() => void savePref({ blind_practice: !prefs.blind_practice }, 'Blind practice')}
+              />
+            ),
+          },
+          {
+            id: 'confidence',
+            label: 'Ask how sure I am',
+            hint: '"How sure are you?" after you pick an answer. It powers the confidence notes in Analytics.',
+            control: (
+              <Toggle
+                on={prefs.ask_confidence}
+                busy={busy}
+                label="Ask how sure I am"
+                onFlip={() => void savePref({ ask_confidence: !prefs.ask_confidence }, 'Confidence question')}
+              />
+            ),
+          },
+          {
+            id: 'miss-reason',
+            label: 'Ask why I missed',
+            hint: 'One tap under a wrong answer (careless, didn\'t know the idea, ran out of time…). '
+              + 'It picks your next step, and your study plan trains what you say went wrong, so '
+              + 'turning it off makes the plan less personal.',
+            control: (
+              <Toggle
+                on={prefs.ask_miss_reason}
+                busy={busy}
+                label="Ask why I missed"
+                onFlip={() => void savePref({ ask_miss_reason: !prefs.ask_miss_reason }, 'Miss question')}
+              />
+            ),
+          },
+        ],
+      },
+      {
         id: 'practice',
         label: 'Practice',
         group: 'Personalization',
         items: [
+          {
+            id: 'review-size',
+            label: 'Review set size',
+            hint: 'How many missed problems make one review set: what "Start a review set" deals and '
+              + "what today's plan asks for. The rest wait for later sets.",
+            wide: true,
+            control: (
+              <Segmented
+                value={prefs.review_set_size}
+                options={REVIEW_SET_SIZES.map((n) => ({ value: n, label: String(n) }))}
+                busy={busy}
+                label="Review set size"
+                onPick={(value) => void savePref({ review_set_size: value }, 'Review set size')}
+              />
+            ),
+          },
+          {
+            id: 'problems-sort',
+            label: 'Problems list order',
+            hint: 'How the Problems page is sorted when you open it. You can still change it there.',
+            wide: true,
+            control: (
+              <Segmented<ProblemsSort>
+                value={prefs.problems_sort}
+                options={[
+                  { value: 'source', label: 'Contest order' },
+                  { value: 'difficulty', label: 'Easiest first' },
+                  { value: 'hardest', label: 'Hardest first' },
+                  { value: 'topic', label: 'By topic' },
+                ]}
+                busy={busy}
+                label="Problems list order"
+                onPick={(value) => void savePref({ problems_sort: value }, 'Problems order')}
+              />
+            ),
+          },
           {
             id: 'set-rating',
             label: 'Show my rating during sets',

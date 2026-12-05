@@ -10,7 +10,7 @@
  * solution" — comes back here after 3 days; a right answer on the day moves it
  * to 10, then 21, then out as mastered, and a wrong one starts it over. What is
  * due comes weakest topic first (the server orders it). It is worked in sets
- * of REVIEW_SET (pages/amc/reviewSet.ts): "Start a review set" takes the next
+ * of the account's review set size (pages/amc/reviewSet.ts): "Start a review set" takes the next
  * twelve in that order, so a long backlog is never one sitting. `?start=1` (the
  * Today list's link) starts a set straight away; `?done=1` is a finished set,
  * and `&run=<id>` the stored set whose report it shows (what was right, what
@@ -26,7 +26,7 @@ import { useApi, useDocumentTitle } from '@/hooks';
 import { amc, holdReturn, shortDate, type ReviewItem, type WeakBank } from '@/services/amc';
 import { ReviewStage } from './Problem';
 import { writeWeakSet } from './weakSet';
-import { REVIEW_SET, writeReviewSet } from './reviewSet';
+import { useReviewSetSize, writeReviewSet } from './reviewSet';
 import '@/styles/amc.css';
 
 /** Whether the weak-topics set takes mock problems too: this reader's choice. */
@@ -191,6 +191,7 @@ export default function Review() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { data, error, loading, reload } = useApi(() => amc.review(), []);
+  const setSize = useReviewSetSize();
   const [tab, setTab] = useState<Tab>('due');
   const autostart = params.get('start') === '1';
   const finished = params.get('done') === '1';
@@ -199,7 +200,7 @@ export default function Review() {
   const report = runId && stored.data?.report.id === runId ? stored.data.report : null;
 
   async function startSet(due: ReviewItem[]) {
-    const ids = due.slice(0, REVIEW_SET).map((item) => item.id);
+    const ids = due.slice(0, setSize).map((item) => item.id);
     if (!ids.length) return;
     // Recorded as dealt; if that fails, the problem page records it at the first answer.
     const run = await amc.recordSet({ kind: 'review', problems: ids });
@@ -227,13 +228,13 @@ export default function Review() {
         title="Review"
         actions={data.due.length ? (
           <button type="button" className="am-btn am-btn-primary" onClick={() => void startSet(data.due)}>
-            Start a review set ({Math.min(REVIEW_SET, data.due.length)})
+            Start a review set ({Math.min(setSize, data.due.length)})
           </button>
         ) : undefined}
       >
         <p>
           Every problem you get wrong comes back after {data.intervals.join(', ')} days, until you get it right three
-          times. Work through them {REVIEW_SET} at a time, weakest topics first. One set a day is enough.
+          times. Work through them {setSize} at a time, weakest topics first. One set a day is enough.
         </p>
         {finished && (
           <p className="am-review-done" role="status">
@@ -252,8 +253,8 @@ export default function Review() {
         {/* Today's set, not the backlog: reviews come a set at a time. */}
         <div className="am-stat">
           <dt>Today's set</dt>
-          <dd className="am-stat-value">{Math.min(REVIEW_SET, data.due.length)}</dd>
-          {data.due.length > REVIEW_SET && <dd className="am-stat-hint">The rest wait for later sets</dd>}
+          <dd className="am-stat-value">{Math.min(setSize, data.due.length)}</dd>
+          {data.due.length > setSize && <dd className="am-stat-hint">The rest wait for later sets</dd>}
         </div>
         <div className="am-stat"><dt>Coming up</dt><dd className="am-stat-value">{data.upcoming.length}</dd></div>
         <div className="am-stat"><dt>Mastered</dt><dd className="am-stat-value">{data.mastered.length}</dd></div>

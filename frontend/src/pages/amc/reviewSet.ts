@@ -5,10 +5,19 @@
  * `?review=1` reads them for "k of N" and the next one. Per tab
  * (sessionStorage); with storage blocked the walk falls back to the next due.
  */
+import { useContext } from 'react';
+import { SettingsContext } from '@/context/contexts';
+
 const KEY = 'amc-review-set';
 
-/** Matches backend/amc/engine.py REVIEW_SET. */
+/** Matches backend/amc/engine.py REVIEW_SET: the size an account that never chose one gets. */
 export const REVIEW_SET = 12;
+
+/** The account's review set size (Settings, "Review set size"), which the
+ *  server's plan and notifications read too (backend/amc/plan_view.py). */
+export function useReviewSetSize(): number {
+  return useContext(SettingsContext)?.prefs.review_set_size ?? REVIEW_SET;
+}
 
 /** The walk as stored: its problems, and the stored set (amc_set_runs.id) its answers count in. */
 export interface SetWalk {
