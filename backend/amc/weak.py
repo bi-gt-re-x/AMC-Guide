@@ -1,6 +1,6 @@
 """The weak-topics bank on the Review page: twelve problems from the topics the
-account does worst in, drawn from the official papers, and from the AMC Guide and
-Step mocks too when the reader asks for them.
+account does worst in, drawn from the official papers and the AMC Guide and Step
+mocks (official papers only when the reader unticks the mocks).
 
 **Weak** means *missed*. A topic comes first when the student has got its
 problems wrong, ranked by the share missed, shrunk toward the middle so one
@@ -12,7 +12,7 @@ few answers they rest on.
 
 **Which problems.** The pool is every problem at the account's contest level
 (an AMC 12 student also gets AMC 10 problems) from the imported official papers,
-plus the mock problems when asked. A problem already solved, or already waiting
+plus the mock problems unless the reader leaves them out. A problem already solved, or already waiting
 in the error log, is left out: the log has its own schedule. Within a topic the
 problems the student gets right about two times in three come first, judged by
 their level *in that topic* (backend/amc/smart.py's fit of the topic's own

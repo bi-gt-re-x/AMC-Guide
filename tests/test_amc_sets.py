@@ -1177,6 +1177,435 @@ def _aime_7():
     return c
 
 
+def _cube_rotations():
+    """The 24 rotations of a cube, as permutations of its faces +x, -x, +y, -y, +z, -z."""
+    faces = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+    rx = lambda v: (v[0], -v[2], v[1])
+    ry = lambda v: (v[2], v[1], -v[0])
+    group, frontier = {tuple(range(6))}, [tuple(range(6))]
+    gens = [tuple(faces.index(rx(f)) for f in faces), tuple(faces.index(ry(f)) for f in faces)]
+    while frontier:
+        g = frontier.pop()
+        for h in gens:
+            gh = tuple(h[g[i]] for i in range(6))
+            if gh not in group:
+                group.add(gh)
+                frontier.append(gh)
+    assert len(group) == 24
+    return group
+
+
+def _a10_8():
+    c = {}
+    c[1] = F(sum(range(2, 21, 2)), sum(range(1, 11)))
+    c[2] = F(75, 3) * 20 / 100
+    c[3] = next(n for n in range(3, 50) if F(180 * (n - 2), n) == 150)
+    c[4] = ndivisors(72)
+    c[5] = next(3 * b for b in range(1, 100) if 3 * b + 8 == 2 * (b + 8))
+    c[6] = F(150 ** 2 - 100 ** 2, 100 ** 2)
+    c[7] = F(sum(1 for a, b in product(range(1, 7), repeat=2) if a + b in (2, 3, 5, 7, 11)), 36)
+    c[8] = 2 ** 10 - 2 ** 9 - 2 ** 8
+    c[9] = 5 * 12 - 4 * 10
+    c[10] = triangle_area((0, 0), (6, 2), (2, 5))
+    c[11] = sum(1 for n in range(100, 1000) if sum(map(int, str(n))) == 5)
+    k = next(k for k in range(1, 20) if (3 * k) ** 2 + (4 * k) ** 2 == 20 ** 2)
+    c[12] = F(3 * k * 4 * k, 2)
+    c[13] = pow(3, 100, 7)
+    d = F(31 - 11, 5)
+    c[14] = 11 + 17 * d
+    c[15] = sum(1 for t in combinations(range(8), 3)
+                if all(min((i - j) % 8, (j - i) % 8) != 1 for i, j in combinations(t, 2)))
+    # inside both quarter circles: centred at A = (0, 0) and C = (4, 4), radius 4, within the square
+    n = 800
+    inside = sum(1 for i in range(n) for j in range(n)
+                 for x, y in [((i + 0.5) * 4 / n, (j + 0.5) * 4 / n)]
+                 if x * x + y * y <= 16 and (x - 4) ** 2 + (y - 4) ** 2 <= 16) * (4 / n) ** 2
+    assert abs(inside - (8 * math.pi - 16)) < 0.05
+    c[16] = 8 * math.pi - 16
+    c[17] = sum(1 for a in range(1, 1441) if 1440 % a == 0 and math.gcd(a, 1440 // a) == 12)
+    c[18] = sum(1 for x in range(-50, 50) if abs(x - 3) + abs(x + 2) <= 9)
+    c[19] = 8 * (F(10, 4) ** 2) - 8
+    # |x - y| < 1/3 on a fine grid of the unit square
+    m = 900
+    hits = sum(1 for i in range(m) for j in range(m) if abs(i - j) * 3 < m)
+    assert abs(F(hits, m * m) - F(5, 9)) < F(1, 200)
+    c[20] = F(5, 9)
+    c[21] = sum(1 for x in range(1, 100) for y in range(1, 100) if F(1, x) + F(1, y) == F(1, 6))
+    c[22] = sum(1 for n in range(1, 1000) if list(str(n)) == sorted(set(str(n))))
+    r, s_ = (5 + math.sqrt(13)) / 2, (5 - math.sqrt(13)) / 2
+    c[23] = r * r / s_ + s_ * s_ / r
+    c[24] = sum(1 for n in range(1, 1001) if n * n % 100 == 1)
+    pts = list(product(range(5), repeat=2))
+    have = set(pts)
+    squares = set()
+    for p, q in permutations(pts, 2):
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        r, s = (q[0] - dy, q[1] + dx), (p[0] - dy, p[1] + dx)
+        if r in have and s in have:
+            squares.add(frozenset((p, q, r, s)))
+    c[25] = len(squares)
+    return c
+
+
+def _a12_8():
+    c = {}
+    c[1] = sum(F(1, k * (k + 1)) for k in range(1, 6))
+    c[2] = F(300, F(150, 50) + F(150, 75))
+    c[3] = round(math.log(81, 3) - math.log2(1 / 8))
+    r = [(6 + math.sqrt(20)) / 2, (6 - math.sqrt(20)) / 2]
+    c[4] = round(r[0] ** 2 + r[1] ** 2, 9)
+    f = lambda x: 2 * x + 3
+    g = lambda x: x * x - 1
+    c[5] = f(g(2)) - g(f(2))
+    t = math.atan2(-12, 5)                         # cos = 5/13 in the fourth quadrant
+    assert math.isclose(math.cos(t), 5 / 13)
+    c[6] = round(math.sin(2 * t), 12)
+    c[7] = round(((1 + 1j) ** 8).real)
+    rr = F(3, 4)
+    assert F(6) / (1 - rr) == 24
+    c[8] = 6 * rr ** 2
+    # P(x) = (x - 1)(x - 2)Q(x) + ax + b with P(1) = 3, P(2) = 5
+    a, b = 5 - 3, 3 - (5 - 3)
+    assert a + b == 3 and 2 * a + b == 5
+    c[10] = '$2x + 1$' if (a, b) == (2, 1) else None
+    # log_a b = 2, log_b c = 3: try a = 2
+    A = 2
+    B, C = A ** 2, A ** 6
+    c[12] = round(math.log(B * C, A))
+    divs = [(x, y) for x in range(7) for y in range(7)]
+    c[14] = F(sum(1 for x, y in divs if x >= 3 and y >= 3), len(divs))
+    xs = [x for x in range(-6, 7) if x * x + (x + 1) ** 2 == 25]
+    (x1, x2) = xs
+    c[16] = math.dist((x1, x1 + 1), (x2, x2 + 1))
+    n = 30 ** 4
+    c[19] = sum(1 for d in range(1, math.isqrt(n) + 1) if n % (d * d) == 0)
+    c[22] = round(sum(1 / (1 + math.tan(math.radians(k))) for k in range(1, 90)), 9)
+    c[23] = F(sum(max(a, b) for a, b in product(range(1, 7), repeat=2)), 36)
+    # inradius = 3V / (surface area) for the regular tetrahedron of edge 6
+    V = 6 ** 3 / (6 * math.sqrt(2))
+    S = 4 * math.sqrt(3) / 4 * 36
+    c[24] = 3 * V / S
+    a = F(1)
+    for k in range(1, 20):
+        a = a / (1 + k * a)
+    c[25] = a
+    return c
+
+
+def _aime_8():
+    c = {}
+    c[1] = sum(1 for n in range(1, 1001) if (n % 3 == 0 or n % 5 == 0) and n % 7)
+    c[2] = sum(map(int, str(10 ** 50 - 50)))
+    c[3] = next(math.isqrt(a * a + b * b) for a in range(1, 90) for b in range(a, 90)
+                if a * b == 540 and (a * a + b * b) == math.isqrt(a * a + b * b) ** 2
+                and a + b + math.isqrt(a * a + b * b) == 90)
+    f = F(sum(1 for t in combinations(range(1, 11), 3) if t[1] - t[0] == t[2] - t[1]), math.comb(10, 3))
+    c[4] = f.numerator + f.denominator
+    c[5] = next(n for n in range(1, 343)
+                for a, b, cc in [(n // 49, n // 7 % 7, n % 7)]
+                if a and cc and n == cc * 81 + b * 9 + a and max(a, b, cc) < 7)
+    c[6] = next(x + x ** 3 for x in range(2, 10) if x ** 4 == 81)
+    c[7] = math.comb(12, 6) - math.comb(6, 3) ** 2
+    # incircle of 13-14-15 touches BC at D and CA at E: B = (0, 0), C = (14, 0), A = (5, 12)
+    A, B, Cc = (F(5), F(12)), (F(0), F(0)), (F(14), F(0))
+    s = 21
+    D = (Cc[0] - (s - 13), F(0))
+    ce = s - 13
+    E = (Cc[0] + (A[0] - Cc[0]) * F(ce, 15), Cc[1] + (A[1] - Cc[1]) * F(ce, 15))
+    de2 = (D[0] - E[0]) ** 2 + (D[1] - E[1]) ** 2
+    c[8] = de2.numerator + de2.denominator
+    c[9] = next(k for k in range(1, 200) if pow(2, k, 125) == 1)
+    c[10] = sum(1 for n in range(1, 1000) if n % math.isqrt(n) == 0)
+    roots = _roots([1, 0, -7, 5])
+    c[11] = round(sum(z ** 4 for z in roots).real)
+    bd, dc = F(7 * 9, 15), F(8 * 9, 15)
+    ad2 = 7 * 8 - bd * dc
+    # check with coordinates: B = (0, 0), C = (9, 0), A from AB = 7, AC = 8
+    ax = F(49 - 64 + 81, 18)
+    ay2 = 49 - ax * ax
+    assert (ax - bd) ** 2 + ay2 == ad2
+    c[12] = ad2.numerator + ad2.denominator
+    c[13] = sum(1 for a in range(1, 51) for b in range(1, 51) if (a * a + b * b) % 13 == 0)
+    w = [complex(math.cos(2 * math.pi * k / 7), math.sin(2 * math.pi * k / 7)) for k in range(1, 7)]
+    c[14] = round(abs(math.prod(2 - z for z in w)))
+    c[15] = sum(1 for q in permutations(range(7)) if all(abs(q[i] - q[i + 1]) != 1 for i in range(6)))
+    return c
+
+
+def _a10_9():
+    c = {}
+    c[1] = math.prod(1 - F(1, k) for k in range(2, 11))
+    c[2] = F(3, 24) * 60
+    c[3] = abs(30 * 3.5 - 6 * 30)                 # hour hand at 105 degrees, minute hand at 180
+    f = F(36, 99)
+    c[4] = f.numerator + f.denominator
+    best = None
+    for t in product(range(-20, 21), repeat=5):
+        s = sorted(t)
+        if sum(s) == 40 and s[2] == 9 and list(s) == list(t):
+            counts = {v: s.count(v) for v in s}
+            top = max(counts.values())
+            if [v for v in counts if counts[v] == top] == [10]:
+                best = s[0] if best is None else min(best, s[0])
+    c[5] = best
+    c[6] = 2 ** 3 - 3 ** 2 + 4 ** 0
+    c[7] = 100 - 25 * math.pi
+    c[8] = sum(1 for n in range(100, 301) if n % 6 == 0 and n % 8 == 0)
+    x = next(x for x in range(-20, 20) if 2 * x + 3 == -x + 9)
+    c[9] = math.hypot(x, 2 * x + 3)
+    c[10] = F(sum(1 for a, b in combinations('RRRRBBBBBB', 2) if a == b), math.comb(10, 2))
+    s = 16
+    c[11] = F(int(math.sqrt(s * 6 * 6 * 4)), s)
+    c[12] = round(math.log2(3) * math.log(4, 3), 12)
+    c[13] = len(set(permutations('COOKBOOK')))
+    c[14] = round(math.sqrt(3) / 4 * (6 * math.sqrt(3)) ** 2, 9)
+    c[15] = (2 ** 2027 + 3 ** 2027) % 10
+    c[16] = 1 / (F(1, 6) + F(1, 4) - F(1, 12))
+    c[17] = math.comb(5, 2) * math.comb(7, 2)
+    c[18] = len({-(r + 16 // r) for r in range(-16, 17) if r and 16 % r == 0})
+    cp = [p for p in range(1, 16) if p * (16 - p) == 48]
+    c[19] = max(cp) - min(cp)
+    c[20] = F(sum(1 for t in product(range(1, 7), repeat=3) if max(t) == 4), 216)
+    c[21] = sum(sum(map(int, str(n))) for n in range(1, 1000))
+    a, b, cc = next((a, b, cc) for a in range(1, 50) for b in range(1, 50) for cc in range(1, 50)
+                    if a * b == 24 and a * cc == 32 and b * cc == 48)
+    c[22] = math.sqrt(a * a + b * b + cc * cc)
+    c[23] = sum(k for k in range(2, 101) for a in range(1, 101) if k * a + k * (k - 1) // 2 == 100)
+    c[24] = sum(1 for n in range(1000, 10000) if len(set(str(n))) == 2)
+    p = [F(1), F(1, 2)]
+    for _ in range(9):
+        p.append((p[-1] + p[-2]) / 2)
+    c[25] = p[10]
+    return c
+
+
+def _a12_9():
+    c = {}
+    c[1] = F(2 ** 2026 + 2 ** 2024, 2 ** 2025 - 2 ** 2023)
+    c[2] = F(30, 100) * F(40, 100) * 500
+    c[3] = F(5, 2) if 4 ** 2.5 == 32 else None
+    f = lambda x: F(x + 1, x - 1)
+    c[4] = f(f(3))
+    c[5] = math.dist((3, -4), (-1, 1))
+    assert all(x * x + y * y - 6 * x + 8 * y == 0 for x, y in [(3 + 5, -4), (3, -4 + 5)])
+    assert all(x * x + y * y + 2 * x - 2 * y == 7 for x, y in [(-1 + 3, 1), (-1, 1 - 3)])
+    c[6] = math.log(1 / math.sqrt(27), 3)
+    c[7] = 1 - 2 * F(1, 9)
+    c[8] = abs((3 + 4j) / (1 - 1j))
+    c[10] = sum(math.comb(8, k) * 2 ** k for k in range(0, 9, 2))
+    r = F(1, 2)
+    a = 12 * (1 - r)
+    assert a * a / (1 - r * r) == 48
+    c[12] = a
+    c[14] = F(sum(1 for a, b in combinations(range(1, 21), 2) if a * b % 2 == 0), math.comb(20, 2))
+    xs = [(1 + math.sqrt(5)) / 2, (1 - math.sqrt(5)) / 2]
+    c[16] = math.dist((xs[0], xs[0] ** 2), (xs[1], xs[1] ** 2))
+    n, zeros = math.factorial(100), 0
+    while n % 12 == 0:
+        n //= 12
+        zeros += 1
+    c[19] = zeros
+    real = [x for x in range(-20, 21) if x ** 4 - 4 * x ** 3 + 6 * x * x - 4 * x - 15 == 0]
+    assert len(real) == 2                                         # the other two are 1 +- 2i
+    c[22] = math.prod(real)
+    cos_c = F(25 + 64 - 49, 2 * 5 * 8)
+    assert cos_c == F(1, 2)
+    c[23] = 7 / (2 * math.sin(math.pi / 3))
+    g = lambda x: math.sin(x) - x / 100
+    step = 1e-3
+    xs_ = [k * step for k in range(int(-101 / step), int(101 / step) + 1)]
+    signs = 0
+    for a_, b_ in zip(xs_, xs_[1:]):
+        if g(a_) == 0 or g(a_) * g(b_) < 0:
+            signs += 1
+    c[24] = signs
+    c[25] = len({a * a - b * b for a in range(0, 501) for b in range(0, a + 1) if 0 < a * a - b * b < 1000})
+    return c
+
+
+def _aime_9():
+    c = {}
+    c[1] = next(n for n in range(1, 10 ** 4) if ndivisors(n) == 18)
+    S = lambda n: 3 * n * n + 5 * n
+    c[2] = S(50) - S(49)
+    P = (F(8), F(4))
+    assert P[1] == P[0] / 2 and P[1] == -2 * P[0] + 20
+    c[3] = abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2)
+                   in zip([P, (10, 5), (10, 10), (5, 10)], [(10, 5), (10, 10), (5, 10), P]))) / 2
+    rr = F(12 + 35 - 37, 2) + F(37, 2)
+    assert 12 ** 2 + 35 ** 2 == 37 ** 2
+    c[4] = rr.numerator + rr.denominator
+    trip = next((a, b, cc) for a in range(1, 30) for b in range(a, 30) for cc in range(b, 30)
+                if a * cc == b * b and a + b + cc == 21 and a * b * cc == 64)
+    c[5] = sum(x * x for x in trip)
+    dist = lambda i, j: min((i - j) % 12, (j - i) % 12)
+    c[6] = sum(1 for t in combinations(range(12), 3)
+               if len({dist(t[0], t[1]), dist(t[1], t[2]), dist(t[0], t[2])}) < 3)
+    divs = [d for d in range(1, 361) if 360 % d == 0]
+    c[7] = sum(1 for a in divs for b in divs if math.lcm(a, b) == 360)
+    c[8] = sum(n for n in range(1, 100) if ndivisors(n) == 12)
+    B, Cc, A = (0, 0), (14, 0), (5, 12)
+    assert math.dist(A, B) == 13 and math.dist(A, Cc) == 15
+    c[9] = round(math.dist(A, (7, 0)) ** 2)
+    c[10] = sum(1 for n in range(1, 1000) if (n ** 3 - n) % 120 == 0)
+    a = [2, 5]
+    for _ in range(9):
+        a.append(5 * a[-1] - 6 * a[-2])
+    c[11] = a[10] % 1000
+    xs = [x for x in range(1, 180) if abs(math.sin(math.radians(5 * x)) - math.sin(math.radians(x))) < 1e-9]
+    c[12] = sum(xs)
+
+    @lru_cache(None)
+    def strip(n):
+        if n < 0:
+            return 0
+        if n == 0:
+            return 1
+        return 2 * strip(n - 1) + strip(n - 2)
+    c[13] = strip(8)
+    # the small circle: tangent to the line y = 0 and to circles (0, 3) r 3 and (12, 12) r 12
+    big = (2 * math.sqrt(36), 12)
+    r = F(4, 3)
+    xr = 2 * math.sqrt(3 * r)
+    assert math.isclose(math.dist((xr, float(r)), (0, 3)), 3 + r)
+    assert math.isclose(math.dist((xr, float(r)), big), 12 + r)
+    c[14] = r.numerator + r.denominator
+    e = 6 * sum(F(1, k) for k in range(1, 7))
+    c[15] = e.numerator + e.denominator
+    return c
+
+
+def _a10_10():
+    c = {}
+    c[1] = (2026 - 2025) * (2026 + 2025) - 2026 ** 2 + 2025 ** 2
+    c[2] = next(a for a in range(51) if 5 * a + 3 * (50 - a) == 196)
+    c[3] = math.pi * (36 / 4 / 2) ** 2
+    n, p, top = 2 ** 10 - 1, 2, 1
+    while n > 1:
+        while n % p == 0:
+            n //= p
+            top = p
+        p += 1
+    c[4] = top
+    c[5] = F(20 * 80 - 5 * 92, 15)
+    c[6] = F(60, 80 - 60)
+    c[7] = sum(1 for n in range(100, 1000) if all(int(d) % 2 == 0 for d in str(n)))
+    A = 50
+    c[8] = 180 - (180 - A) / 2
+    c[9] = max([2 ** 60, 3 ** 40, 5 ** 20, 6 ** 25, 7 ** 22])
+    c[10] = F(sum(1 for n in range(1, 51) if n % 3 == 0 or n % 4 == 0), 50)
+    # foot of the altitude on the hypotenuse of (0, 0), (6, 0), (0, 8)
+    t = F(36, 100)
+    H = (6 - 6 * t, 8 * t)
+    c[11] = min(triangle_area((0, 0), (6, 0), H), triangle_area((0, 0), (0, 8), H))
+    c[12] = sum(1 for n in range(1, 100) if (n % 2 == 0 or n % 3 == 0) and n % 6)
+    c[13] = sum(F(1, d) for d in range(1, 29) if 28 % d == 0)
+    c[14] = math.pi * 5 ** 2
+    c[15] = math.factorial(6) // (2 ** 3 * math.factorial(3))
+    c[16] = max(n for n in range(100) if n % 5 == 3 and n % 7 == 4)
+    c[17] = triangle_area((0, 0), (6, 2), (3, 6))
+    c[18] = F(sum(1 for t in product((0, 1), repeat=6) if sum(t) > 3), 64)
+    c[19] = sum(1 for n in range(1, 100) if n * n + 1 < 1000 and (n * n + 1) % 5 == 0)
+    s = 2 + 2 * math.sqrt(2)
+    c[20] = s * s - 2 * (math.sqrt(2) ** 2)
+    paths = lambda x, y: math.comb(x + y, x)
+    c[22] = (paths(2, 2) * paths(3, 3) + paths(3, 3) * paths(2, 2)
+             - paths(2, 2) * paths(1, 1) * paths(2, 2))
+    c[21] = sum(1 for n in range(1, 101) if ndivisors(n) % 2 and n % 4)
+    best = min((1 + 1 / a) * (1 + 1 / (1 - a)) for a in (k / 10000 for k in range(1, 10000)))
+    assert abs(best - 9) < 1e-6
+    c[23] = 9
+    c[24] = len({p for p in permutations('TENNESSEE') if 'EE' not in ''.join(p)})
+    count = 0
+    for g in product((0, 1), repeat=16):
+        m = [g[i * 4:(i + 1) * 4] for i in range(4)]
+        count += all(m[i][j] + m[i + 1][j] + m[i][j + 1] + m[i + 1][j + 1] == 2
+                     for i in range(3) for j in range(3))
+    c[25] = count
+    return c
+
+
+def _a12_10():
+    c = {}
+    c[1] = 4 - 3 + F(1, 2)
+    c[2] = F(80) / F(8, 10)
+    c[3] = round(math.sqrt(2) ** 10)
+    c[4] = F(-6, 3)
+    c[5] = round(math.log(8, 4) + math.log(27, 9), 12)
+    f = lambda x: F(2 * x + 1, 1) / (x - 3)
+    c[6] = next(x for x in (F(k, 3) for k in range(-60, 60)) if x != 3 and f(x) == 5)
+    c[7] = round(math.sin(math.radians(15)) * math.cos(math.radians(15)), 12)
+    z = sum(1j ** k for k in range(1, 2027))
+    assert abs(z - (-1 + 1j)) < 1e-6
+    c[8] = '$-1 + i$'
+    z0 = 1 + 1j
+    # x^3 + a x + b with a = -2, b = 4 has the root 1 + i
+    assert abs(z0 ** 3 - 2 * z0 + 4) < 1e-12
+    c[10] = -2 + 4
+    c[12] = sum(k * (k + 1) for k in range(1, 11))
+    # points on a circle: three uniform points contain the centre with probability 1/4
+    n = 2001                                           # odd, so no diameters
+    outside = n * math.comb((n - 1) // 2, 2)
+    assert abs(1 - outside / math.comb(n, 3) - 0.25) < 1e-3
+    c[14] = F(1, 4)
+    c[16] = sum(1 for d in range(1, math.factorial(10) + 1, 2) if math.factorial(10) % d == 0)
+    # 4(x - 2)^2 + 9(y + 3)^2 = 36: semi-axes 3 and 2
+    assert all(4 * x * x + 9 * y * y - 16 * x + 54 * y + 61 == 0 for x, y in [(5, -3), (-1, -3), (2, -1), (2, -5)])
+    c[19] = math.pi * 3 * 2
+    roots = _roots([1, -2, 3, -4])
+    c[22] = round(sum(r ** 3 for r in roots).real)
+    A, B, Cc = (5, 12), (0, 0), (14, 0)
+    a, b, cc = 14, 15, 13
+    I = ((a * A[0] + b * B[0] + cc * Cc[0]) / 42, (a * A[1] + b * B[1] + cc * Cc[1]) / 42)
+    c[23] = math.dist(A, I)
+    c[24] = sum(1 for n in range(1, 101)
+                if any(k * a_ + k * (k - 1) // 2 == n for k in range(2, 20) for a_ in range(1, 101)))
+    c[25] = sum(1 for n in range(1, 1000) if ndivisors(n * n) == 15)
+    return c
+
+
+def _aime_10():
+    c = {}
+    c[1] = sum(n for n in range(1, 500) if n == 7 * sum(map(int, str(n))))
+    c[2] = sum(1 for d in range(1, 12 ** 6 + 1) if 12 ** 6 % d == 0 and 12 ** 5 % d)
+    r = F(20 * 21, 41)
+    # the centre (r, r) lies on the hypotenuse x / 21 + y / 20 = 1
+    assert r / 21 + r / 20 == 1
+    c[3] = r.numerator + r.denominator
+    c[4] = sum(1 for n in range(1, 1001) if (n * n + n) % 77 == 0)
+    pr = F(6, 6 + 5)
+    c[5] = pr.numerator + pr.denominator
+    c[6] = sum(math.factorial(k) for k in range(1, 101)) % 1000
+    x = 2 - math.sqrt(3)
+    side2 = 1 + x * x
+    assert math.isclose(side2, 2 * (1 - x) ** 2)
+    assert math.isclose(math.sqrt(3) / 4 * side2, 2 * math.sqrt(3) - 3)
+    c[7] = 2 + 3 + 3
+    c[8] = sum(1 for t in product('ABC', repeat=7) if 'AA' not in ''.join(t)) % 1000
+    # P = (6 + 8 cos t, 8 sin t)
+    for k in range(8):
+        t = k * math.pi / 4
+        p = (6 + 8 * math.cos(t), 8 * math.sin(t))
+        assert math.isclose(p[0] ** 2 + p[1] ** 2 + (p[0] - 12) ** 2 + p[1] ** 2, 200)
+    c[9] = 64
+    c[10] = sum(1 for x in range(-200, 201) for y in range(-60, 61) if x * x - 4 * x * y + 5 * y * y == 1105)
+    c[11] = sum(1 for n in range(1, 1001) if n * (n + 1) // 2 % 10 == 0)
+    s2 = 169 + 60 * math.sqrt(3)
+    s = math.sqrt(s2)
+    # B = (0, 0), C = (s, 0), A = (s/2, s sqrt3/2); P with PB = 12 and PC = 13, inside
+    px = (144 - 169 + s2) / (2 * s)
+    py = math.sqrt(144 - px * px)
+    assert math.isclose(math.dist((px, py), (s / 2, s * math.sqrt(3) / 2)), 5)
+    c[12] = 169 + 60
+    e = F(sum(1 + sum(1 for i in range(9) if w[i] != w[i + 1])
+              for pos in combinations(range(10), 4)
+              for w in [['B' if i in pos else 'A' for i in range(10)]]), math.comb(10, 4))
+    c[13] = e.numerator + e.denominator
+    c[14] = sum(1 for f in product(range(6), repeat=6) if all(f[f[f[x]]] == x for x in range(6)))
+    c[15] = sum(k * k * math.comb(100, k) for k in range(101)) % 1000
+    return c
+
+
 CHECKS = {
     ('AMC 10', 1): _a10_1,
     ('AMC 10', 2): _a10_2,
@@ -1199,6 +1628,15 @@ CHECKS = {
     ('AIME', 5): _aime_5,
     ('AIME', 6): _aime_6,
     ('AIME', 7): _aime_7,
+    ('AMC 10', 8): _a10_8,
+    ('AMC 10', 9): _a10_9,
+    ('AMC 10', 10): _a10_10,
+    ('AMC 12', 8): _a12_8,
+    ('AMC 12', 9): _a12_9,
+    ('AMC 12', 10): _a12_10,
+    ('AIME', 8): _aime_8,
+    ('AIME', 9): _aime_9,
+    ('AIME', 10): _aime_10,
 }
 
 

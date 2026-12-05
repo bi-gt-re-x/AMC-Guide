@@ -11,7 +11,7 @@ from fractions import Fraction as F
 
 import pytest
 
-from backend.amc import tutor, variants
+from backend.amc import catalog, tutor, variants
 from backend.amc import problems as pb
 from backend.amc.bank import BY_ID
 from backend.database import connection as db
@@ -195,13 +195,22 @@ def test_two_missed_twins_end_the_run(client, today):
 
 
 def test_with_no_twin_left_within_reach_the_page_is_told(client, today):
-    # Three similarity-ratio problems: after two misses the third (an AIME one) is out of reach.
+    # Every other problem a twin could be (same technique, or same family in the
+    # topic) already solved: after the first twin is missed, none is left.
     _answer(client, STEPPED, 'E')
     run = client.post('/api/amc/problems/{}/tutor'.format(STEPPED)).json()['run']
     url = '/api/amc/tutor/{}'.format(run['id'])
     reply = client.post(url, json={'stage': 'twin', 'twin': True}).json()
     assert reply['none_left'] is False and len(reply['run']['twins']) == 1
     twin = reply['run']['twins'][0]['id']
+    p = pb.get(STEPPED)
+    family = catalog.TECHNIQUE_FAMILY[p['technique']]
+    for q in pb.all_problems():
+        if q['id'] in (STEPPED, twin):
+            continue
+        in_topic = q['topic'] == p['topic'] or p['topic'] in q['also']
+        if q['technique'] == p['technique'] or (in_topic and catalog.TECHNIQUE_FAMILY.get(q['technique']) == family):
+            _answer(client, q['id'], str(q['answer']))
     _answer(client, twin, _wrong(twin))
     reply = client.post(url, json={'twin': True}).json()
     assert len(reply['run']['twins']) == 1 and reply['none_left'] is True

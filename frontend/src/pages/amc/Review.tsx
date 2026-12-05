@@ -2,8 +2,8 @@
  * Review, in two parts.
  *
  * **Weak topics**: twelve problems from the topics the account has missed most
- * (backend/amc/weak.py), more of them from the worst, from the official papers,
- * and from the AMC Guide and Step mocks too when the box is ticked. "Start the 12" walks them on the problem
+ * (backend/amc/weak.py), more of them from the worst, from the official papers
+ * and the AMC Guide and Step mocks (untick the box for official papers only). "Start the 12" walks them on the problem
  * page (`?weak=1`); the set holds still for the day, "New set" draws another.
  *
  * **Wrong problems**: the error log. Every miss — practice, mock, or "show
@@ -29,21 +29,22 @@ import { writeWeakSet } from './weakSet';
 import { useReviewSetSize, writeReviewSet } from './reviewSet';
 import '@/styles/amc.css';
 
-/** Whether the weak-topics set takes mock problems too: this reader's choice. */
+/** Whether the weak-topics set takes mock problems too: on unless this reader
+ * turned it off ('0'). An older '1' (ticked when it was off by default) reads as on. */
 const WEAK_MOCKS_KEY = 'amc-weak-mocks';
 
 function readMocksChoice(): boolean {
   try {
-    return localStorage.getItem(WEAK_MOCKS_KEY) === '1';
+    return localStorage.getItem(WEAK_MOCKS_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
 function writeMocksChoice(on: boolean) {
   try {
-    if (on) localStorage.setItem(WEAK_MOCKS_KEY, '1');
-    else localStorage.removeItem(WEAK_MOCKS_KEY);
+    if (on) localStorage.removeItem(WEAK_MOCKS_KEY);
+    else localStorage.setItem(WEAK_MOCKS_KEY, '0');
   } catch {
     /* storage blocked: the choice lasts until the page is left */
   }

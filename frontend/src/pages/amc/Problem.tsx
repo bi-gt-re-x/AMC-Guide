@@ -38,7 +38,7 @@ import {
 import { useApi, useDocumentTitle, usePageSwap } from '@/hooks';
 import { useAmcSummary } from '@/hooks/useAmcSummary';
 import { SettingsContext } from '@/context/contexts';
-import { DEFAULTS as PREF_DEFAULTS } from '@/services/settings';
+import { DEFAULTS as PREF_DEFAULTS, type TechniquePlace } from '@/services/settings';
 import {
   amc, announceAmcChanged, holdReturn, shortDate, type AttemptReply, type ConfidenceId, type MissState, type Problem as ProblemData,
 } from '@/services/amc';
@@ -57,6 +57,12 @@ export function ReviewStage({ stage }: { stage: number }) {
     </span>
   );
 }
+
+/** A practice set's mode as Settings' "Show the technique at the top" names it. */
+const SET_PLACE: Record<string, TechniquePlace> = {
+  learn: 'learn', practice: 'practice', accuracy: 'practice', spaced: 'practice', timed: 'timed',
+  challenge: 'challenge', mixed: 'mixed',
+};
 
 /** The query parameters that pick a mode rather than a list to walk. */
 const WALK_IGNORES = new Set(['review', 'weak', 'set', 'tutor']);
@@ -222,6 +228,13 @@ export default function Problem() {
   // hides the rating too, until it is answered or was answered before.
   const blind = prefs.blind_practice && !locked;
   const hideTopic = (Boolean(practiceSet?.hideTopic) && !answered) || blind;
+  // The technique named at the top, where Settings says ("Show the technique
+  // at the top"): a problem on its own, or the kind of set it is in. It is in
+  // the details below either way. A mixed set and blind practice keep it back
+  // until answered, as they do the topic: the technique would give the topic away.
+  const place: TechniquePlace = reviewing ? 'review' : weak ? 'weak' : !inSet ? 'single'
+    : SET_PLACE[practiceSet?.mode ?? 'practice'] ?? 'practice';
+  const showTechnique = prefs.technique_in.includes(place) && !hideTopic;
   const [seconds, setSeconds] = useStopwatch(!locked && !loading);
   useEffect(() => setSeconds(0), [problemId, retry, setSeconds]);
   // A timed or challenge set runs on one clock for the whole set: when it is
@@ -544,7 +557,11 @@ export default function Problem() {
   const goPrev = prevId
     ? () => navigate(inWalk ? `/problems/${prevId}?${inSet ? 'set=1' : 'weak=1'}` : walkHref(prevId))
     : null;
-  const letters = !locked && p.choices ? 'ABCDE'.slice(0, p.choices.length) : '';
+  // An AIME problem outside a timed AIME sitting can be done from five
+  // choices (backend/amc/engine.py int_choices; Settings, "Answer choices on
+  // AIME problems"): each choice stands for its integer, which is what is sent.
+  const intChoices = !p.choices && prefs.aime_choices && p.int_choices?.length ? p.int_choices : null;
+  const letters = !locked && (p.choices || intChoices) ? 'ABCDE'.slice(0, (p.choices ?? intChoices)!.length) : '';
 
   /**
    * The answer sheet by keyboard, as on a mock's exam screen (TakeMock.tsx):
@@ -577,7 +594,8 @@ export default function Problem() {
     } else if (key.length === 1 && letters.includes(key.toUpperCase())) {
       event.preventDefault();
       const letter = key.toUpperCase();
-      pick(answer === letter ? '' : letter);
+      const stands = intChoices ? intChoices['ABCDE'.indexOf(letter)]! : letter;
+      pick(answer === stands ? '' : stands);
     }
   };
 
@@ -631,6 +649,9 @@ export default function Problem() {
               )}
               {!hideTopic && <Link className="am-tag" to={`/topics/${p.topic}`}>{p.topic_name}</Link>}
               {!hideTopic && p.also.map((t) => <Link key={t.id} className="am-tag" to={`/topics/${t.id}`}>{t.name}</Link>)}
+              {showTechnique && p.technique_name && p.technique !== 'official' && (
+                <span className="am-tag am-tag-technique" title="The technique this problem needs">Technique · {p.technique_name}</span>
+              )}
               {!blind && <span className="am-tag"><Difficulty value={p.difficulty} rating={p.rating} /></span>}
               {p.official && <span className="am-tag">Official</span>}
               {p.ai && <span className="am-tag" title="Written by the AI; kept because an independent second solve agreed">AI practice</span>}
@@ -642,7 +663,8 @@ export default function Problem() {
             {p.diagram && <DiagramNote diagram={p.diagram} href={p.aops_url} />}
 
             <AnswerInput
-              choices={p.choices}
+              choices={p.choices ?? (intChoices ? intChoices.map((v) => `$${v}$`) : null)}
+              values={intChoices ?? undefined}
               value={showKey && !answer ? given ?? '' : answer}
               onChange={pick}
               locked={locked}

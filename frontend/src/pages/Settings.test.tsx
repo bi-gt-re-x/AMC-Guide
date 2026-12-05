@@ -183,3 +183,24 @@ describe('Practice sizes and order', () => {
     expect(update).toHaveBeenCalledWith({ problem_text_size: 'larger' });
   });
 });
+
+describe('Solving: AIME choices and where the technique shows', () => {
+  it('turns the AIME choices off', async () => {
+    const update = open('solving');
+    fireEvent.click(await screen.findByRole('switch', { name: 'Answer choices on AIME problems' }));
+    expect(update).toHaveBeenCalledWith({ aime_choices: false });
+  });
+
+  it('adds and takes away the places the technique is shown', async () => {
+    const update = open('solving', { technique_in: ['learn'] });
+    const places = await screen.findByRole('group', { name: 'Show the technique at the top' });
+    expect(within(places).getByRole('button', { name: 'Learn sets' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(places).getByRole('button', { name: 'Review sets' }));
+    expect(update).toHaveBeenCalledWith({ technique_in: ['learn', 'review'] });
+    // Held while it saves, then free again.
+    const learn = within(places).getByRole('button', { name: 'Learn sets' });
+    await waitFor(() => expect(learn).toBeEnabled());
+    fireEvent.click(learn);
+    expect(update).toHaveBeenLastCalledWith({ technique_in: [] });
+  });
+});

@@ -53,6 +53,8 @@ export interface Problem {
   statement: string;
   choices: string[] | null;
   format: 'choice' | 'integer';
+  /** An integer-answer (AIME) problem's five choices for practice, or null. */
+  int_choices?: string[] | null;
   sources: Source[];
   /** An imported official problem (backend/amc/official.py). */
   official?: boolean;

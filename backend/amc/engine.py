@@ -3,6 +3,7 @@ plan and search. Pure functions over catalog content and an account's rows
 (store.py), so every rule can be tested without a database.
 """
 import re
+import zlib
 from datetime import date, timedelta
 from functools import lru_cache
 
@@ -99,6 +100,39 @@ def _variant_of(source):
             'number': where[0]['number'] if where else None}
 
 
+def int_choices(problem):
+    """Five answer choices for a problem answered with an integer (an AIME
+    problem), shown outside a timed AIME sitting so the problem can be done
+    the way an AMC problem is (Settings, `aime_choices`); None for a problem
+    that has choices of its own.
+
+    The four wrong ones are the slips an answer most often comes out as: ten
+    off, half or double, the digits reversed, a tenth off, one off, a hundred
+    off. They are sorted like an AMC's choices, and which of the five
+    is right depends on the problem (its id), not on the answer's size."""
+    if problem.get('choices') or problem.get('answer') is None:
+        return None
+    try:
+        a = int(problem['answer'])
+    except (TypeError, ValueError):
+        return None
+    pool = [a - 10, a + 10, a // 2, 2 * a, int(str(a)[::-1]), a - max(1, a // 10), a + max(1, a // 10),
+            a - 1, a + 1, a - 100, a + 100, a + a // 2, a - 2, a + 2, a - 3, a + 3, a + 5, a - 5]
+    seen, below, above = {a}, [], []
+    for v in pool:
+        if 0 <= v <= 999 and v not in seen:
+            seen.add(v)
+            (below if v < a else above).append(v)
+    want = zlib.crc32(problem['id'].encode()) % 5          # how many wrong ones sit below the answer
+    take_below = min(want, len(below))
+    take_above = 4 - take_below
+    if take_above > len(above):
+        take_above = len(above)
+        take_below = min(len(below), 4 - take_above)
+    picked = below[:take_below] + above[:take_above]
+    return [str(v) for v in sorted(picked + [a])]
+
+
 def public(problem, reveal=False):
     """A problem as the client sees it. The answer and write-up only once the
     account has answered it (or asked to see it)."""
@@ -119,6 +153,8 @@ def public(problem, reveal=False):
         'statement': problem['statement'],
         'choices': problem['choices'],
         'format': 'choice' if problem['choices'] else 'integer',
+        # An AIME problem's five choices for practice (`int_choices`).
+        'int_choices': int_choices(problem),
         'sources': catalog.sources(problem['id']),
         'official': bool(problem.get('official')),
         'diagram': problem.get('diagram') or '',

@@ -992,9 +992,9 @@ def review_queue(username: str = Depends(current_username)):
 
 
 @router.get('/api/amc/review/weak')
-def review_weak(mocks: int = 0, draw: int = 0, username: str = Depends(current_username)):
+def review_weak(mocks: int = 1, draw: int = 0, username: str = Depends(current_username)):
     """Twelve problems from the account's weakest topics (backend/amc/weak.py):
-    official papers always, the AMC Guide and Step mocks when `mocks=1`."""
+    official papers and the AMC Guide and Step mocks, official papers only when `mocks=0`."""
     _, _, hist, review_by_id = _context(username)
     plan = store.plan(username)
     target = plan['target'] if plan else 'AMC 10'

@@ -247,6 +247,10 @@ export interface Prefs {
   score_window: ScoreWindow;
   /** A-E, Enter and the arrows on a problem page. */
   keyboard_shortcuts: boolean;
+  /** Five answer choices on an AIME problem outside a timed AIME sitting. */
+  aime_choices: boolean;
+  /** Where the technique a problem needs is named at its top before it is answered. */
+  technique_in: TechniquePlace[];
   /** The line under a problem naming the keys that do something now. */
   key_hints: boolean;
   /** The stopwatch on a problem outside a timed set (the time is recorded either way). */
@@ -271,6 +275,9 @@ export const REVIEW_SET_SIZES = [6, 8, 12, 16, 20] as const;
 export type ReviewSetSize = (typeof REVIEW_SET_SIZES)[number];
 export type ProblemsSort = 'source' | 'difficulty' | 'hardest' | 'topic';
 export type ScoreWindow = '6m' | '1y' | '2y' | '3y' | '4y' | '5y' | 'all';
+/** A problem opened on its own, or the kind of set it is in (practiceSetStore `mode`, review, weak). */
+export const TECHNIQUE_PLACES = ['single', 'learn', 'practice', 'timed', 'challenge', 'mixed', 'review', 'weak'] as const;
+export type TechniquePlace = (typeof TECHNIQUE_PLACES)[number];
 export type ProblemTextSize = 'standard' | 'large' | 'larger';
 
 export interface Settings extends Prefs {
@@ -375,6 +382,8 @@ export const DEFAULTS: Prefs = {
   review_set_size: 12,
   problems_sort: 'source',
   score_window: '6m',
+  aime_choices: true,
+  technique_in: ['learn'],
   keyboard_shortcuts: true,
   key_hints: true,
   show_stopwatch: true,

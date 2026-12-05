@@ -42,7 +42,7 @@ def band(c):
     return 'stretch' if c >= FLOOR - 1e-9 else 'beyond'
 
 
-def pitch(picked, candidates, chance, size, like=None, all_stretch=False, tier=None, strict=False):
+def pitch(picked, candidates, chance, size, like=None, all_stretch=False, tier=None, strict=False, keep=()):
     """`picked` (problem dicts) swapped until at most `challenges_for(size)`
     are challenges, at least one is (where the topic has one), and none is
     beyond reach (where anything closer is left). `candidates` is the
@@ -55,6 +55,8 @@ def pitch(picked, candidates, chance, size, like=None, all_stretch=False, tier=N
     `all_stretch`: every problem should be a challenge (the challenge set).
     `strict`: only a `like` problem may stand in (a spaced set stays problems
     met before, even if that leaves it without a challenge).
+    `keep`: ids never swapped out to make room for a challenge (an accuracy
+    drill's open misses, which are the point of it).
     """
     like = like or (lambda a, b: True)
     tier = tier or (lambda p: 0)
@@ -100,7 +102,7 @@ def pitch(picked, candidates, chance, size, like=None, all_stretch=False, tier=N
     # easiest are what the set is built on), each for a challenge like it
     # where any of them has one, before any unlike swap.
     for alike_only in (True, False):
-        for p in sorted([p for p in picked if band(chance(p)) == 'in'], key=chance):
+        for p in sorted([p for p in picked if band(chance(p)) == 'in' and p['id'] not in keep], key=chance):
             if sum(1 for q in picked if band(chance(q)) == 'stretch') >= want:
                 return picked
             swap(p, 'stretch', alike_only=alike_only)

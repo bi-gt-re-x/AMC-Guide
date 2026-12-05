@@ -325,7 +325,7 @@ def build(topic_id, mode, level, theta, topic_theta, mix, hist, review_by_id, us
         like = lambda a, b: pb.is_official(a['id']) == pb.is_official(b['id'])
     tier = lambda p: (0 if own(p) else 1) + (2 if p in other else 0) + (4 if p in held else 0)
     picked = pitch.pitch(picked, candidates, chance, n, like, all_stretch=mode == 'challenge', tier=tier,
-                         strict=mode == 'spaced')
+                         strict=mode == 'spaced', keep={p['id'] for p in missed} if mode == 'accuracy' else ())
     # Every set easiest first, so it gets harder as it goes; real and mock
     # problems of the same rating mixed, not every mock first.
     picked = pb.mix_sources(sorted(picked, key=lambda p: (p['rating'], p['id'])), key=lambda p: p['rating'])

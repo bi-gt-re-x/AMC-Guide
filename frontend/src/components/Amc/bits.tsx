@@ -151,8 +151,12 @@ export function AnswerInput({
   given,
   onSubmit,
   autoFocus = false,
+  values,
 }: {
   choices: string[] | null;
+  /** What each choice stands for, when it is not its letter: an AIME
+   *  problem's five choices (engine.int_choices) stand for their integers. */
+  values?: string[];
   value: string;
   onChange: (value: string) => void;
   locked?: boolean;
@@ -195,11 +199,12 @@ export function AnswerInput({
     <div className="am-choices" role="radiogroup" aria-label="Answer choices">
       {choices.map((choice, i) => {
         const letter = 'ABCDE'.charAt(i);
-        const picked = value === letter;
+        const stands = values?.[i] ?? letter;
+        const picked = value === stands;
         let state = '';
         if (correct != null) {
-          if (letter === correct) state = ' is-right';
-          else if (letter === given) state = ' is-wrong';
+          if (stands === String(correct)) state = ' is-right';
+          else if (stands === given) state = ' is-wrong';
         }
         return (
           <button
@@ -209,7 +214,7 @@ export function AnswerInput({
             aria-checked={picked}
             className={`am-choice${picked ? ' is-picked' : ''}${state}`}
             disabled={locked}
-            onClick={() => onChange(picked ? '' : letter)}
+            onClick={() => onChange(picked ? '' : stands)}
           >
             <span className="am-choice-letter">{letter}</span>
             <MathText text={choice} className="am-choice-text" />

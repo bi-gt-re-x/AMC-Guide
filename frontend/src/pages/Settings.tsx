@@ -58,7 +58,8 @@ import { ArrowLeft } from 'lucide-react';
 import { ErrorState, Loading } from '@/components';
 import { useApi, useAuth, useDocumentTitle, usePageEntrance, useSettings, useTheme } from '@/hooks';
 import { settings as service } from '@/services';
-import { REVIEW_SET_SIZES } from '@/services/settings';
+import { REVIEW_SET_SIZES, type TechniquePlace } from '@/services/settings';
+
 import type {
   Accent,
   Prefs,
@@ -76,6 +77,14 @@ import { settingsExit } from '@/utils/settingsExit';
 import { THEMES, ThemeCard } from '@/components/Settings/ThemePicker';
 import { Segmented } from '@/components/Settings/Segmented';
 import { usePlanRows } from '@/components/Settings/PlanRows';
+
+/** Settings' "Show the technique at the top": where, in words. */
+const TECHNIQUE_PLACE_LABELS: { value: TechniquePlace; label: string }[] = [
+  { value: 'single', label: 'Problems on their own' }, { value: 'learn', label: 'Learn sets' },
+  { value: 'practice', label: 'Practice sets' }, { value: 'timed', label: 'Timed sets' },
+  { value: 'challenge', label: 'Challenge sets' }, { value: 'mixed', label: 'Mixed sets' },
+  { value: 'review', label: 'Review sets' }, { value: 'weak', label: 'Weak-topic sets' },
+];
 
 const ACCENTS: { key: Accent; label: string; swatch: string }[] = [
   /* The built-in. Stored as 'violet', its name from before the paper look, but
@@ -688,6 +697,43 @@ export default function Settings() {
         group: 'Personalization',
         note: 'How a problem page behaves while you work on it.',
         items: [
+          {
+            id: 'aime-choices',
+            label: 'Answer choices on AIME problems',
+            hint: 'Five choices to pick from on an AIME problem, as on the AMC. A timed AIME mock always '
+              + 'has you type the answer, as the real one does.',
+            control: (
+              <Toggle
+                on={prefs.aime_choices}
+                busy={busy}
+                label="Answer choices on AIME problems"
+                onFlip={() => void savePref({ aime_choices: !prefs.aime_choices }, 'AIME answer choices')}
+              />
+            ),
+          },
+          {
+            id: 'technique-in',
+            label: 'Show the technique at the top',
+            hint: 'Where the technique a problem needs is named above it before you answer. It names the '
+              + 'way in, so it makes a problem easier. It is in the problem’s details either way.',
+            wide: true,
+            control: (
+              <div className="st-plan-chips" role="group" aria-label="Show the technique at the top">
+                {TECHNIQUE_PLACE_LABELS.map(({ value, label }) => {
+                  const on = prefs.technique_in.includes(value);
+                  return (
+                    <button key={value} type="button" className={`st-pick${on ? ' is-on' : ''}`} aria-pressed={on}
+                            disabled={busy}
+                            onClick={() => void savePref({
+                              technique_in: on ? prefs.technique_in.filter((v) => v !== value) : [...prefs.technique_in, value],
+                            }, 'Technique')}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            ),
+          },
           {
             id: 'keyboard',
             label: 'Keyboard shortcuts',

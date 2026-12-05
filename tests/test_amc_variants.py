@@ -7,7 +7,7 @@ from fractions import Fraction as F
 
 import pytest
 
-from backend.amc import bank, engine, pitch, planning, practice, smart, variants
+from backend.amc import bank, engine, planning, practice, variants
 from backend.amc import problems as pb
 from tests.test_amc_sets import same, value
 
@@ -56,22 +56,24 @@ def test_once_a_topic_s_own_problems_are_met_its_sets_deal_new_versions_of_them(
     # A topic with a set's worth of its own problems not met: no new versions yet.
     fresh = practice.build('probability', 'practice', 'AMC 10', 4.5, 4.2, mix, {}, {}, 'u', today)
     assert not [pid for pid in fresh['problems'] if pid.startswith(variants.PREFIX)]
-    # A topic with fewer than a set holds: its own come first, new versions of them
-    # instead of problems only tagged with it.
-    small = practice.build('factors-divisors', 'practice', 'AMC 10', 4.5, 4.2, mix, {}, {}, 'u', today)
-    own = [p for p in pb.all_problems() if p['level'] == 'AMC 10' and p['topic'] == 'factors-divisors']
-    in_reach = {p['id'] for p in own if pitch.band(smart.chance(4.2, p['rating'])) == 'in'}
-    assert len(own) < 8 and in_reach <= set(small['problems'])
+    # A topic with fewer than a set holds: new versions of its problems join them,
+    # so the set is its own problems and new versions of them, not problems only
+    # tagged with it.
+    small = practice.build('quadratics', 'practice', 'AMC 10', 4.5, 4.2, mix, {}, {}, 'u', today)
+    own = [p for p in pb.all_problems() if p['level'] == 'AMC 10' and p['topic'] == 'quadratics'
+           and not p['id'].startswith(variants.PREFIX)]
+    assert len(own) < 8
     assert any(pid.startswith(variants.PREFIX) for pid in small['problems'])
-    hist = engine.history(_seen_long_ago('factors-divisors'))
-    later = practice.build('factors-divisors', 'practice', 'AMC 10', 4.5, 4.2, mix, hist, {}, 'u', today)
+    assert sum(pb.get(pid)['topic'] == 'quadratics' for pid in small['problems']) >= len(small['problems']) - 1
+    hist = engine.history(_seen_long_ago('quadratics'))
+    later = practice.build('quadratics', 'practice', 'AMC 10', 4.5, 4.2, mix, hist, {}, 'u', today)
     new = [pid for pid in later['problems'] if pid.startswith(variants.PREFIX)]
-    assert new and all(pb.get(pid)['topic'] == 'factors-divisors' for pid in new)
+    assert new and all(pb.get(pid)['topic'] == 'quadratics' for pid in new)
     # One met already is not dealt again: the next seed comes instead.
-    hist = engine.history(_seen_long_ago('factors-divisors') + [
+    hist = engine.history(_seen_long_ago('quadratics') + [
         {'problem_id': pid, 'answer': 'A', 'correct': False, 'seconds': 90, 'source': 'practice',
          'at': '2026-10-01T10:00:00'} for pid in new])
-    again = practice.build('factors-divisors', 'practice', 'AMC 10', 4.5, 4.2, mix, hist, {}, 'u', today)
+    again = practice.build('quadratics', 'practice', 'AMC 10', 4.5, 4.2, mix, hist, {}, 'u', today)
     assert not set(new) & set(again['problems'])
 
 

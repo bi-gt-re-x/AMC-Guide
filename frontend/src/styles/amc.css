@@ -453,6 +453,7 @@ html[data-theme="dark"] .am-chip.is-on { background: var(--am-sage); border-colo
     font-weight: 600;
     text-decoration: none;
 }
+.am-tag.am-tag-technique { color: color-mix(in srgb, var(--am-sage) 78%, var(--am-ink)); border-color: color-mix(in srgb, var(--am-sage) 45%, var(--am-line)); }
 a.am-tag:hover { background: var(--am-hover); }
 /* A topic from an earlier week, back for one spaced set: beside the week's own two, not one of them. */
 .am-tag-revisit { border-style: dashed; color: var(--am-muted); font-weight: 500; }

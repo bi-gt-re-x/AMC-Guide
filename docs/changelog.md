@@ -2,6 +2,39 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-05 — Ten mock sets per contest, mocks in review, AIME choices, and the technique where you want it
+
+**Three more AMC Guide Mock sets for each contest** (backend/amc/sets/amc10_8-10,
+amc12_8-10, aime_8-10), so each of the AMC 10, AMC 12 and AIME has ten. They are
+written in real paper order, like the first seven. Each AMC 12 set shares eight
+problems with its AMC 10. Each new problem was checked against sets 1-7 so it
+does not repeat one: several drafts were dropped for that, among them a units digit
+of $7^{2026}$, $f(f(x)) = 4x + 9$, and a tan $\theta$ from $\sin\theta = \frac35$.
+tests/test_amc_sets.py recomputes every new answer by brute force or exact
+arithmetic, and backend/amc/sets/ratings.py rates each problem.
+
+**Mock problems are in the review sets.** The Review page's weak-topics set now
+draws from the AMC Guide and Step mocks as well as the official papers by default
+(`/api/amc/review/weak` takes `mocks=1` unless told otherwise). The box can still
+be unticked for official papers only; that choice is kept as `'0'`, and an older
+`'1'` reads as on. Missed mock problems already went into the error log's review
+sets, as every miss does.
+
+**AIME problems can have answer choices** (Settings → Solving problems, "Answer
+choices on AIME problems", on by default). An AIME problem worked on its own or in a
+practice set shows five choices, in order, like an AMC problem. The wrong ones are
+the usual slips: ten off, half or double, digits reversed, one or a hundred off.
+backend/amc/engine.py `int_choices` makes them, and where the right one sits
+depends on the problem. A timed AIME mock still has you type the answer.
+
+**Show the technique at the top, where you choose** (Settings → Solving problems,
+"Show the technique at the top"). The technique a problem calls for can be named in
+a chip above it before you answer. You choose where: problems on their own; learn,
+practice, timed, challenge or mixed sets; review sets; weak-topic sets. The default
+is learn sets. It names the way in, so it is off elsewhere unless chosen. A mixed
+set and blind practice still hold it back until the problem is answered, as they
+do the topic.
+
 ## 2026-12-05 — The whole study plan in Settings and at sign-up, and how far back scores count
 
 **Settings → Study plan** (components/Settings/PlanRows.tsx) has every part of the

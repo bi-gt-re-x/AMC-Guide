@@ -88,6 +88,16 @@ def _one_of(*allowed):
     return check
 
 
+def _some_of(*allowed):
+    """A validator for a list drawn from a fixed set of strings (none is a
+    choice too): kept in the set's own order, each once."""
+    def check(value):
+        if not isinstance(value, list) or any(v not in allowed for v in value):
+            return None
+        return [a for a in allowed if a in value]
+    return check
+
+
 def _boolean(value):
     return bool(value) if isinstance(value, bool) else None
 
@@ -519,6 +529,15 @@ FIELDS: Dict[str, Any] = {
     # Solving a problem (frontend/src/pages/amc/Problem.tsx reads every one).
     #: A-E, Enter and the arrows on a problem page.
     'keyboard_shortcuts': (True, _boolean),
+    #: Five answer choices on an AIME problem outside a timed AIME sitting
+    #: (backend/amc/engine.py `int_choices`); off, the answer is typed, as on the AIME.
+    'aime_choices': (True, _boolean),
+    #: Where the technique a problem needs is named at the top of it, before it
+    #: is answered (it is always in the problem's details after): a problem
+    #: opened on its own, or a set of one of these kinds. Learn sets only by
+    #: default, since anywhere else it gives the way in away.
+    'technique_in': (['learn'], _some_of('single', 'learn', 'practice', 'timed', 'challenge', 'mixed',
+                                         'review', 'weak')),
     #: The line under a problem saying which of those keys do something now.
     'key_hints': (True, _boolean),
     #: The stopwatch on a problem outside a timed set. The time is still

@@ -173,7 +173,7 @@ describe('AMC pages render the API as it is', () => {
     show('/review', '/review', <Review />);
     await settled(new RegExp(weak.topics[0]!.name));
     expect(amc.review).toHaveBeenCalled();
-    expect(amc.weakBank).toHaveBeenCalledWith(false, 0);
+    expect(amc.weakBank).toHaveBeenCalledWith(true, 0);
   });
 
   it('Review: a long backlog is started twelve at a time', async () => {
@@ -1816,5 +1816,85 @@ describe('Settings that change a problem page', () => {
     expect(screen.getByText(/Work through them 6 at a time/)).toBeInTheDocument();
     fireEvent.click(start);
     await waitFor(() => expect(recordSet).toHaveBeenCalledWith({ kind: 'review', problems: due.slice(0, 6).map((d) => d.id) }));
+  });
+});
+
+describe('An AIME problem outside a timed sitting', () => {
+  const aime = {
+    ...problem, success: true, attempts: [], miss: null,
+    problem: { ...problem.problem, id: 'mockaime-1-10', level: 'AIME', choices: null,
+               int_choices: ['625', '630', '635', '645', '735'] },
+  };
+  const page = (settings?: ReturnType<typeof settingsValue>) => {
+    const tree = (
+      <AuthContext.Provider value={SIGNED_IN}>
+        <NoticesProvider>
+          <MemoryRouter initialEntries={['/problems/mockaime-1-10']}>
+            <Routes><Route path="/problems/:problemId" element={<Problem />} /></Routes>
+          </MemoryRouter>
+        </NoticesProvider>
+      </AuthContext.Provider>
+    );
+    render(settings ? <SettingsContext.Provider value={settings}>{tree}</SettingsContext.Provider> : tree);
+  };
+
+  it('offers five choices and sends the number picked, not its letter', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(aime as any);
+    const sent = vi.spyOn(amc, 'attempt').mockResolvedValue({
+      success: true, correct: true, given: '635', problem: aime.problem, review: null, moved: false, set_id: '',
+      attempt_id: 'att-1', reasons: [],
+    } as any);
+    page();
+    await settled(/What is the value of/);
+    const choices = document.querySelectorAll('.am-choice');
+    expect(choices).toHaveLength(5);
+    fireEvent.click(choices[2]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
+    await waitFor(() => expect(sent).toHaveBeenCalled());
+    expect(sent.mock.calls[0]![1]).toBe('635');
+  });
+
+  it('is a typed answer when the choices are turned off', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(aime as any);
+    page(settingsValue({ prefs: { aime_choices: false } }));
+    await settled(/What is the value of/);
+    expect(document.querySelectorAll('.am-choice')).toHaveLength(0);
+  });
+});
+
+describe('The technique at the top', () => {
+  const fresh = { ...problem, success: true, attempts: [], miss: null };
+  const page = (path: string, settings?: ReturnType<typeof settingsValue>) => {
+    const tree = (
+      <AuthContext.Provider value={SIGNED_IN}>
+        <NoticesProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes><Route path="/problems/:problemId" element={<Problem />} /></Routes>
+          </MemoryRouter>
+        </NoticesProvider>
+      </AuthContext.Provider>
+    );
+    render(settings ? <SettingsContext.Provider value={settings}>{tree}</SettingsContext.Provider> : tree);
+  };
+  const chip = () => document.querySelector('.am-tag-technique');
+
+  it('is shown on a single problem only when Settings says so', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    page('/problems/step-10-01');
+    await settled(/What is the value of/);
+    expect(chip()).toBeNull();
+    cleanup();
+    page('/problems/step-10-01', settingsValue({ prefs: { technique_in: ['single'] } }));
+    await settled(/What is the value of/);
+    expect(chip()).toHaveTextContent(`Technique · ${problem.problem.technique_name}`);
+  });
+
+  it('is never shown in a mixed set before the answer, whatever Settings says', async () => {
+    writePracticeSet({ ids: ['step-10-01', 'step-10-02'], topic: 'exponents', mode: 'mixed', title: 'Mixed set',
+                       seconds: null, hideTopic: true, size: null, deadline: null, runId: 'run-m' });
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    page('/problems/step-10-01?set=1', settingsValue({ prefs: { technique_in: ['mixed', 'single'] } }));
+    await settled(/What is the value of/);
+    expect(chip()).toBeNull();
   });
 });

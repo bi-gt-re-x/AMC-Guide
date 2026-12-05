@@ -132,7 +132,7 @@ def test_contest_pages(client, today):
     past = client.get('/api/amc/contests/2021-fall-amc-10b').json()
     assert past['contest']['kind'] == 'past' and past['contest']['problems_url'].endswith('2021_Fall_AMC_10B_Problems')
     listing = client.get('/api/amc/contests').json()
-    assert [m['count'] for m in listing['mocks']] == [25, 25, 15] + [25] * 14 + [15] * 7
+    assert [m['count'] for m in listing['mocks']] == [25, 25, 15] + [25] * 20 + [15] * 10
     assert [m['id'] for m in listing['mocks'] if m['family'] == 'summit'][:2] == ['mock-10-1', 'mock-10-2']
     summit = client.get('/api/amc/contests/mock-12-3').json()
     assert [p['number'] for p in summit['problems']] == list(range(1, 26))
@@ -274,10 +274,10 @@ def test_problem_filters_by_mock_number_and_kind(client, today):
     assert [r['number'] for r in rows] == list(range(1, 16))
     sevens = client.get('/api/amc/problems', params={'number': '7', 'source': 'summit'}).json()
     # #7 of each AMC 10 and AIME set and of each AMC 12 set (none of the shared ones sit at #7).
-    assert len(sevens['problems']) == 21
+    assert len(sevens['problems']) == 30
     body = client.get('/api/amc/problems').json()
-    assert body['kinds'] == {'summit': 399, 'step': 65, 'official': 0, 'ai': 0}
-    assert len(body['mocks']) == 24 and body['families'][0]['techniques']
+    assert body['kinds'] == {'summit': 570, 'step': 65, 'official': 0, 'ai': 0}
+    assert len(body['mocks']) == 33 and body['families'][0]['techniques']
 
 
 def test_weak_topics_bank_is_twelve_unsolved_problems_spread_over_weak_topics(client, today):
@@ -350,9 +350,14 @@ def test_due_reviews_come_weakest_topic_first(client, today):
     assert due[0]['topic_missed'] == 3 and due[0]['topic_tried'] == 3
 
 def test_weak_topics_bank_without_mocks_is_official_only(client, today):
-    body = client.get('/api/amc/review/weak').json()
+    body = client.get('/api/amc/review/weak', params={'mocks': 0}).json()
     assert body['success'] and not body['mocks'] and body['pool']['mock'] == 0
     assert all(p['official'] for p in body['problems'])
+
+
+def test_weak_topics_bank_takes_mock_problems_by_default(client, today):
+    body = client.get('/api/amc/review/weak').json()
+    assert body['success'] and body['mocks'] and body['pool']['mock'] > 0
 
 
 def test_a_problem_opened_from_a_filtered_list_walks_only_that_list(client, today):
