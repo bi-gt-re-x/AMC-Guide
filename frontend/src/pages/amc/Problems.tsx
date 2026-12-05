@@ -5,13 +5,65 @@
  * filtered list can be bookmarked, shared, and linked to from the topic pages
  * and the plan. On a phone the chooser folds into a "Filters" panel.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ErrorState, Loading } from '@/components';
 import { Empty, PageHeader, ProblemRow } from '@/components/Amc/bits';
 import { useApi, useDocumentTitle } from '@/hooks';
-import { amc, RATING_TOP, type ProblemFilters, type Status } from '@/services/amc';
+import { amc, RATING_TOP, type ProblemFilters, type ProblemSummary, type Status } from '@/services/amc';
 import '@/styles/amc.css';
+
+/** Rows on the page at first, and how many more arrive each time the reader
+ *  scrolls near the end of them. */
+export const LIST_PAGE = 60;
+
+/**
+ * The list itself, a page of rows at a time.
+ *
+ * The whole bank is close to 4,000 problems. Drawn at once that was some
+ * 85,000 elements, and every keystroke in the search box drew all of them
+ * again before the box showed the letter: about a second a key. Now the first
+ * LIST_PAGE rows go down, more follow as the end of them nears the screen (and
+ * a button does the same for a keyboard or a screen reader), and the list is
+ * memoised on its rows, so typing redraws the search box and nothing else
+ * until the filtered answer comes back.
+ */
+const ProblemList = memo(function ProblemList({ problems, walkQuery }: {
+  problems: ProblemSummary[]; walkQuery: string;
+}) {
+  const [shown, setShown] = useState(LIST_PAGE);
+  const end = useRef<HTMLDivElement>(null);
+  // A new answer (another filter, another search) starts at the top again.
+  useEffect(() => setShown(LIST_PAGE), [problems]);
+  const more = shown < problems.length;
+  // Re-observed after every page: an observer only reports a change, and the
+  // marker can still be in range once the new rows are down.
+  useEffect(() => {
+    const marker = end.current;
+    if (!more || !marker || typeof IntersectionObserver === 'undefined') return undefined;
+    const watch = new IntersectionObserver((seen) => {
+      if (seen.some((s) => s.isIntersecting)) setShown((n) => n + LIST_PAGE);
+    }, { rootMargin: '0px 0px 1200px 0px' });
+    watch.observe(marker);
+    return () => watch.disconnect();
+  }, [more, shown]);
+
+  return (
+    <>
+      <div className="am-rows">
+        {problems.slice(0, shown).map((p) => <ProblemRow key={p.id} problem={p} to={`/problems/${p.id}?${walkQuery}`} />)}
+      </div>
+      {more && (
+        <div ref={end} className="am-list-more">
+          <button type="button" className="am-btn" onClick={() => setShown((n) => n + LIST_PAGE)}>
+            Show {Math.min(LIST_PAGE, problems.length - shown)} more
+          </button>
+          <span className="am-muted">{shown} of {problems.length} shown</span>
+        </div>
+      )}
+    </>
+  );
+});
 
 const LEVELS = ['AMC 10', 'AMC 12', 'AIME'];
 const STATUSES: { id: Status; label: string }[] = [
@@ -282,9 +334,7 @@ export default function Problems() {
                 </p>
               )}
               {data.problems.length ? (
-                <div className="am-rows">
-                  {data.problems.map((p) => <ProblemRow key={p.id} problem={p} to={`/problems/${p.id}?${walkQuery}`} />)}
-                </div>
+                <ProblemList problems={data.problems} walkQuery={walkQuery} />
               ) : (
                 <Empty title="No problems match">Loosen a filter, or clear them all.</Empty>
               )}

@@ -2,6 +2,29 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-04 — A search box that keeps up, answers by keyboard, and a lighter server
+
+**The Problems list draws a page at a time** (pages/amc/Problems.tsx). It drew all
+3,820 problems at once, about 85,000 elements, and every letter typed in its search
+box drew them all again before the letter showed: one to two and a half seconds a
+key. Now 60 rows go down first, more follow as the end of them nears the screen (or
+on "Show 60 more"), and the list is memoised, so typing redraws only the box: under
+70 ms a key, measured on the same page.
+
+**A problem answers to the keyboard** (pages/amc/Problem.tsx), as a mock's exam
+screen already did: A-E picks a choice (again clears it), Enter checks, → or N goes
+on and ← or P goes back, each exactly where the page's own Next and Previous go.
+Inside a set, → waits for an answer, so Skip stays a click. A line under the card
+says which keys do something right now; a touch screen doesn't get it.
+
+**The server stops redoing the same work.** `engine.plain`, fifteen regular
+expressions a statement, ran on every problem in the bank on every list, search and
+topic request; it is now remembered by its text. `/api/amc/topics` sends counts and
+no longer a pill per problem per topic that no page drew: 1.8 MB and half a second
+became 68 KB and 0.03 s. Search went from 0.28 s to 0.02 s, the Problems list from
+0.25 s to 0.16 s, and a problem opened from the list from 0.24 s to 0.1 s (its five
+related problems are picked before they are summarised, not after).
+
 ## 2026-11-07 — Spaces: undo, history, templates, tables and real tasks
 
 Spaces had a strong editor and no safety net: it saves as you type, so select-all and

@@ -4,6 +4,7 @@ plan and search. Pure functions over catalog content and an account's rows
 """
 import re
 from datetime import date, timedelta
+from functools import lru_cache
 
 from backend.amc import catalog
 from backend.amc import problems as bank_of
@@ -56,10 +57,18 @@ _DIGITS = str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ₀₁₂₃₄₅�
 _OPERATORS = {'sin', 'cos', 'tan', 'log', 'ln', 'gcd', 'lcm', 'max', 'min', 'operatorname', 'mathrm', 'bmod', 'pmod'}
 
 
+@lru_cache(maxsize=16384)
 def plain(text):
     """Statement text with the TeX turned into readable plain text, for search
     and one-line previews: `$n \\le 100$` reads "n ≤ 100", `x^2` reads "x²",
-    `a_{10}` reads "a₁₀" and `150^{\\circ}` reads "150°"."""
+    `a_{10}` reads "a₁₀" and `150^{\\circ}` reads "150°".
+
+    Remembered by its text. It is fifteen regular expressions a statement, and
+    the Problems list, a problem opened from it (for its Previous and Next),
+    search and the topic pages each ran it on every problem in the bank on
+    every request: most of their time on the server. A statement is the same
+    text every time, so its plain form is too; an edited one is a new key. The
+    bound is well over the bank's few thousand statements."""
     text = text.replace('\\$', '\x00').replace('\\%', '%').replace('\\{', '\x01').replace('\\}', '\x02')
     text = re.sub(r'\\[,;:! ]', '', text)
     text = re.sub(r'\^\{?\\circ\}?', '°', text)

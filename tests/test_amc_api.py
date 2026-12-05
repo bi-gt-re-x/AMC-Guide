@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from backend.amc import catalog, engine
+from backend.amc import problems as pb
 from backend.amc.bank import BY_ID
 
 
@@ -228,17 +229,23 @@ def test_the_export_includes_amc_rows(client, today):
     assert rows and rows[0]['problem_id'] == 'step-10-01'
 
 
-def test_topics_carry_their_problems_as_pills(client, today):
+def test_topics_carry_counts_not_problems(client, today):
+    """The Topics list is a card per topic: counts and the account's standing,
+    and no per-problem rows (they were megabytes nobody drew)."""
+    def topic(cats, tid):
+        return next(t for c in cats for t in c['topics'] if t['id'] == tid)
+
+    before = client.get('/api/amc/topics').json()['categories']
     client.post('/api/amc/problems/step-10-16/attempt', json={'answer': 'C'})
     cats = client.get('/api/amc/topics').json()['categories']
-    circles = next(t for c in cats for t in c['topics'] if t['id'] == 'circles')
-    pill = next(p for p in circles['pills'] if p['id'] == 'step-10-16')
-    assert pill['short'] == catalog.short_label('step-10-16') and pill['status'] == 'solved'
-    assert pill['short'].startswith('S12·')  # it sits in the AMC 12 mock now
-    # Secondary topics list the problem too.
-    right = next(t for c in cats for t in c['topics'] if t['id'] == 'right-triangles')
-    assert any(p['id'] == 'step-10-16' for p in right['pills'])
-    assert [p['difficulty'] for p in circles['pills']] == sorted(p['difficulty'] for p in circles['pills'])
+    circles, right = topic(cats, 'circles'), topic(cats, 'right-triangles')
+    assert 'pills' not in circles
+    counted = lambda tid: sum(1 for p in pb.all_problems() if tid in [p['topic']] + p['also'])
+    # A problem counts toward its secondary topics too, as the pills did.
+    assert circles['problems'] == counted('circles') and right['problems'] == counted('right-triangles')
+    assert circles['solved'] == topic(before, 'circles')['solved'] + 1
+    assert right['solved'] == topic(before, 'right-triangles')['solved'] + 1
+    assert circles['summary'] and circles['levels']
 
 
 def test_strategies_group_every_problem_by_technique(client, today):

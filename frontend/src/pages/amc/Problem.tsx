@@ -14,7 +14,7 @@
  * (its last problem, or a practice set's clock) closes the set and opens its
  * report, which says what was right and what was missed in that set.
  */
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useNotice, ErrorState, Loading } from '@/components';
 import { AIHelp } from '@/components/Amc/AIHelp';
@@ -222,6 +222,16 @@ export default function Problem() {
     if (inSet && setAt >= 0) updatePracticeSet({ current: problemId });
   }, [inSet, setAt, problemId]);
   useLeaveSetGuard(inSet && setAt >= 0, confirm, navigate);
+  // The keyboard (see `onKeys.current` below): one listener for the page's
+  // life, calling whatever the latest render says the keys do.
+  const onKeys = useRef<((event: KeyboardEvent) => void) | null>(null);
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onKeys.current?.(event);
+    window.addEventListener('keydown', listen);
+    return () => window.removeEventListener('keydown', listen);
+  }, []);
+  // Nothing on screen to act on until this problem is.
+  onKeys.current = null;
 
   /**
    * The stored set this problem is answered in: the practice set, review set
@@ -474,6 +484,71 @@ export default function Problem() {
     return seenBefore && last && !last.correct ? data.miss ?? null : null;
   })();
 
+  /** A choice picked (or cleared), by click or key. Inside a set it is kept
+   *  for this tab until it is checked. */
+  function pick(value: string) {
+    setAnswer(value);
+    if (draftKey && !locked) writeDraft(draftKey, problemId, value);
+  }
+
+  // Previous and Next by key go exactly where the page's own buttons do, and
+  // only when those buttons are on screen: inside a set, on only once the
+  // problem is answered (Skip stays a click, never a stray key).
+  const plainWalk = !reviewing && !inSet && !weak;
+  const inWalk = (inSet && setAt >= 0) || (weak && weakAt >= 0) || (reviewing && reviewAt >= 0);
+  const listNext = plainWalk ? data.next : undefined;
+  const goNext = inSet && answered ? () => void nextInPracticeSet()
+    : weak && answered ? () => void nextInWeakSet()
+      : reviewing && answered ? () => void nextDue()
+        : listNext ? () => navigate(walkHref(listNext))
+          : null;
+  const prevId = inWalk ? (inSet ? setPrev : weak ? weakPrev : undefined) : plainWalk ? data.prev : undefined;
+  const goPrev = prevId
+    ? () => navigate(inWalk ? `/problems/${prevId}?${inSet ? 'set=1' : 'weak=1'}` : walkHref(prevId))
+    : null;
+  const letters = !locked && p.choices ? 'ABCDE'.slice(0, p.choices.length) : '';
+
+  /**
+   * The answer sheet by keyboard, as on a mock's exam screen (TakeMock.tsx):
+   * A-E picks a choice (again clears it), Enter checks, → or N goes on and
+   * ← or P goes back. Left alone while typing in a box (the AIME answer box
+   * has its own Enter), with a modifier held (⌘K and the browser's own keys),
+   * on a focused button or link for Enter (it presses that), while a dialog
+   * is open, and while the next problem is still on its way.
+   */
+  onKeys.current = (event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || busy) return;
+    if (refreshing || data.problem.id !== problemId) return;
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+    if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
+    const key = event.key;
+    if (key === 'Enter') {
+      if (target?.closest('button, a') || locked || !answer) return;
+      event.preventDefault();
+      void submit();
+    } else if (key === 'ArrowRight' || key === 'n' || key === 'N') {
+      if (!goNext) return;
+      event.preventDefault();
+      goNext();
+    } else if (key === 'ArrowLeft' || key === 'p' || key === 'P') {
+      if (!goPrev) return;
+      event.preventDefault();
+      goPrev();
+    } else if (key.length === 1 && letters.includes(key.toUpperCase())) {
+      event.preventDefault();
+      const letter = key.toUpperCase();
+      pick(answer === letter ? '' : letter);
+    }
+  };
+
+  // The keys that do something right now, said under the answer sheet.
+  const keyHints: ReactNode[] = [];
+  if (letters) keyHints.push(<><kbd>A</kbd>–<kbd>{letters.slice(-1)}</kbd> pick</>);
+  if (!locked) keyHints.push(<><kbd>Enter</kbd> check</>);
+  if (goPrev) keyHints.push(<><kbd>←</kbd> previous</>);
+  if (goNext) keyHints.push(<><kbd>→</kbd> next</>);
+
   return (
     <div className={`amc-page ${swap}`.trim()}>
       <nav className="am-muted" style={{ fontSize: 13, marginBottom: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -527,10 +602,7 @@ export default function Problem() {
             <AnswerInput
               choices={p.choices}
               value={showKey && !answer ? given ?? '' : answer}
-              onChange={(value) => {
-                setAnswer(value);
-                if (draftKey && !locked) writeDraft(draftKey, problemId, value);
-              }}
+              onChange={pick}
               locked={locked}
               correct={showKey ? p.answer : undefined}
               given={showKey ? given : undefined}
@@ -677,6 +749,12 @@ export default function Problem() {
                   <button type="button" className="am-btn" onClick={() => navigate(walkHref(data.next!))}>Next →</button>
                 )}
               </div>
+            )}
+
+            {keyHints.length > 0 && (
+              <p className="am-key-hints">
+                {keyHints.map((hint, i) => <span key={i}>{hint}{' '}</span>)}
+              </p>
             )}
           </article>
         </div>

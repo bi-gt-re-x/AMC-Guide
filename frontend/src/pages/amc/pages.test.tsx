@@ -1467,3 +1467,77 @@ describe('ratingAt', () => {
     expect(ratingAt(200, curve)).toBe(12);
   });
 });
+
+describe('Problems list, a page at a time', () => {
+  it('draws the first page of rows, and more on request', async () => {
+    const { LIST_PAGE } = await import('./Problems');
+    const many = Array.from({ length: LIST_PAGE + 5 }, (_, i) => ({ ...problems.problems[0]!, id: `p-${i}` }));
+    vi.spyOn(amc, 'problems').mockResolvedValue({ ...problems, problems: many } as any);
+    show('/problems', '/problems', <Problems />);
+    await settled(new RegExp(problems.problems[0]!.topic_name));
+    const rows = () => document.querySelectorAll('a[href^="/problems/p-"]').length;
+    expect(rows()).toBe(LIST_PAGE);
+    expect(screen.getByText(`${LIST_PAGE} of ${LIST_PAGE + 5} shown`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 5 more' }));
+    expect(rows()).toBe(LIST_PAGE + 5);
+    expect(screen.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull();
+  });
+});
+
+describe('The problem page by keyboard', () => {
+  const fresh = { ...problem, attempts: [], status: 'new', review: null, success: true };
+
+  function open(path: string) {
+    render(
+      <AuthContext.Provider value={SIGNED_IN}>
+        <NoticesProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes><Route path="/problems/:problemId" element={<><Problem /><WhereAmI /></>} /></Routes>
+          </MemoryRouter>
+        </NoticesProvider>
+      </AuthContext.Provider>,
+    );
+  }
+  const press = (key: string, extra: Record<string, unknown> = {}) => fireEvent.keyDown(document.body, { key, ...extra });
+  const choice = (letter: string) => screen.getAllByRole('radio')['ABCDE'.indexOf(letter)]!;
+
+  it('A-E picks a choice and again clears it; Enter checks the one picked', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    const attempt = vi.spyOn(amc, 'attempt').mockResolvedValue(
+      { success: true, correct: true, given: 'C', problem: problem.problem, review: null, moved: false } as any);
+    open('/problems/step-10-01');
+    await settled(/What is the value of/);
+    expect(document.querySelector('.am-key-hints')).toHaveTextContent('A–E pick Enter check');
+    press('b');
+    expect(choice('B')).toHaveAttribute('aria-checked', 'true');
+    press('B');
+    expect(choice('B')).toHaveAttribute('aria-checked', 'false');
+    press('Enter');                                   // nothing picked: nothing to check
+    expect(attempt).not.toHaveBeenCalled();
+    press('c', { metaKey: true });                    // the browser's, not the page's
+    expect(choice('C')).toHaveAttribute('aria-checked', 'false');
+    press('c');
+    press('Enter');
+    await waitFor(() => expect(attempt).toHaveBeenCalledWith('step-10-01', 'C', expect.any(Number), 'practice', '', ''));
+  });
+
+  it('→ and ← go where Next and Previous go, keeping the list', async () => {
+    vi.spyOn(amc, 'problem').mockResolvedValue({ ...fresh, prev: 'step-10-00', next: 'step-10-03' } as any);
+    open('/problems/step-10-01?list=1&topic=circles');
+    await settled(/What is the value of/);
+    press('ArrowRight');
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/problems/step-10-03?list=1&topic=circles'));
+  });
+
+  it('inside a set, → waits for an answer: skipping stays a click', async () => {
+    writePracticeSet({ ids: ['step-10-01', 'step-10-02'], topic: 'circles', mode: 'practice', title: 'Practice set',
+                       seconds: null, hideTopic: false, size: null, deadline: null, runId: 'run-1' });
+    vi.spyOn(amc, 'problem').mockResolvedValue(fresh as any);
+    open('/problems/step-10-01?set=1');
+    await settled(/What is the value of/);
+    press('ArrowRight');
+    press('n');
+    expect(screen.getByTestId('where')).toHaveTextContent('/problems/step-10-01?set=1');
+    expect(document.querySelector('.am-key-hints')).not.toHaveTextContent('next');
+  });
+});

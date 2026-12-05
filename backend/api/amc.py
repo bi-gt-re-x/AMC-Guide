@@ -6,6 +6,7 @@ catalog.py; the rules are in backend/amc/engine.py; the account's rows are in
 backend/amc/store.py. Every endpoint answers for the signed-in account only.
 """
 from datetime import date, timedelta
+from itertools import islice
 from typing import Annotated, Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -408,8 +409,11 @@ def get_problem(problem_id: str, request: Request, topic: str = '', in_list: str
         mine = [a for a in mine if run and a.get('set_id') == run]
     revealed = bool(mine)
     rev = review_by_id.get(problem_id)
-    related = [_summary(username, q['id'], hist, review_by_id) for q in pb.all_problems()
-               if q['id'] != problem_id and (q['topic'] == p['topic'] or p['topic'] in q['also'])][:5]
+    # The first five on the same topic, picked before they are summarised: a
+    # topic can have hundreds, and only five are shown.
+    related = [_summary(username, q['id'], hist, review_by_id) for q in islice(
+        (q for q in pb.all_problems()
+         if q['id'] != problem_id and (q['topic'] == p['topic'] or p['topic'] in q['also'])), 5)]
     # Previous and next stay inside the set the problem was opened from. From a
     # topic (`?topic=`), that is the topic's own problems, easiest first as the
     # topic page lists them — not the rest of the paper, which walked a reader
@@ -945,17 +949,19 @@ def note_review(problem_id: str, body: NoteBody, username: str = Depends(current
 # ---------------------------------------------------------------------------
 @router.get('/api/amc/topics')
 def topics(username: str = Depends(current_username)):
+    """Every topic with the account's standing on it, by category.
+
+    Counts only, no problems: the Topics page and the study plan's form show a
+    card per topic (how many problems, how many solved, first-try accuracy) and
+    nothing per problem. This used to carry a pill for each of a topic's
+    problems as well, every problem once per topic it counts toward, which was
+    2 MB and half a second of work on each visit for a list nobody drew. A
+    topic's own problems are on its page (`/api/amc/topics/{id}`)."""
     _, _, hist, review_by_id = _context(username)
     tstats = engine.topic_stats(hist, review_by_id)
-    everything = pb.all_problems()
-    pills = {t['id']: [] for t in catalog.TOPICS}
-    for p in everything:
-        for tid in [p['topic']] + p['also']:
-            pills[tid].append(_pill(p['id'], hist, review_by_id))
     cats = []
     for cat in engine.category_stats(tstats):
-        cats.append({**cat, 'topics': [{**t, **tstats[t['id']],
-                                        'pills': _pills_sorted(pills[t['id']])}
+        cats.append({**cat, 'topics': [{**t, **tstats[t['id']]}
                                        for t in catalog.TOPICS if t['category'] == cat['id']]})
     return ok(categories=cats)
 
