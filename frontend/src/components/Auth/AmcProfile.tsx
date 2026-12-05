@@ -2,8 +2,9 @@
  * The last step of sign-up: a handful of taps about the student's contest,
  * and their study plan is made from the answers. Three short screens with a
  * progress bar — the contest, where they are and what they want, then time and
- * (optionally) how strong they feel in each subject — each moving on as soon
- * as it has what it needs.
+ * (optionally) which days, the contest date and how strong they feel in each
+ * subject — each moving on as soon as it has what it needs. Every part of the
+ * plan made here can be changed later in Settings → Study plan.
  *
  * It replaced two screens — a theme and daily-XP-goal picker, then four long
  * free-text questions — that belonged to the productivity app. Everything here
@@ -57,6 +58,7 @@ const STRENGTH: { key: SubjectStrength; label: string }[] = [
   { key: 'weak', label: 'Weak' }, { key: 'ok', label: 'OK' }, { key: 'strong', label: 'Strong' },
 ];
 const STEPS = ['Your contest', 'Where you are', 'Your time'];
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** The goal score a choice means, given the defaults and the last score. */
 export function goalFor(level: Level, aim: Aim, last: number | undefined, defaults: Record<Level, number>): number {
@@ -105,6 +107,10 @@ export function AmcProfile({ onDone, say }: { onDone: () => void; say: (text: st
   const [aim, setAim] = useState<Aim | null>(null);
   const [hours, setHours] = useState<number | null>(null);
   const [subjects, setSubjects] = useState<Partial<Record<CategoryId, SubjectStrength>>>({});
+  // Which weekdays (0 = Monday; none picked lets the plan choose) and the
+  // contest date (null: the contest's next one, from the plan defaults).
+  const [days, setDays] = useState<number[]>([]);
+  const [examDate, setExamDate] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [last, setLast] = useState('');
   const [busy, setBusy] = useState(false);
@@ -131,16 +137,24 @@ export function AmcProfile({ onDone, say }: { onDone: () => void; say: (text: st
         say(profile.message || "That didn't work.");
         return;
       }
-      if (!skip && ready && defaults) {
+      // The defaults (next contest date, the qualifying goal) are fetched on
+      // arrival; asked for again here if that had not come back, rather than
+      // leaving the account without the plan it just answered for.
+      const known = defaults ?? (skip ? null : await amc.plan().then((r) => (r.success ? r.defaults : null)).catch(() => null));
+      if (!skip && ready && !known) {
+        say("Your account is set up, but the plan wasn't made. Make it from Study Plan.");
+      }
+      if (!skip && ready && known) {
         const details: PlanDetails = {};
         if (experience) details.experience = experience;
         if (lastScore != null && !Number.isNaN(lastScore)) details.last_score = lastScore;
         if (grade) details.grade = grade;
         if (Object.keys(subjects).length) details.subjects = subjects;
+        if (days.length) details.study_days = days;
         const reply = await amc.savePlan({
           target: level,
-          exam_date: defaults.dates[level],
-          goal_score: goalFor(level, aim!, lastScore, defaults.goals),
+          exam_date: examDate || known.dates[level],
+          goal_score: goalFor(level, aim!, lastScore, known.goals),
           hours: hours!,
           details,
         });
@@ -186,7 +200,8 @@ export function AmcProfile({ onDone, say }: { onDone: () => void; say: (text: st
 
       {step === 0 && (
         <>
-          <Chips label="Which contest are you preparing for?" options={CONTESTS} value={contest} onPick={setContest} />
+          <Chips label="Which contest are you preparing for?" options={CONTESTS} value={contest}
+                 onPick={(c) => { setContest(c); setExamDate(null); }} />
           <Chips label="Your grade (optional)" options={GRADES.map((g) => ({ key: g, label: g }))} value={grade} onPick={setGrade} />
         </>
       )}
@@ -210,6 +225,23 @@ export function AmcProfile({ onDone, say }: { onDone: () => void; say: (text: st
         <>
           <Chips label="Time each week" options={HOURS.map((h) => ({ key: h.value, label: h.label }))}
                  value={hours} onPick={setHours} />
+          <fieldset className="auth-fieldset">
+            <legend className="auth-label">Which days? <span className="auth-optional">(optional, we'll pick if you don't)</span></legend>
+            <div className="auth-choices auth-choices-wrap" role="group" aria-label="Which days">
+              {WEEKDAYS.map((name, i) => (
+                <button key={name} type="button" aria-pressed={days.includes(i)}
+                        className={`auth-choice auth-choice-sm${days.includes(i) ? ' is-on' : ''}`}
+                        onClick={() => setDays((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i].sort((a, b) => a - b)))}>
+                  {name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="auth-label" htmlFor="amcDate">
+            Contest date <span className="auth-optional">(the next {level} unless you change it)</span>
+            <input id="amcDate" className="auth-input" type="date" value={examDate ?? defaults?.dates[level] ?? ''}
+                   onChange={(e) => setExamDate(e.target.value || null)} />
+          </label>
           <fieldset className="auth-fieldset">
             <legend className="auth-label">How strong are you in each subject? <span className="auth-optional">(optional)</span></legend>
             <div className="auth-subjects">

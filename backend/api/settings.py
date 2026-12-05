@@ -510,6 +510,11 @@ FIELDS: Dict[str, Any] = {
     #: The order the Problems page opens in, the same four as its sort menu
     #: (frontend/src/pages/amc/Problems.tsx). An order in the address still wins.
     'problems_sort': ('source', _one_of('source', 'difficulty', 'hardest', 'topic')),
+    #: How far back timed sittings and logged contest scores count toward the
+    #: projected score and the score plan (backend/amc/store.py SCORE_WINDOWS,
+    #: read by backend/amc/mockscore.py). Six months is what it always was; a
+    #: longer window lets an older real score count when there is nothing newer.
+    'score_window': ('6m', _one_of('6m', '1y', '2y', '3y', '4y', '5y', 'all')),
 
     # Solving a problem (frontend/src/pages/amc/Problem.tsx reads every one).
     #: A-E, Enter and the arrows on a problem page.

@@ -10,6 +10,19 @@ import Settings from './Settings';
 import { renderWithProviders } from '@/test/render';
 import { settings as service } from '@/services';
 import type { Prefs } from '@/services/settings';
+import { amc } from '@/services/amc';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const DEFAULTS = { dates: { 'AMC 10': '2027-11-05', 'AMC 12': '2027-11-05', AIME: '2027-02-05' },
+                   goals: { 'AMC 10': 100, 'AMC 12': 85, AIME: 7 } };
+const PLAN = {
+  success: true, ai: { available: false, label: '' }, defaults: DEFAULTS,
+  plan: { target: 'AMC 10', exam_date: '2027-11-05', goal_score: 120, hours: 6,
+          details: { days_per_week: 3, experience: 'taken', filled: { experience: 'your answers' } } },
+  weeks: [{ current: true, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((weekday, i) => ({
+    date: `2026-11-${String(9 + i).padStart(2, '0')}`, weekday, rest: ![0, 2, 4].includes(i), planned_rest: ![0, 2, 4].includes(i),
+  })) }],
+};
 
 function open(section: string, prefs: Partial<Prefs> = {}) {
   const update = vi.fn(async () => null);
@@ -30,7 +43,57 @@ beforeEach(() => {
   } as never);
 });
 
+beforeEach(() => {
+  vi.spyOn(amc, 'plan').mockResolvedValue({ success: true, plan: null, defaults: DEFAULTS, ai: { available: false } } as any);
+  vi.spyOn(amc, 'topics').mockResolvedValue({ success: true, categories: [
+    { id: 'geometry', name: 'Geometry', topics: [{ id: 'circles', name: 'Circles', levels: ['AMC 10', 'AMC 12'] }] },
+  ] } as any);
+});
+
 afterEach(() => vi.restoreAllMocks());
+
+describe('Study plan', () => {
+  it('without a plan, links to make one and still has the score window', async () => {
+    const update = open('plan');
+    expect(await screen.findByRole('link', { name: 'Make a plan' })).toHaveAttribute('href', '/study-plan');
+    fireEvent.click(screen.getByRole('radio', { name: '2 years' }));
+    expect(update).toHaveBeenCalledWith({ score_window: '2y' });
+  });
+
+  it('changes each part of the plan, keeping the rest as it is', async () => {
+    vi.spyOn(amc, 'plan').mockResolvedValue(PLAN as any);
+    const save = vi.spyOn(amc, 'savePlan').mockResolvedValue(PLAN as any);
+    open('plan');
+    const days = await screen.findByRole('group', { name: 'Study days' });
+    // The days the plan studies now are the ones on.
+    expect(within(days).getByRole('button', { name: 'Wed' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(days).getByRole('button', { name: 'Tue' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(within(days).getByRole('button', { name: 'Tue' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const body = save.mock.calls[0]![0] as any;
+    expect(body).toMatchObject({ target: 'AMC 10', exam_date: '2027-11-05', goal_score: 120, hours: 6 });
+    expect(body.details).toEqual({ days_per_week: 3, experience: 'taken', study_days: [0, 1, 2, 4] });
+
+    // A typed value saves when the field is left.
+    const goal = screen.getByRole('spinbutton', { name: 'Goal score' });
+    fireEvent.change(goal, { target: { value: '126' } });
+    expect(save).toHaveBeenCalledTimes(1);
+    fireEvent.blur(goal);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect((save.mock.calls[1]![0] as any).goal_score).toBe(126);
+
+    // Changing the contest moves the date and goal to that contest's.
+    fireEvent.click(screen.getByRole('radio', { name: 'AIME' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+    expect(save.mock.calls[2]![0]).toMatchObject({ target: 'AIME', exam_date: '2027-02-05', goal_score: 7 });
+
+    for (const name of ['Exam date', 'Hours a week', 'Last real score', 'Books, courses, sites', 'Anything else']) {
+      expect(screen.getByLabelText(name)).toBeInTheDocument();
+    }
+    expect(screen.getByRole('radiogroup', { name: 'Geometry' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Topics you are weak at' })).toBeInTheDocument();
+  });
+});
 
 describe('Notifications', () => {
   it('has the master switch, pop-ups and every topic, each saved as it is flipped', async () => {

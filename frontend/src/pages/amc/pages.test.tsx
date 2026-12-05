@@ -912,6 +912,23 @@ describe('A topic practice set', () => {
   });
 });
 
+describe('The problem page draws each part once', () => {
+  it('gives no two parts the same key, so moving between problems never leaves copies behind', async () => {
+    // AIHelp and the solution once shared the problem's id as their key, and
+    // React kept a stale AI help bar on each move: a column of "More like this".
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(amc, 'aiStatus').mockResolvedValue({ success: true, available: true, provider: 'x', model: 'x', used: 0, limit: 9 } as any);
+    vi.spyOn(amc, 'problem').mockResolvedValue({
+      ...problem, success: true,
+      attempts: [{ id: 'att-1', answer: 'B', correct: false, at: '2026-11-12T10:00:00', seconds: 60, source: 'practice' }],
+    } as any);
+    show('/problems/step-10-01', '/problems/:problemId', <Problem />);
+    await settled(/What is the value of/);
+    await waitFor(() => expect(document.querySelectorAll('.am-aihelp')).toHaveLength(1));
+    expect(errors.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([]);
+  });
+});
+
 describe('Step-by-step help after a miss', () => {
   const fresh = { ...problem, success: true, attempts: [], miss: null };
   const choice = (letter: string) => document.querySelectorAll('.am-choice')['ABCDE'.indexOf(letter)]!;

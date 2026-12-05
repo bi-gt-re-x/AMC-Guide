@@ -248,6 +248,19 @@ html[data-theme="dark"] .st-page {
 .st-pick.is-on { background: var(--st-card); color: var(--st-text); box-shadow: var(--st-shadow); }
 .st-pick:disabled { cursor: default; }
 
+/* Study plan (components/Settings/PlanRows.tsx): weekdays and topics as chips
+   that wrap, since there are more of them than a segmented row holds. */
+.st-plan-chips {
+    display: flex; flex-wrap: wrap; gap: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--st-line);
+    border-radius: var(--radius-md);
+    background: var(--st-card-2);
+}
+.st-plan-chips .st-pick { padding: var(--space-1) var(--space-3); }
+.st-plan-area { min-height: 84px; resize: vertical; line-height: 1.5; }
+input[type="date"].st-input { min-width: 11em; }
+
 /* ---------- The six themes ------------------------------------------------
    A card each, showing the theme's four colours rather than naming them. The
    words "Midnight" and "Orchid" tell a reader nothing they can act on; the

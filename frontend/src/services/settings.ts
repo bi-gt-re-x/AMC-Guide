@@ -242,6 +242,9 @@ export interface Prefs {
   review_set_size: ReviewSetSize;
   /** The order the Problems page opens in when the address names none. */
   problems_sort: ProblemsSort;
+  /** How far back timed sittings and logged scores count toward the projected
+   *  score and the score plan (backend/amc/store.py SCORE_WINDOWS). */
+  score_window: ScoreWindow;
   /** A-E, Enter and the arrows on a problem page. */
   keyboard_shortcuts: boolean;
   /** The line under a problem naming the keys that do something now. */
@@ -267,6 +270,7 @@ export interface Prefs {
 export const REVIEW_SET_SIZES = [6, 8, 12, 16, 20] as const;
 export type ReviewSetSize = (typeof REVIEW_SET_SIZES)[number];
 export type ProblemsSort = 'source' | 'difficulty' | 'hardest' | 'topic';
+export type ScoreWindow = '6m' | '1y' | '2y' | '3y' | '4y' | '5y' | 'all';
 export type ProblemTextSize = 'standard' | 'large' | 'larger';
 
 export interface Settings extends Prefs {
@@ -370,6 +374,7 @@ export const DEFAULTS: Prefs = {
   show_set_rating: true,
   review_set_size: 12,
   problems_sort: 'source',
+  score_window: '6m',
   keyboard_shortcuts: true,
   key_hints: true,
   show_stopwatch: true,

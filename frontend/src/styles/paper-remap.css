@@ -1101,6 +1101,10 @@ html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-pick.is-on {
     color: var(--st-text);
     box-shadow: var(--st-shadow)
 }
+html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-plan-chips {
+    border: 1px solid var(--st-line);
+    background: var(--st-card-2)
+}
 html:not([data-skin]):not([data-theme="dark"]):has(.st-page) .st-swatch {
     border: 2px solid transparent;
     background: var(--swatch);

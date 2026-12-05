@@ -105,3 +105,25 @@ def test_a_logged_score_has_no_answers_to_read():
     assert mockscore.item_reading([logged], 'AMC 10', TODAY) is None
     p = mockscore.projection({}, 'AMC 10', [logged], TODAY)
     assert p['items'] is None and p['score'] == p['mock']
+
+
+def test_a_longer_score_window_lets_an_older_real_score_count():
+    old = _logged('2025-amc-10b', 99, '2025-09-20')                 # fourteen months before TODAY
+    assert mockscore.sittings([old], 'AMC 10', TODAY) == []         # six months, the default
+    assert mockscore.projection({}, 'AMC 10', [old], TODAY)['score'] is None
+    for window, counted in ((365, False), (730, True), (36525, True)):
+        found = mockscore.sittings([{**old, 'window_days': window}], 'AMC 10', TODAY)
+        assert bool(found) is counted, window
+    assert mockscore.projection({}, 'AMC 10', [{**old, 'window_days': 730}], TODAY)['score'] is not None
+
+
+def test_the_window_is_the_accounts_setting_on_every_sitting(client):
+    from backend.amc import store
+    assert client.post('/api/amc/contests/2025-amc-10b/log', json={'score': 99}).json()['success']
+    assert store.mocks('tester')[0]['window_days'] == 180
+    assert client.post('/api/settings', json={'values': {'score_window': '2y'}}).json()['success']
+    assert store.mocks('tester')[0]['window_days'] == 730
+    assert client.post('/api/settings', json={'values': {'score_window': 'all'}}).json()['success']
+    assert store.mocks('tester')[0]['window_days'] == store.SCORE_WINDOWS['all']
+    refused = client.post('/api/settings', json={'values': {'score_window': '9y'}}).json()
+    assert not refused['success'] or store.mocks('tester')[0]['window_days'] == store.SCORE_WINDOWS['all']

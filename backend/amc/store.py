@@ -306,11 +306,29 @@ def review_note(user, problem_id, note):
 
 
 # -- Mocks ------------------------------------------------------------------
+#: Settings' "count scores from the last" (backend/api/settings.py
+#: `score_window`), in days. 'all' is a hundred years.
+SCORE_WINDOWS = {'6m': 180, '1y': 365, '2y': 730, '3y': 1096, '4y': 1461, '5y': 1826, 'all': 36525}
+
+
+def score_window(user):
+    """How many days back this account's sittings and logged scores count
+    toward its projected score: its `score_window` setting, six months by default."""
+    from backend.database.connection import user_setting
+    return SCORE_WINDOWS.get(user_setting(user, 'score_window') or '6m', SCORE_WINDOWS['6m'])
+
+
 def mocks(user):
+    """Every timed sitting and logged score, newest first. Each carries
+    `window_days`, the account's score window, so the projection
+    (backend/amc/mockscore.py) counts it by the account's own setting
+    wherever the list is passed on to, filtered or sorted."""
     rows = _read('SELECT id, contest_id, kind, answers, score, correct, wrong, blank, seconds, note, at '
                  'FROM amc_mocks WHERE user_id = ? ORDER BY at DESC, rowid DESC', (user,))
+    window = score_window(user) if rows else SCORE_WINDOWS['6m']
     for row in rows:
         row['answers'] = _json_dict(row.get('answers'))
+        row['window_days'] = window
     return rows
 
 

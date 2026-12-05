@@ -688,12 +688,19 @@ CHALLENGE_MAX = 5
 
 def study_schedule(settings):
     """(the weekdays studied, minutes on each), from the plan's hours a week
-    and, if given, days a week. Without days, about an hour a day: two to six."""
+    and, if given, the weekdays chosen (`study_days`, 0 = Monday) or else days
+    a week, taken in STUDY_ORDER. Without either, about an hour a day: two to six."""
     hours = max(1, int(settings.get('hours') or 1))
-    days = (settings.get('details') or {}).get('days_per_week')
-    n = max(1, min(7, int(days) if days else min(6, max(2, hours))))
-    minutes = max(15, int(round(hours * 60 / n / 5.0)) * 5)
-    return tuple(sorted(STUDY_ORDER[:n])), minutes
+    details = settings.get('details') or {}
+    chosen = sorted({int(d) for d in details.get('study_days') or [] if str(d).isdigit() and 0 <= int(d) <= 6})
+    if chosen:
+        days = chosen
+    else:
+        given = details.get('days_per_week')
+        n = max(1, min(7, int(given) if given else min(6, max(2, hours))))
+        days = sorted(STUDY_ORDER[:n])
+    minutes = max(15, int(round(hours * 60 / len(days) / 5.0)) * 5)
+    return tuple(days), minutes
 
 
 def _fit(minutes, per, top):

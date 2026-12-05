@@ -74,6 +74,8 @@ import '@/styles/settings.css';
 import { announceStatsChanged } from '@/utils/statsBus';
 import { settingsExit } from '@/utils/settingsExit';
 import { THEMES, ThemeCard } from '@/components/Settings/ThemePicker';
+import { Segmented } from '@/components/Settings/Segmented';
+import { usePlanRows } from '@/components/Settings/PlanRows';
 
 const ACCENTS: { key: Accent; label: string; swatch: string }[] = [
   /* The built-in. Stored as 'violet', its name from before the paper look, but
@@ -146,42 +148,6 @@ function Toggle({
 }
 
 /** One of a few answers, side by side: the row's whole choice at a glance. */
-function Segmented<T extends string | number>({
-  value,
-  options,
-  onPick,
-  busy,
-  label,
-  disabled = false,
-}: {
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onPick: (value: T) => void;
-  busy: boolean;
-  label: string;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="st-seg" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={String(option.value)}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          className={`st-pick${value === option.value ? ' is-on' : ''}`}
-          disabled={busy || disabled}
-          onClick={() => {
-            if (value !== option.value) onPick(option.value);
-          }}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /**
  * One of the things the danger zone can do. `loses` and `keeps` are both
  * required: a dialog that only says what it destroys leaves the reader to
@@ -506,6 +472,9 @@ export default function Settings() {
   const skinned = Boolean(prefs.theme_skin);
   const skinLabel =
     THEMES.find((entry) => entry.skin && entry.skin === prefs.theme_skin)?.label ?? '';
+
+  // Settings → Study plan: every part of the plan, each a row (components/Settings/PlanRows.tsx).
+  const planRows = usePlanRows({ prefs, busy, flash, fail: setFailure, savePref });
 
   const sections: Section[] = useMemo(() => {
     if (!sheet) return [];
@@ -907,6 +876,13 @@ export default function Settings() {
         ],
       },
       {
+        id: 'plan',
+        label: 'Study plan',
+        group: 'Personalization',
+        note: 'Each change rebuilds your weeks from today. Days you ticked and sets you moved stay.',
+        items: planRows,
+      },
+      {
         id: 'notifications',
         label: 'Notifications',
         group: 'Personalization',
@@ -1063,6 +1039,7 @@ export default function Settings() {
     busy,
     name,
     pickTheme,
+    planRows,
     pickThemeMode,
     prefs,
     savePref,

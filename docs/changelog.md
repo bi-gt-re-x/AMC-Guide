@@ -2,6 +2,40 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-05 — The whole study plan in Settings and at sign-up, and how far back scores count
+
+**Settings → Study plan** (components/Settings/PlanRows.tsx) has every part of the
+plan as a row of its own, searchable like any other setting: the contest, exam date,
+goal, hours a week, **which weekdays you study** (new), contest experience, grade,
+last real score, how strong you feel in each subject, strong and weak topics,
+resources and notes. A tap saves at once; a typed value saves when the field is
+left. Each change rebuilds the weeks from today and keeps ticked days and moved
+sets. Without a plan, the section links to make one.
+
+**Study days are a choice.** The plan used to place the study days itself
+(Saturday, Tuesday, Thursday, ...) from the number of days a week. A plan can now
+name its weekdays (`details.study_days`, backend/amc/engine.py `study_schedule`),
+and then that many days a week is what it studies.
+
+**Sign-up sets the plan up fully** (components/Auth/AmcProfile.tsx). Its last step
+also asks which days (optional, the plan picks if not) and the contest date
+(the next one, changeable). If the plan's defaults had not loaded by the time
+"Make my plan" was tapped, the plan used to be skipped without a word; they
+are now fetched again, and the student is told if the plan still could not be made.
+
+**Count scores from the last 6 months, 1 to 5 years, or all**
+(Settings → Study plan, `score_window`). The projected score and the score plan
+read timed sittings and logged real scores from the last six months only, so an
+AMC score from last year counted for nothing. backend/amc/store.py `mocks` now
+gives each sitting the account's window, and backend/amc/mockscore.py counts it
+by that. The newest five still count most. Points lost by topic stay on the last
+six months, since they describe what costs points now.
+
+**The AI help bar no longer piles up.** It and the solution shared one key on the
+problem page, so moving from problem to problem left a stale copy of the bar each
+time ("More like this" six times over). Each now has its own key, and a test fails
+if two parts of the page ever share one again.
+
 ## 2026-12-05 — Every official problem sorted by technique, and step-by-step help after a miss
 
 **All 3,355 official problems have a technique** (backend/amc/technique_tags.json,

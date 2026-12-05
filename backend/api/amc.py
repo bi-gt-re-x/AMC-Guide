@@ -1735,6 +1735,11 @@ def _details(raw):
             out['days_per_week'] = max(1, min(7, int(raw['days_per_week'])))
     except (TypeError, ValueError):
         pass
+    # Which weekdays they study (0 = Monday), if they chose: then that many days a week.
+    days = sorted({d for d in (raw.get('study_days') or []) if isinstance(d, int) and 0 <= d <= 6})
+    if days:
+        out['study_days'] = days
+        out['days_per_week'] = len(days)
     # How strong they feel in each subject, and a note on each (both optional).
     cats = {c['id'] for c in catalog.CATEGORIES}
     subjects = {k: v for k, v in (raw.get('subjects') or {}).items() if k in cats and v in ('weak', 'ok', 'strong')}

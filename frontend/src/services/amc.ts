@@ -1428,6 +1428,8 @@ export interface PlanDetails {
   grade?: string;
   last_score?: number;
   days_per_week?: number;
+  /** The weekdays studied, 0 = Monday, when chosen (then `days_per_week` is how many). */
+  study_days?: number[];
   strong?: string[];
   weak?: string[];
   /** How strong they feel in each subject, and anything more on it (both optional). */

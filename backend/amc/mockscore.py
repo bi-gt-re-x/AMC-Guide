@@ -68,7 +68,9 @@ SHIFT_MAX = 1.5
 BLANK_WEIGHT = 0.5
 #: Fewer graded answers than this and the totals alone are read.
 ITEM_MIN = 10
-#: How far back a sitting still counts, and how many of the newest count.
+#: How far back a sitting still counts toward the projected score, unless the
+#: account chose another window in Settings (a sitting's `window_days`, set by
+#: backend/amc/store.py `mocks`), and how many of the newest count.
 RECENT_DAYS = 180
 MAX_SITTINGS = 5
 #: Each older sitting weighs this much of the one after it.
@@ -81,14 +83,21 @@ def contest_level(contest_id):
     return found['level'] if found else None
 
 
+def counts(m, today):
+    """Whether sitting `m` is recent enough to count toward the projected
+    score: within its account's window (`window_days`), else RECENT_DAYS."""
+    days = int(m.get('window_days') or RECENT_DAYS)
+    return m['at'][:10] >= (today - timedelta(days=days)).isoformat()
+
+
 def sittings(mocks, level, today):
     """The recent timed sittings and logged scores at `level`, newest first,
     each as {'id', 'contest_id', 'kind', 'at', 'score'}, the score put on the
-    latest A and B papers for how hard its own paper was (results.on_latest)."""
-    since = (today - timedelta(days=RECENT_DAYS)).isoformat()
+    latest A and B papers for how hard its own paper was (results.on_latest).
+    Recent is the account's score window (`counts`)."""
     out = []
     for m in sorted(mocks, key=lambda m: m['at'], reverse=True):
-        if m['kind'] not in ('mock', 'logged') or m['at'][:10] < since:
+        if m['kind'] not in ('mock', 'logged') or not counts(m, today):
             continue
         if contest_level(m['contest_id']) != level:
             continue
@@ -134,13 +143,12 @@ def item_reading(mocks, level, today=None, prior=None):
     same answers right on the easiest problems, or None with fewer than
     ITEM_MIN answers."""
     today = today or date.today()
-    since = (today - timedelta(days=RECENT_DAYS)).isoformat()
     from backend.amc import problems as pb
     # `typical`: the same answers with the right ones moved to each sitting's
     # easiest problems, the pattern a total alone stands for.
     points, typical, count = [], [], 0
     for m in sorted(mocks, key=lambda m: m['at'], reverse=True):
-        if m['kind'] != 'mock' or m['at'][:10] < since or contest_level(m['contest_id']) != level:
+        if m['kind'] != 'mock' or not counts(m, today) or contest_level(m['contest_id']) != level:
             continue
         graded = _graded(m)
         if not graded:
@@ -225,7 +233,9 @@ def mistakes(mocks, level=None, today=None):
 
     {'sittings': n, 'lost': total points lost, 'topics': [{'id', 'name',
     'category', 'wrong', 'blank', 'missed', 'asked', 'lost', 'per_sitting',
-    'problems': [ids]}]}. `level` keeps only sittings at that contest."""
+    'problems': [ids]}]}. `level` keeps only sittings at that contest. Always
+    the last RECENT_DAYS, whatever the score window: this is what costs points
+    now, and a weakness from years ago may well be gone."""
     today = today or date.today()
     since = (today - timedelta(days=RECENT_DAYS)).isoformat()
     by_topic, count = {}, 0
