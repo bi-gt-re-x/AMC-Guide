@@ -2,6 +2,22 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-05 — Techniques: a list, a page for each, and a worked example on every one
+
+**The Techniques page is a list now**: one row per technique (its number in the
+subject, its name, the gist and how many problems use it), grouped by subject and
+level, instead of every formula of all 143 at once. **Each row opens the
+technique's own page** (/techniques/:id, pages/amc/Technique.tsx, served by
+`GET /api/amc/techniques/{id}`): the formulas, when to use it, an example, up to
+three of its problems to try (ones not solved yet, easiest first), and links to the
+easier and harder techniques beside it in its subject.
+
+**A worked example for all 143** (backend/amc/technique_examples.py): a short
+problem the technique cracks, with its steps and answer folded away until asked
+for. tests/test_amc_techniques.py recomputes every answer, by brute force where it
+can and by an independent construction where it cannot (the angles, the rotated
+square, the triangle centers).
+
 ## 2026-12-05 — Techniques: the formula sheet
 
 **A Techniques page at the bottom of Prep** (/techniques, pages/amc/Techniques.tsx),

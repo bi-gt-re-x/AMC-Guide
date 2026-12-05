@@ -38,7 +38,15 @@
       "solved": 0
      },
      "id": "setting-up-equations",
-     "number": 1
+     "number": 1,
+     "example": {
+      "problem": "A father is $3$ times as old as his son. In $12$ years he will be twice as old as his son. How old is the son now?",
+      "answer": "$12$",
+      "steps": [
+       "Let the son be $s$, so the father is $3s$.",
+       "In $12$ years: $3s + 12 = 2(s + 12)$, so $s = 12$."
+      ]
+     }
     },
     {
      "name": "Quadratic formula and discriminant",
@@ -50,7 +58,15 @@
      "tip": "For integer roots the discriminant must be a perfect square. A quadratic that is always positive has $a > 0$ and $\\Delta < 0$.",
      "technique": null,
      "id": "quadratic-formula-and-discriminant",
-     "number": 11
+     "number": 11,
+     "example": {
+      "problem": "For how many integers $k$ does $x^2 + kx + 9 = 0$ have no real roots?",
+      "answer": "$11$",
+      "steps": [
+       "No real roots means $k^2 - 36 < 0$, that is $-6 < k < 6$.",
+       "That is $k = -5, \\ldots, 5$: $11$ integers."
+      ]
+     }
     },
     {
      "name": "Vieta's formulas",
@@ -67,7 +83,15 @@
       "solved": 3
      },
      "id": "vietas-formulas",
-     "number": 13
+     "number": 13,
+     "example": {
+      "problem": "The roots of $x^2 - 7x + 3 = 0$ are $r$ and $s$. Find $\\frac{1}{r} + \\frac{1}{s}$.",
+      "answer": "$\\frac{7}{3}$",
+      "steps": [
+       "$\\frac1r + \\frac1s = \\frac{r + s}{rs}$.",
+       "By Vieta, $r + s = 7$ and $rs = 3$, so the answer is $\\frac73$."
+      ]
+     }
     },
     {
      "name": "Polar form and De Moivre",
@@ -84,7 +108,15 @@
       "solved": 0
      },
      "id": "polar-form-and-de-moivre",
-     "number": 30
+     "number": 30,
+     "example": {
+      "problem": "Compute $(1 + i)^8$.",
+      "answer": "$16$",
+      "steps": [
+       "$1 + i$ has modulus $\\sqrt2$ and angle $45^\\circ$.",
+       "So $(1 + i)^8$ has modulus $(\\sqrt2)^8 = 16$ and angle $360^\\circ$: it is $16$."
+      ]
+     }
     }
    ]
   },
@@ -110,7 +142,16 @@
       "solved": 0
      },
      "id": "divisibility-rules",
-     "number": 1
+     "number": 1,
+     "example": {
+      "problem": "The four-digit number $\\overline{3a7b}$ is divisible by $36$. How many choices of the digits $a$ and $b$ are there?",
+      "answer": "$2$",
+      "steps": [
+       "Divisible by $4$: the last two digits $\\overline{7b}$ are $72$ or $76$.",
+       "Divisible by $9$: $3 + a + 7 + b$ is a multiple of $9$. With $b = 2$, $a = 6$; with $b = 6$, $a = 2$.",
+       "So $2$ choices: $3672$ and $3276$."
+      ]
+     }
     },
     {
      "name": "Euclidean algorithm",
@@ -127,7 +168,15 @@
       "solved": 0
      },
      "id": "euclidean-algorithm",
-     "number": 10
+     "number": 10,
+     "example": {
+      "problem": "Find $\\gcd(2^{24} - 1, 2^{18} - 1)$.",
+      "answer": "$63$",
+      "steps": [
+       "$\\gcd(2^a - 1, 2^b - 1) = 2^{\\gcd(a, b)} - 1$, and $\\gcd(24, 18) = 6$.",
+       "So the answer is $2^6 - 1 = 63$."
+      ]
+     }
     },
     {
      "name": "Orders",
@@ -144,7 +193,15 @@
       "solved": 0
      },
      "id": "orders",
-     "number": 19
+     "number": 19,
+     "example": {
+      "problem": "What is the smallest positive $k$ with $10^k \\equiv 1 \\pmod{41}$?",
+      "answer": "$5$",
+      "steps": [
+       "$10^5 - 1 = 99999 = 41 \\cdot 2439$, so the order divides $5$.",
+       "It is not $1$, so it is $5$. (That is why $\\frac{1}{41} = 0.\\overline{02439}$ repeats every $5$ digits.)"
+      ]
+     }
     }
    ]
   },
@@ -168,7 +225,15 @@
       "solved": 0
      },
      "id": "multiplication-principle",
-     "number": 1
+     "number": 1,
+     "example": {
+      "problem": "How many three-digit numbers have three different odd digits?",
+      "answer": "$60$",
+      "steps": [
+       "$5$ odd digits for the first place, then $4$, then $3$.",
+       "$5 \\cdot 4 \\cdot 3 = 60$."
+      ]
+     }
     },
     {
      "name": "Stars and bars",
@@ -185,7 +250,15 @@
       "solved": 0
      },
      "id": "stars-and-bars",
-     "number": 10
+     "number": 10,
+     "example": {
+      "problem": "In how many ways can $10$ identical candies be shared among $4$ children if each gets at least one?",
+      "answer": "$84$",
+      "steps": [
+       "Positive solutions of $x_1 + x_2 + x_3 + x_4 = 10$.",
+       "$\\binom{9}{3} = 84$."
+      ]
+     }
     },
     {
      "name": "Reflection principle and Catalan numbers",
@@ -202,7 +275,15 @@
       "solved": 0
      },
      "id": "reflection-principle-and-catalan-numbers",
-     "number": 20
+     "number": 20,
+     "example": {
+      "problem": "In how many ways can $4$ pairs of parentheses be arranged so that they balance?",
+      "answer": "$14$",
+      "steps": [
+       "Balanced strings are counted by the Catalan numbers.",
+       "$C_4 = \\frac{1}{5}\\binom84 = 14$."
+      ]
+     }
     }
    ]
   },
@@ -228,7 +309,15 @@
       "solved": 0
      },
      "id": "angle-chasing",
-     "number": 1
+     "number": 1,
+     "example": {
+      "problem": "In triangle $ABC$, $AB = AC$ and $\\angle A = 40^\\circ$. Point $D$ on $\\overline{AC}$ has $BD = BC$. Find $\\angle ABD$.",
+      "answer": "$30^\\circ$",
+      "steps": [
+       "The base angles are $70^\\circ$. In isosceles triangle $BDC$, $\\angle BDC = \\angle C = 70^\\circ$, so $\\angle DBC = 40^\\circ$.",
+       "So $\\angle ABD = 70^\\circ - 40^\\circ = 30^\\circ$."
+      ]
+     }
     },
     {
      "name": "Area ratios",
@@ -245,7 +334,15 @@
       "solved": 0
      },
      "id": "area-ratios",
-     "number": 12
+     "number": 12,
+     "example": {
+      "problem": "In triangle $ABC$, $D$ is on $\\overline{BC}$ with $BD = 2$ and $DC = 5$. The area of $ABC$ is $28$. Find the area of triangle $ABD$.",
+      "answer": "$8$",
+      "steps": [
+       "Triangles $ABD$ and $ABC$ share the height from $A$, so their areas are in the ratio $2 : 7$.",
+       "$28 \\cdot \\frac27 = 8$."
+      ]
+     }
     },
     {
      "name": "Triangle centers",
@@ -257,7 +354,15 @@
      "tip": "Coordinates of the centroid are the averages of the vertices’.",
      "technique": null,
      "id": "triangle-centers",
-     "number": 30
+     "number": 30,
+     "example": {
+      "problem": "Triangle $ABC$ has sides $13$, $14$, $15$. How far apart are its circumcenter and incenter?",
+      "answer": "$\\frac{\\sqrt{65}}{8}$",
+      "steps": [
+       "The area is $84$ and $s = 21$, so $r = 4$ and $R = \\frac{13 \\cdot 14 \\cdot 15}{4 \\cdot 84} = \\frac{65}{8}$.",
+       "$OI^2 = R(R - 2r) = \\frac{65}{8} \\cdot \\frac{1}{8} = \\frac{65}{64}$, so $OI = \\frac{\\sqrt{65}}{8}$."
+      ]
+     }
     }
    ]
   },
@@ -277,7 +382,15 @@
      "tip": "$\\cos\\theta = \\sin(90^\\circ - \\theta)$: the cosines are the sines in reverse order.",
      "technique": null,
      "id": "right-triangle-trig",
-     "number": 1
+     "number": 1,
+     "example": {
+      "problem": "In a right triangle, $\\sin A = \\frac{5}{13}$. Find $\\tan A$.",
+      "answer": "$\\frac{5}{12}$",
+      "steps": [
+       "Opposite $5$ and hypotenuse $13$ leave an adjacent side of $12$.",
+       "$\\tan A = \\frac{5}{12}$."
+      ]
+     }
     },
     {
      "name": "Law of sines",
@@ -293,7 +406,15 @@
       "solved": 0
      },
      "id": "law-of-sines",
-     "number": 4
+     "number": 4,
+     "example": {
+      "problem": "In triangle $ABC$, $\\angle A = 30^\\circ$, $\\angle B = 45^\\circ$ and $BC = 6$. Find $AC$.",
+      "answer": "$6\\sqrt{2}$",
+      "steps": [
+       "$\\frac{BC}{\\sin A} = \\frac{AC}{\\sin B}$: $\\frac{6}{1/2} = \\frac{AC}{\\sqrt2/2}$.",
+       "So $AC = 12 \\cdot \\frac{\\sqrt2}{2} = 6\\sqrt2$."
+      ]
+     }
     },
     {
      "name": "Sum-to-product and product-to-sum",
@@ -305,7 +426,15 @@
      "tip": "Turns a sum of sines into a product you can set to zero, or a product into a sum that telescopes.",
      "technique": null,
      "id": "sum-to-product-and-product-to-sum",
-     "number": 8
+     "number": 8,
+     "example": {
+      "problem": "Compute $\\sin 75^\\circ - \\sin 15^\\circ$.",
+      "answer": "$\\frac{\\sqrt{2}}{2}$",
+      "steps": [
+       "$\\sin a - \\sin b = 2\\cos\\frac{a + b}{2}\\sin\\frac{a - b}{2} = 2\\cos 45^\\circ \\sin 30^\\circ$.",
+       "That is $2 \\cdot \\frac{\\sqrt2}{2} \\cdot \\frac12 = \\frac{\\sqrt2}{2}$."
+      ]
+     }
     }
    ]
   },
@@ -325,7 +454,15 @@
      "tip": "Changing one value by $d$ moves the mean by $\\frac{d}{n}$. Track the sum, not the mean.",
      "technique": null,
      "id": "mean-median-mode-and-range",
-     "number": 1
+     "number": 1,
+     "example": {
+      "problem": "The mean of five numbers is $12$. One is removed and the mean of the other four is $10$. Which number was removed?",
+      "answer": "$20$",
+      "steps": [
+       "The sums are $5 \\cdot 12 = 60$ and $4 \\cdot 10 = 40$.",
+       "The removed number is $60 - 40 = 20$."
+      ]
+     }
     },
     {
      "name": "Games and strategy",
@@ -336,7 +473,15 @@
      "tip": "Work backwards from the end to label positions; look for a mirror strategy that copies the opponent.",
      "technique": null,
      "id": "games-and-strategy",
-     "number": 5
+     "number": 5,
+     "example": {
+      "problem": "Two players take turns removing $1$, $2$ or $3$ stones from a pile of $21$. Whoever takes the last stone wins. How many stones should the first player take?",
+      "answer": "$1$",
+      "steps": [
+       "Piles that are multiples of $4$ lose for the player to move: whatever they take, the other takes enough to make $4$.",
+       "So take $1$, leaving $20$, and keep the pile a multiple of $4$."
+      ]
+     }
     },
     {
      "name": "Variance and standard deviation",
@@ -347,7 +492,15 @@
      "tip": "Adding a constant does not change the spread; multiplying by $c$ multiplies $\\sigma$ by $|c|$.",
      "technique": null,
      "id": "variance-and-standard-deviation",
-     "number": 7
+     "number": 7,
+     "example": {
+      "problem": "Find the standard deviation of $2, 4, 4, 4, 5, 5, 7, 9$.",
+      "answer": "$2$",
+      "steps": [
+       "The mean is $\\frac{40}{8} = 5$. The squared deviations are $9, 1, 1, 1, 0, 0, 4, 16$, which add to $32$.",
+       "The variance is $\\frac{32}{8} = 4$, so the standard deviation is $2$."
+      ]
+     }
     }
    ]
   },
@@ -371,7 +524,15 @@
       "solved": 0
      },
      "id": "direct-computation",
-     "number": 1
+     "number": 1,
+     "example": {
+      "problem": "Compute $\\frac{2^{10} - 2^8}{2^7 - 2^5}$.",
+      "answer": "$8$",
+      "steps": [
+       "Factor: $\\frac{2^8(4 - 1)}{2^5(4 - 1)}$.",
+       "That is $2^3 = 8$."
+      ]
+     }
     },
     {
      "name": "Pairing",
@@ -388,7 +549,15 @@
       "solved": 0
      },
      "id": "pairing",
-     "number": 8
+     "number": 8,
+     "example": {
+      "problem": "Compute $\\sin^2 1^\\circ + \\sin^2 2^\\circ + \\cdots + \\sin^2 89^\\circ$.",
+      "answer": "$\\frac{89}{2}$",
+      "steps": [
+       "Pair $\\sin^2 k^\\circ$ with $\\sin^2 (90 - k)^\\circ = \\cos^2 k^\\circ$: each pair is $1$.",
+       "$44$ pairs and $\\sin^2 45^\\circ = \\frac12$ give $\\frac{89}{2}$."
+      ]
+     }
     },
     {
      "name": "Extremal principle",
@@ -404,7 +573,15 @@
       "solved": 0
      },
      "id": "extremal-principle",
-     "number": 13
+     "number": 13,
+     "example": {
+      "problem": "Ten integers are written around a circle, each the average of its two neighbors. One of them is $7$. What is their sum?",
+      "answer": "$70$",
+      "steps": [
+       "Look at the largest number. It is the average of two numbers no bigger than it, so both neighbors equal it.",
+       "Going around, all ten are equal, so all are $7$, and the sum is $70$."
+      ]
+     }
     }
    ]
   }

@@ -1,6 +1,7 @@
 /**
  * One technique's page (/techniques/:id), opened from the list on Techniques.tsx:
- * its formulas, when to use it, a worked example, and, for one of the bank's
+ * its formulas, when to use it, a worked example with the solution folded away
+ * until asked for, and, for one of the bank's
  * techniques, a few of its problems to try and the way to all of them. The
  * techniques before and after it in its subject are a click away at the foot.
  */
@@ -64,6 +65,22 @@ export default function Technique() {
         <h2 id="tech-when">When to use it</h2>
         <MathText text={entry.tip} as="p" className="am-tech-tip" />
       </section>
+
+      {entry.example && (
+        <section className="am-tech-block" aria-labelledby="tech-example">
+          <h2 id="tech-example">Example</h2>
+          <div className="am-tech-example">
+            <MathText text={entry.example.problem} as="p" className="am-tech-example-problem" />
+            <details className="am-tech-solution">
+              <summary>Show the solution</summary>
+              <ol className="am-tech-steps">
+                {entry.example.steps.map((step) => <li key={step}><MathText text={step} /></li>)}
+              </ol>
+              <p className="am-tech-answer">Answer: <MathText text={entry.example.answer} /></p>
+            </details>
+          </div>
+        </section>
+      )}
 
       {tries.length > 0 && (
         <section className="am-tech-block" aria-labelledby="tech-try">

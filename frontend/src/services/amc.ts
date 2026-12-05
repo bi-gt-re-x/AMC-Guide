@@ -190,6 +190,8 @@ export interface TechniqueEntry {
   tip: string;
   /** The bank's technique this entry is, with its problems and the account's solved ones. */
   technique: { id: string; name: string; problems: number; solved: number } | null;
+  /** A worked example (backend/amc/technique_examples.py), shown on the technique's page. */
+  example: { problem: string; answer: string; steps: string[] } | null;
 }
 
 export interface TechniqueTier {

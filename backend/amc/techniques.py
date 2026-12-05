@@ -12,6 +12,8 @@ in the bank appears here at least once (tests/test_amc_techniques.py).
 """
 import re
 
+from backend.amc.technique_examples import EXAMPLES
+
 TIERS = [
     {'tier': 1, 'name': 'Basics', 'blurb': 'Used all over the AMC 10 and 12, from the first problems on.'},
     {'tier': 2, 'name': 'Core', 'blurb': 'The standard tools of the middle of the AMC and the AIME.'},
@@ -743,6 +745,8 @@ for _section in SECTIONS:
     for _number, _entry in enumerate(_section['entries'], 1):
         _entry['id'] = slug(_entry['name'])
         _entry['number'] = _number
+        # A worked example (backend/amc/technique_examples.py), on the technique's own page.
+        _entry['example'] = EXAMPLES.get(_entry['id'])
 
 #: Each entry by id, with the subject it is in.
 BY_ID = {e['id']: (e, s) for s in SECTIONS for e in s['entries']}

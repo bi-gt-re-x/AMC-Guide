@@ -21,7 +21,7 @@ import '@/styles/amc.css';
 function matches(query: string, e: TechniqueEntry): boolean {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = [e.name, e.tip, ...e.formulas, e.technique?.name ?? ''].join(' ').toLowerCase();
+  const hay = [e.name, e.tip, ...e.formulas, e.technique?.name ?? '', e.example?.problem ?? ''].join(' ').toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 

@@ -15,7 +15,15 @@
    "solved": 3
   },
   "id": "vietas-formulas",
-  "number": 13
+  "number": 13,
+  "example": {
+   "problem": "The roots of $x^2 - 7x + 3 = 0$ are $r$ and $s$. Find $\\frac{1}{r} + \\frac{1}{s}$.",
+   "answer": "$\\frac{7}{3}$",
+   "steps": [
+    "$\\frac1r + \\frac1s = \\frac{r + s}{rs}$.",
+    "By Vieta, $r + s = 7$ and $rs = 3$, so the answer is $\\frac73$."
+   ]
+  }
  },
  "tier": {
   "tier": 2,

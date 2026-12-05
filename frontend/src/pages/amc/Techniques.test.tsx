@@ -105,6 +105,18 @@ describe("A technique's page", () => {
       .toHaveAttribute('href', '/problems?technique=vieta');
   });
 
+  it('works an example, with the solution folded away until asked for', async () => {
+    show('/techniques/vietas-formulas');
+    const example = await screen.findByRole('region', { name: 'Example' });
+    expect(example).toHaveTextContent('Find');
+    const solution = example.querySelector('details') as HTMLDetailsElement;
+    expect(solution.open).toBe(false);
+    fireEvent.click(within(example).getByText('Show the solution'));
+    expect(solution.open).toBe(true);
+    expect(within(example).getAllByRole('listitem')).toHaveLength(page.entry.example.steps.length);
+    expect(within(example).getByText(/Answer:/)).toBeInTheDocument();
+  });
+
   it('offers its problems to try, and the easier and harder techniques beside it', async () => {
     show('/techniques/vietas-formulas');
     const tries = within(await screen.findByRole('region', { name: 'Try it on these' })).getAllByRole('link');
