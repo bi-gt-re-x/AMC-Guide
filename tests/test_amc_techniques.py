@@ -50,7 +50,13 @@ def test_the_page_counts_each_technique_s_problems_and_the_ones_solved(client):
     vieta = next(e for s in body['sections'] for e in s['entries'] if e['name'] == "Vieta's formulas")
     used = [p for p in pb.all_problems() if p['technique'] == 'vieta']
     assert vieta['technique'] == {'id': 'vieta', 'name': "Vieta's formulas", 'problems': len(used), 'solved': 0}
-    plain = next(e for s in body['sections'] for e in s['entries'] if e['name'] == 'Special right triangles')
+    # An entry that is no bank technique counts the served problems tagged with it in sheet_tags.json.
+    special = next(e for s in body['sections'] for e in s['entries'] if e['name'] == 'Special right triangles')
+    tagged = techniques.SHEET_PROBLEMS['special-right-triangles'] & {p['id'] for p in pb.all_problems()}
+    assert tagged
+    assert special['technique'] == {'id': 'special-right-triangles', 'name': 'Special right triangles',
+                                    'problems': len(tagged), 'solved': 0}
+    plain = next(e for s in body['sections'] for e in s['entries'] if e['name'] == 'Variance and standard deviation')
     assert plain['technique'] is None
 
     right = used[0]
@@ -64,9 +70,11 @@ def test_the_page_counts_each_technique_s_problems_and_the_ones_solved(client):
 
 def test_the_page_is_a_signed_in_page(client, app):
     from fastapi.testclient import TestClient
-    assert client.get('/techniques').status_code == 200
-    stranger = TestClient(app).get('/techniques', follow_redirects=False)
-    assert stranger.status_code in (302, 303, 307, 401)
+    # Resources is the page's name now; /techniques, its old address, still serves (and redirects in the app).
+    for path in ('/resources', '/techniques'):
+        assert client.get(path).status_code == 200
+        stranger = TestClient(app).get(path, follow_redirects=False)
+        assert stranger.status_code in (302, 303, 307, 401)
 
 
 def test_each_technique_has_its_own_address_in_order():
@@ -95,16 +103,69 @@ def test_a_technique_s_page_has_its_neighbours_and_problems_to_try(client):
     # The first of a subject has nothing before it; a formula with no technique, nothing to try.
     first_page = client.get('/api/amc/techniques/setting-up-equations').json()
     assert first_page['previous'] is None and first_page['next']['id'] == algebra[1]['id']
-    plain = client.get('/api/amc/techniques/special-right-triangles').json()
+    plain = client.get('/api/amc/techniques/variance-and-standard-deviation').json()
     assert plain['tries'] == [] and plain['entry']['technique'] is None
     assert client.get('/api/amc/techniques/no-such-thing').status_code == 404
 
 
+def test_the_sheet_tags_name_real_problems_and_untagged_entries_only():
+    """sheet_tags.json tags bank and official problems with the entries that are no bank technique."""
+    import json
+    from backend.amc import bank, official
+    with open(techniques.SHEET_TAGS_PATH) as f:
+        raw = json.load(f)
+    # Nothing in the file is dropped on load: every id is a problem, every tag an untagged entry.
+    assert techniques.SHEET_TAGS == {pid: ids for pid, ids in raw.items()}
+    untagged = {e['id'] for e in _entries() if not e['technique']}
+    for pid, ids in raw.items():
+        # A bank problem, or a problem of an official paper the catalog lists
+        # (the papers themselves are imported per install, not in the tests).
+        assert pid in bank.BY_ID or official.split_id(pid), pid
+        assert ids and len(ids) == len(set(ids)) and set(ids) <= untagged, (pid, ids)
+    assert sum(1 for pid in raw if official.split_id(pid)) > 2000
+    # Most of the untagged entries have problems now.
+    assert len(techniques.SHEET_PROBLEMS) >= 40
+
+
+def test_an_untagged_entry_s_page_offers_its_tagged_problems(client):
+    body = client.get('/api/amc/techniques/percents-and-percent-change').json()
+    tagged = techniques.SHEET_PROBLEMS['percents-and-percent-change'] & {p['id'] for p in pb.all_problems()}
+    assert body['entry']['technique'] == {'id': 'percents-and-percent-change', 'name': 'Percents and percent change',
+                                          'problems': len(tagged), 'solved': 0}
+    assert 0 < len(body['tries']) <= 3 and all(p['id'] in tagged for p in body['tries'])
+    # Its "All problems" link filters the Problems list to them.
+    listed = client.get('/api/amc/problems', params={'technique': 'percents-and-percent-change'}).json()
+    assert {p['id'] for p in listed['problems']} == tagged
+    assert {'id': 'percents-and-percent-change', 'name': 'Percents and percent change'} in listed['techniques']
+
+
+def test_an_imported_paper_s_tagged_problems_count_once_it_is_served(client):
+    """Official problems are tagged by id; they count on the sheet only once their paper is imported."""
+    from backend.amc import official
+    eid = 'percents-and-percent-change'
+    paper = [pid for pid in techniques.SHEET_PROBLEMS[eid] if pid.startswith('2015-amc-10a-')]
+    assert paper
+
+    def count():
+        body = client.get('/api/amc/techniques').json()
+        return next(e for s in body['sections'] for e in s['entries'] if e['id'] == eid)['technique']['problems']
+
+    before = count()
+    problems = [{'number': n, 'statement': 'Problem {} asks for something.'.format(n),
+                 'choices': ['$1$', '$2$', '$3$', '$4$', '$5$'], 'diagram': ''} for n in range(1, 26)]
+    official.save_contest('2015-amc-10a', problems, ['A'] * 25, 'temu')
+    official.forget()
+    assert count() == before + len(paper)
+    listed = client.get('/api/amc/problems', params={'technique': eid}).json()
+    assert set(paper) <= {p['id'] for p in listed['problems']}
+
+
 def test_a_technique_s_page_is_a_signed_in_page(client, app):
     from fastapi.testclient import TestClient
-    assert client.get('/techniques/vietas-formulas').status_code == 200
-    stranger = TestClient(app).get('/techniques/vietas-formulas', follow_redirects=False)
-    assert stranger.status_code in (302, 303, 307, 401)
+    for path in ('/resources/vietas-formulas', '/techniques/vietas-formulas'):
+        assert client.get(path).status_code == 200
+        stranger = TestClient(app).get(path, follow_redirects=False)
+        assert stranger.status_code in (302, 303, 307, 401)
 
 
 # ---------------------------------------------------------------------------

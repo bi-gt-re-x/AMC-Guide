@@ -2774,7 +2774,7 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-drill-note { margin: 0; font-size: 12px; color: var(--am-muted); }
 .am-drill-go { justify-self: start; }
 
-/* ---- Techniques (pages/amc/Techniques.tsx, Technique.tsx) -------------------
+/* ---- Resources (pages/amc/Resources.tsx, Technique.tsx) --------------------
    The list: a subject, its tiers, and one row per technique in the order
    easiest to hardest, each opening its own page. The page: formulas on an
    inset panel, when to use it, problems to try, and the easier and harder
@@ -2865,3 +2865,19 @@ a.am-take:hover { border-color: var(--am-sage); }
     .am-tech-num, .am-tech-row-count { display: none; }
     .am-tech-row-text { display: grid; gap: 2px; }
 }
+
+/* Resources' second view: the outside links (pages/amc/resourceLinks.ts), a
+   card each with who runs it, what it is for and, sometimes, a note. */
+.am-res-views { margin: 0 0 var(--space-5); }
+.am-res-links {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.am-res-link {
+    border: 1px solid var(--am-line); border-radius: var(--am-radius); background: var(--am-card);
+    padding: var(--space-4); display: flex; flex-direction: column; gap: 4px;
+}
+.am-res-link-name, .am-res-link-name .am-link { margin: 0; font-size: var(--text-md); font-weight: 700; line-height: 1.35; }
+.am-res-link-by { margin: 0; font-size: 12px; }
+.am-res-link-text { margin: 4px 0 0; font-size: var(--text-sm); line-height: 1.55; }
+.am-res-link-note { margin: auto 0 0; padding-top: 6px; font-size: 12px; }

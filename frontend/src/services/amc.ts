@@ -188,7 +188,11 @@ export interface TechniqueEntry {
   /** TeX in `$...$`, rendered with MathText. */
   formulas: string[];
   tip: string;
-  /** The bank's technique this entry is, with its problems and the account's solved ones. */
+  /**
+   * The problems that use this entry and the account's solved ones: those of the bank's
+   * technique it is, or, for an entry that is none, its own (backend/amc/sheet_tags.json,
+   * `id` then being the entry's id). Null when no problem uses it.
+   */
   technique: { id: string; name: string; problems: number; solved: number } | null;
   /** A worked example (backend/amc/technique_examples.py), shown on the technique's page. */
   example: { problem: string; answer: string; steps: string[] } | null;

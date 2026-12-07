@@ -13,7 +13,7 @@
  * downloads it.
  */
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { Ambient, AppBoundary, Loading, Rail, Toasts, Topbar, VerifyBanner } from '@/components';
 import { RequireAccount } from './RequireAccount';
 import { useAuth, usePinnedViewport } from '@/hooks';
@@ -55,7 +55,7 @@ const StudyPlan = lazy(() => import('@/pages/amc/StudyPlan'));
 const ScorePlan = lazy(() => import('@/pages/amc/ScorePlan'));
 const RatingScale = lazy(() => import('@/pages/amc/RatingScale'));
 const Analytics = lazy(() => import('@/pages/amc/Analytics'));
-const Techniques = lazy(() => import('@/pages/amc/Techniques'));
+const Resources = lazy(() => import('@/pages/amc/Resources'));
 const Technique = lazy(() => import('@/pages/amc/Technique'));
 const Search = lazy(() => import('@/pages/amc/Search'));
 const PlacementPage = lazy(() => import('@/pages/amc/Placement'));
@@ -71,7 +71,7 @@ const PAGE_LOADERS = [
   () => import('@/pages/amc/Topics'), () => import('@/pages/amc/Topic'), () => import('@/pages/amc/Contests'),
   () => import('@/pages/amc/MockContests'), () => import('@/pages/amc/Contest'), () => import('@/pages/amc/TakeMock'),
   () => import('@/pages/amc/MockResult'), () => import('@/pages/amc/StudyPlan'), () => import('@/pages/amc/ScorePlan'), () => import('@/pages/amc/Analytics'),
-  () => import('@/pages/amc/Techniques'), () => import('@/pages/amc/Technique'), () => import('@/pages/amc/Search'), () => import('@/pages/amc/Posts'), () => import('@/pages/Settings'),
+  () => import('@/pages/amc/Resources'), () => import('@/pages/amc/Technique'), () => import('@/pages/amc/Search'), () => import('@/pages/amc/Posts'), () => import('@/pages/Settings'),
 ];
 
 function whenIdle(work: () => void): () => void {
@@ -85,6 +85,16 @@ function whenIdle(work: () => void): () => void {
   }
   const id = window.setTimeout(work, 1200);
   return () => window.clearTimeout(id);
+}
+
+/**
+ * /techniques and /techniques/:id, the Resources page's old addresses: the same
+ * page under its new name, keeping the subject in a #hash and the ?filter.
+ */
+function OldTechniquesPath() {
+  const { techniqueId } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/resources${techniqueId ? `/${techniqueId}` : ''}${search}${hash}`} replace />;
 }
 
 /**
@@ -333,8 +343,11 @@ export default function App() {
               <Route path="/score-plan" element={<ScorePlan />} />
               <Route path="/rating" element={<RatingScale />} />
               <Route path="/analytics" element={<Analytics />} />
-              <Route path="/techniques" element={<Techniques />} />
-              <Route path="/techniques/:techniqueId" element={<Technique />} />
+              <Route path="/resources" element={<Resources />} />
+              <Route path="/resources/:techniqueId" element={<Technique />} />
+              {/* The page was "Techniques" until it gained its links; old addresses still land. */}
+              <Route path="/techniques" element={<OldTechniquesPath />} />
+              <Route path="/techniques/:techniqueId" element={<OldTechniquesPath />} />
               <Route path="/search" element={<Search />} />
               <Route path="/placement" element={<PlacementPage />} />
               <Route path="/settings" element={<Settings />} />

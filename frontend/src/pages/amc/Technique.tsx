@@ -1,5 +1,5 @@
 /**
- * One technique's page (/techniques/:id), opened from the list on Techniques.tsx:
+ * One technique's page (/resources/:id), opened from the formula sheet on Resources.tsx:
  * its formulas, when to use it, a worked example with the solution folded away
  * until asked for, and, for one of the bank's
  * techniques, a few of its problems to try and the way to all of them. The
@@ -21,7 +21,7 @@ export default function Technique() {
   if (error || !data) {
     return (
       <div className="amc-page">
-        <nav className="am-tech-crumbs"><Link to="/techniques" className="am-link">← Techniques</Link></nav>
+        <nav className="am-tech-crumbs"><Link to="/resources" className="am-link">← Resources</Link></nav>
         <ErrorState message={error ?? 'Could not load this technique.'} onRetry={reload} />
       </div>
     );
@@ -32,9 +32,9 @@ export default function Technique() {
   return (
     <div className="amc-page">
       <nav className="am-tech-crumbs" aria-label="Breadcrumb">
-        <Link to="/techniques" className="am-link">Techniques</Link>
+        <Link to="/resources" className="am-link">Resources</Link>
         <span aria-hidden="true">/</span>
-        <Link to={`/techniques#tech-sec-${section.id}`} className="am-link">{section.name}</Link>
+        <Link to={`/resources#tech-sec-${section.id}`} className="am-link">{section.name}</Link>
       </nav>
       <PageHeader
         kicker={`${section.name} · ${entry.number} of ${section.count}`}
@@ -105,12 +105,12 @@ export default function Technique() {
 
       <nav className="am-tech-pager" aria-label="More in this subject">
         {previous ? (
-          <Link to={`/techniques/${previous.id}`} className="am-tech-pager-link">
+          <Link to={`/resources/${previous.id}`} className="am-tech-pager-link">
             <small>← Easier</small><span>{previous.name}</span>
           </Link>
         ) : <span />}
         {next ? (
-          <Link to={`/techniques/${next.id}`} className="am-tech-pager-link is-next">
+          <Link to={`/resources/${next.id}`} className="am-tech-pager-link is-next">
             <small>Harder →</small><span>{next.name}</span>
           </Link>
         ) : <span />}

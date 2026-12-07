@@ -2,6 +2,51 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-07 — Techniques is now Resources, with the links beyond the site
+
+**Renamed to Resources** (/resources, pages/amc/Resources.tsx; the rail, the page
+title and each technique's breadcrumb follow). /techniques and /techniques/:id
+redirect to the new addresses, keeping a subject's #hash and the filter.
+
+**A second view, Contests, forums & books** (`?view=links`), from
+frontend/src/pages/amc/resourceLinks.ts. Each link has who runs it, what it is for
+and, where it matters, a note (free or paid, locked during the contest):
+
+* **Official contests**: the MAA's AMC page, registration, policies, and the
+  invitational competitions (AIME, USAJMO, USAMO).
+* **Past papers and solutions**: AMC Guide's own past contests, the AoPS Wiki's
+  AMC and AIME problems-and-solutions pages and historical cutoffs, AoPS Contest
+  Collections, HMMT's archive and MATHCOUNTS' past papers.
+* **Mock contests and forums**: AMC Guide's mocks, the AoPS Mock Contests forum,
+  the Mock AMC and Mock AIME lists, and the Contests & Programs forum.
+* **Practice and learning**: Alcumus, AoPS videos, Evan Chen's handouts.
+* **Books**: the AoPS Introduction and Intermediate books, Precalculus, The Art of
+  Problem Solving volumes, Engel's Problem-Solving Strategies and Zeitz's The Art
+  and Craft of Problem Solving.
+
+Every address was opened, or for AoPS (which answers scripts with a bot check)
+found by search, before it went in. Formulas & techniques stays the default view.
+
+## 2026-12-06 — Techniques: problems for the entries that were not a bank technique
+
+**48 more techniques have problems.** 49 of the 143 Techniques entries (percents,
+the laws of exponents, special right triangles, logarithm rules...) were not one of
+the bank's 92 techniques, so their pages had nothing to try. Problems are now tagged
+with them in backend/amc/sheet_tags.json ({problem id: [entry ids]}), beside each
+problem's one bank technique rather than instead of it:
+
+* **The bank**: 398 problems, 508 tags, every one read by hand.
+* **The official papers**: 2,167 problems, 2,911 tags. Where an entry matches one of
+  the hand-sorted official topics (technique_tags.json: logarithms, complex numbers,
+  probability, conics, games...) the topic decides; the rest were found by keyword
+  and each candidate read and kept or dropped by hand. Like technique_tags.json the
+  file holds ids only, and an official problem counts only on an install that has
+  imported its paper.
+
+Their rows show a problem count, their pages offer three to try, and "All N
+problems" filters the Problems list to them (`?technique=<entry id>`). Only variance
+and standard deviation, which no problem uses, still shows none.
+
 ## 2026-12-05 — Techniques: a list, a page for each, and a worked example on every one
 
 **The Techniques page is a list now**: one row per technique (its number in the

@@ -121,6 +121,8 @@ SPA_ROUTES = (
     '/placement',
     '/score-plan',
     '/rating',
+    '/resources',
+    '/resources/{technique_id}',
     '/techniques',
     '/techniques/{technique_id}',
 )

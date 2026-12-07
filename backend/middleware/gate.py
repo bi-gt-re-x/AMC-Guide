@@ -55,13 +55,14 @@ GATED_PATHS = ('/dashboard', '/calendar', '/goals', '/growth', '/analytics',
                '/placement', '/score-plan',
                # The account's rating read as scores (pages/amc/RatingScale.tsx).
                '/rating',
-               # The formula sheet, with how many of each technique's problems
-               # the account has solved (pages/amc/Techniques.tsx).
-               '/techniques')
+               # Resources: the formula sheet, with how many of each technique's
+               # problems the account has solved (pages/amc/Resources.tsx), and
+               # its old address.
+               '/resources', '/techniques')
 
 #: Pages with an id in the path: one per subject, settings section and space.
 GATED_PREFIXES = ('/analytics/subject/', '/settings/', '/spaces/', '/team/',
-                  '/problems/', '/topics/', '/contests/', '/mocks/', '/techniques/')
+                  '/problems/', '/topics/', '/contests/', '/mocks/', '/resources/', '/techniques/')
 
 
 def register(app):

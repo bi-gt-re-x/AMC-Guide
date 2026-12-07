@@ -61,10 +61,10 @@ describe('the rail', () => {
     expect(prep.getByRole('link', { name: /Dashboard/ })).toHaveAttribute('href', '/dashboard');
     expect(prep.getByRole('link', { name: /Review/ })).toHaveAttribute('href', '/review');
     expect(prep.getByRole('link', { name: /Study Plan/ })).toHaveAttribute('href', '/study-plan');
-    // The formula sheet closes the Prep list.
+    // Resources (the formula sheet and the outside links) closes the Prep list.
     const prepLinks = prep.getAllByRole('link');
-    expect(prepLinks[prepLinks.length - 1]).toHaveAccessibleName(/Techniques/);
-    expect(prepLinks[prepLinks.length - 1]).toHaveAttribute('href', '/techniques');
+    expect(prepLinks[prepLinks.length - 1]).toHaveAccessibleName(/Resources/);
+    expect(prepLinks[prepLinks.length - 1]).toHaveAttribute('href', '/resources');
     const practiceLinks: [string, string][] = [['Problems', '/problems'], ['Topics', '/topics'],
       ['Mock Contests', '/mock-contests'], ['Past Contests', '/contests']];
     for (const [name, href] of practiceLinks) {

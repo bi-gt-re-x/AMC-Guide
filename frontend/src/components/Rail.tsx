@@ -150,10 +150,10 @@ export const TABS: Tab[] = [
     ),
   },
   {
-    to: '/techniques',
-    label: 'Techniques',
+    to: '/resources',
+    label: 'Resources',
     section: 'prep',
-    under: ['/techniques/'],
+    under: ['/resources/'],
     icon: (
       <svg {...stroke}>
         <path d="M4 4h16v16H4z" />

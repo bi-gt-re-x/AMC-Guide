@@ -10,6 +10,8 @@ when one of the bank's techniques (catalog.STRATEGY_FAMILIES) is the same idea,
 its id, so the page can count its problems and link to them. Every technique
 in the bank appears here at least once (tests/test_amc_techniques.py).
 """
+import json
+import os
 import re
 
 from backend.amc.technique_examples import EXAMPLES
@@ -750,3 +752,51 @@ for _section in SECTIONS:
 
 #: Each entry by id, with the subject it is in.
 BY_ID = {e['id']: (e, s) for s in SECTIONS for e in s['entries']}
+
+
+# ---------------------------------------------------------------------------
+# The bank's problems for the entries that are not one of its techniques
+# ---------------------------------------------------------------------------
+#: An entry with a `technique` counts the problems tagged with it. The 49 without
+#: one (percents, the laws of exponents, special right triangles...) are tagged
+#: here instead: {problem id: [entry ids]} in sheet_tags.json, sorted by hand, each
+#: problem read against the entry's formulas and tip. A problem can use several,
+#: and these sit beside its one bank technique rather than replace it. Both the
+#: bank's problems (backend/amc/bank.py) and the official papers are tagged; the
+#: official ones are ids only, like technique_tags.json, and count only on an
+#: install that has imported their paper. An entry nothing uses (variance) has
+#: none and shows none.
+SHEET_TAGS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sheet_tags.json')
+
+
+def _load_sheet_tags(path=SHEET_TAGS_PATH):
+    """{problem id: [entry ids]}, keeping only entries that exist and have no technique."""
+    try:
+        with open(path) as f:
+            raw = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    untagged = {e['id'] for e, _ in BY_ID.values() if not e['technique']}
+    out = {}
+    for pid, ids in raw.items() if isinstance(raw, dict) else ():
+        kept = [i for i in ids if i in untagged] if isinstance(ids, list) else []
+        if kept:
+            out[pid] = kept
+    return out
+
+
+SHEET_TAGS = _load_sheet_tags()
+
+#: {entry id: set of problem ids} for the entries tagged in sheet_tags.json.
+SHEET_PROBLEMS = {}
+for _pid, _ids in SHEET_TAGS.items():
+    for _eid in _ids:
+        SHEET_PROBLEMS.setdefault(_eid, set()).add(_pid)
+
+
+def uses(entry, problem):
+    """Whether `problem` is one of `entry`'s: tagged with its bank technique, or,
+    for an entry without one, listed for it in sheet_tags.json."""
+    if entry['technique']:
+        return problem['technique'] == entry['technique']
+    return problem['id'] in SHEET_PROBLEMS.get(entry['id'], ())

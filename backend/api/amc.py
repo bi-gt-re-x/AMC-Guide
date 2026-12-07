@@ -325,7 +325,7 @@ def _filtered(username, hist, review_by_id, level='', category='', topic='', dif
             continue
         if wanted_rating and int(p['rating']) not in wanted_rating:
             continue
-        if technique and p['technique'] != technique:
+        if technique and p['technique'] != technique and p['id'] not in techniques.SHEET_PROBLEMS.get(technique, ()):
             continue
         summary = _summary(username, p['id'], hist, review_by_id)
         if status and summary['status'] != status and p['id'] != keep:
@@ -382,7 +382,9 @@ def list_problems(level: str = '', category: str = '', topic: str = '', difficul
               topics=[{'id': t['id'], 'name': t['name'], 'category': t['category']} for t in catalog.TOPICS],
               categories=catalog.CATEGORIES,
               techniques=[{'id': t, 'name': catalog.technique_name(t)}
-                          for f in catalog.STRATEGY_FAMILIES for t, _ in f['techniques']])
+                          for f in catalog.STRATEGY_FAMILIES for t, _ in f['techniques']]
+              # A formula-sheet entry's problems open this list too (/problems?technique=percents-and-percent-change).
+              + [{'id': eid, 'name': techniques.BY_ID[eid][0]['name']} for eid in sorted(techniques.SHEET_PROBLEMS)])
 
 
 def _set_safe(view, hide):
@@ -1127,23 +1129,39 @@ def strategies(username: str = Depends(current_username)):
 @router.get('/api/amc/techniques')
 def technique_sheet(username: str = Depends(current_username)):
     """The Techniques page (backend/amc/techniques.py): every formula and trick by
-    subject, easiest first. An entry that is one of the bank's techniques carries
-    how many problems use it and how many of those this account has solved."""
+    subject, easiest first. An entry with problems (one of the bank's techniques,
+    or tagged in sheet_tags.json) carries how many use it and how many of those
+    this account has solved."""
     _, _, hist, _ = _context(username)
     counts = {}
     for p in pb.all_problems():
-        row = counts.setdefault(p['technique'], [0, 0])
-        row[0] += 1
-        row[1] += bool(hist.get(p['id'], {}).get('solved'))
+        # Its bank technique, and any sheet entries it is tagged with. Only the
+        # problems this install serves count: a tagged official paper that was
+        # never imported adds nothing.
+        for tid in [p['technique']] + techniques.SHEET_TAGS.get(p['id'], []):
+            row = counts.setdefault(tid, [0, 0])
+            row[0] += 1
+            row[1] += bool(hist.get(p['id'], {}).get('solved'))
 
     def entry(e):
-        tid = e['technique']
-        problems, solved = counts.get(tid, [0, 0])
-        return {**e, 'technique': tid and {'id': tid, 'name': catalog.technique_name(tid),
-                                           'problems': problems, 'solved': solved}}
+        return {**e, 'technique': _entry_technique(e, counts)}
 
     return ok(tiers=techniques.TIERS,
               sections=[{**s, 'entries': [entry(e) for e in s['entries']]} for s in techniques.SECTIONS])
+
+
+def _entry_technique(e, counts):
+    """An entry's problems as the pages show them: {id, name, problems, solved},
+    where `id` is what /problems?technique= filters on (the bank technique, or for
+    an entry without one, its own id), or None when no problem it is served uses it."""
+    if e['technique']:
+        tid, name = e['technique'], catalog.technique_name(e['technique'])
+    elif counts.get(e['id'], [0])[0]:
+        tid, name = e['id'], e['name']
+    else:
+        return None
+    problems, solved = counts.get(tid, [0, 0])
+    return {'id': tid, 'name': name, 'problems': problems, 'solved': solved}
 
 
 #: How many of a technique's own problems its page offers to try.
@@ -1153,23 +1171,19 @@ TRY_COUNT = 3
 @router.get('/api/amc/techniques/{technique_id}')
 def technique_page(technique_id: str, username: str = Depends(current_username)):
     """One technique's page (/techniques/:id): its formulas and tip, where it sits
-    in its subject, the ones before and after it, and, when it is one of the
-    bank's techniques, a few of its problems to try: ones this account has not
-    solved first, easiest first."""
+    in its subject, the ones before and after it, and, when problems use it (its
+    bank technique's, or its own in sheet_tags.json), a few of them to try: ones
+    this account has not solved first, easiest first."""
     found = techniques.BY_ID.get(technique_id)
     if not found:
         return fail('No such technique.', 404)
     e, section = found
     _, _, hist, _ = _context(username)
-    tid = e['technique']
-    technique, tries = None, []
-    if tid:
-        own = [p for p in pb.all_problems() if p['technique'] == tid and not p['id'].startswith(variants.PREFIX)]
-        solved = lambda p: bool(hist.get(p['id'], {}).get('solved'))
-        technique = {'id': tid, 'name': catalog.technique_name(tid), 'problems': len(own),
-                     'solved': sum(1 for p in own if solved(p))}
-        own.sort(key=lambda p: (solved(p), p.get('rating') or 0, p['id']))
-        tries = [{**misses._brief(p), 'solved': solved(p)} for p in own[:TRY_COUNT]]
+    own = [p for p in pb.all_problems() if techniques.uses(e, p) and not p['id'].startswith(variants.PREFIX)]
+    solved = lambda p: bool(hist.get(p['id'], {}).get('solved'))
+    technique = _entry_technique(e, {(e['technique'] or e['id']): [len(own), sum(1 for p in own if solved(p))]})
+    own.sort(key=lambda p: (solved(p), p.get('rating') or 0, p['id']))
+    tries = [{**misses._brief(p), 'solved': solved(p)} for p in own[:TRY_COUNT]]
     near = lambda i: (lambda x: x and {'id': x['id'], 'name': x['name']})(
         section['entries'][i] if 0 <= i < len(section['entries']) else None)
     i = e['number'] - 1
