@@ -65,7 +65,7 @@ describe('the rail', () => {
     const prepLinks = prep.getAllByRole('link');
     expect(prepLinks[prepLinks.length - 1]).toHaveAccessibleName(/Resources/);
     expect(prepLinks[prepLinks.length - 1]).toHaveAttribute('href', '/resources');
-    const practiceLinks: [string, string][] = [['Problems', '/problems'], ['Topics', '/topics'],
+    const practiceLinks: [string, string][] = [['Guide', '/guide'], ['Problems', '/problems'], ['Topics', '/topics'],
       ['Mock Contests', '/mock-contests'], ['Past Contests', '/contests']];
     for (const [name, href] of practiceLinks) {
       expect(practice.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', href);

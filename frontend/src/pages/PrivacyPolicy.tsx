@@ -123,7 +123,7 @@ const SECTIONS: LegalSection[] = [
         list: [
           <><strong>Hints:</strong> the problem, and its reference solution so the hint points the right way.</>,
           <><strong>Explain my mistake:</strong> the problem, the right answer, the answer you gave and the reference solution.</>,
-          <><strong>The AI coach</strong> (on Analytics and the Study Plan): a summary of your results (accuracy and timing by topic, recent scores, predicted scores) and your study plan, including anything you typed into the plan form.</>,
+          <><strong>The AI coach</strong> (on the Study Plan): a summary of your results (accuracy and timing by topic, recent scores, predicted scores) and your study plan, including anything you typed into the plan form.</>,
           <><strong>Writing new problems:</strong> the contest, topic and difficulty you choose, and the problem you started from for "More like this".</>,
         ],
       },

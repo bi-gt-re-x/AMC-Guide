@@ -933,6 +933,8 @@ def arrange(days, layout):
         d['emptied'] = bool(dealt[d['date']]) and not ids
         if ids != dealt[d['date']]:
             edit = d['edit'] or {'kind': '', 'extra': 0}
+            if not ids:
+                edit = {'kind': '', 'extra': 0}         # its sets went elsewhere: nothing left to say of them
             d['edit'] = {**edit, 'kind': '' if edit['kind'] == 'rest' and ids else edit['kind'], 'moved': True}
 
 
@@ -956,6 +958,15 @@ def move_block(days, layout, block, to, index):
     ids = [i for i in _ids(target) if i != block]
     ids.insert(max(0, min(len(ids), index)), block)
     layout['days'][to] = ids
+    return layout
+
+
+def swap_days(days, layout, one, other):
+    """The week's layout with everything on the days `one` and `other` (dates)
+    trading places: a rest day swapped with a study day moves the rest."""
+    layout = _copy_layout(layout)
+    held = {d['date']: _ids(d) for d in days}
+    layout['days'][one], layout['days'][other] = held[other], held[one]
     return layout
 
 
@@ -1299,12 +1310,12 @@ PAGES = [
     {'name': 'Review', 'to': '/review', 'words': 'error log mistakes spaced repetition due'},
     {'name': 'Problems', 'to': '/problems', 'words': 'practice problem bank drill'},
     {'name': 'Topics', 'to': '/topics', 'words': 'topics algebra geometry number theory counting probability'},
+    {'name': 'Guide', 'to': '/guide', 'words': 'guide algebra outline levels learn lessons subtopics techniques order'},
     {'name': 'Mock Contests', 'to': '/mock-contests', 'words': 'mock contests practice test exam timed sets amc 10 amc 12 aime'},
     {'name': 'Past Contests', 'to': '/contests', 'words': 'contests past papers official exam amc aime'},
     {'name': 'Study Plan', 'to': '/study-plan', 'words': 'study plan schedule weeks calendar goal'},
     {'name': 'Score Plan', 'to': '/score-plan', 'words': 'score plan strategy guess guessing blank skip cutoff qualify points paper'},
     {'name': 'Techniques', 'to': '/techniques', 'words': 'techniques formulas formula sheet equations identities tricks theorems cheat sheet reference'},
-    {'name': 'Analytics', 'to': '/analytics', 'words': 'analytics performance accuracy trend stats cutoff format prepare goal'},
     {'name': 'Settings', 'to': '/settings', 'words': 'settings account preferences theme'},
     {'name': 'Posts', 'to': '/posts', 'words': 'posts post write share problem test answer key'},
 ]

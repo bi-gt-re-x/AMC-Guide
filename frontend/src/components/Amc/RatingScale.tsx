@@ -10,7 +10,7 @@
  * reading depends on telling red from green.
  */
 import { useState } from 'react';
-import { useWidth } from './AnalyticsCharts';
+import { useWidth } from '@/hooks/useWidth';
 import { type RatingCutoff, type RatingScale, type RatingScaleContest } from '@/services/amc';
 
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, ''));

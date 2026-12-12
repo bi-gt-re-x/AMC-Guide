@@ -7,8 +7,7 @@
  * two problems that use it for an approach not found, wordier problems for a
  * misreading, a timed set for time pressure, a learn set for a guess or an idea
  * that was wrong.
- * The reason can be changed or taken back. Over time the reasons make the
- * profile on Analytics.
+ * The reason can be changed or taken back.
  *
  * `compact` is the mock report's form: the same question, and a one-line
  * next step rather than the whole card.

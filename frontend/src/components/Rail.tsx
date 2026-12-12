@@ -15,7 +15,7 @@
  * a folded rail doesn't swing open and shut on load.
  *
  * The destinations are the AMC prep site's: Dashboard, Review, Study Plan,
- * Analytics, Problems, Topics, Mock Contests and Past Contests. Search lives in
+ * Score Plan, Resources, Guide, Problems, Topics, Mock Contests and Past Contests. Search lives in
  * the top bar (its full results page, /search, is still there for the bar's
  * "all results" link), and Posts is reached by its address. Review carries no
  * count: a number of misses waiting is pressure to clear them all, and reviews
@@ -139,17 +139,6 @@ export const TABS: Tab[] = [
     ),
   },
   {
-    to: '/analytics',
-    label: 'Analytics',
-    section: 'prep',
-    icon: (
-      <svg {...stroke}>
-        <path d="M3 3v18h18" />
-        <path d="M7 15v3M11 11v7M15 13v5M19 7v11" />
-      </svg>
-    ),
-  },
-  {
     to: '/resources',
     label: 'Resources',
     section: 'prep',
@@ -158,6 +147,16 @@ export const TABS: Tab[] = [
       <svg {...stroke}>
         <path d="M4 4h16v16H4z" />
         <path d="M8 8.5h3M9.5 7v3M13.5 8.5h3M8 15.5l3-3M8 12.5l3 3M13.5 14.5h3M13.5 16.5h3" />
+      </svg>
+    ),
+  },
+  {
+    to: '/guide',
+    label: 'Guide',
+    section: 'practice',
+    icon: (
+      <svg {...stroke}>
+        <path d="M4 20h4v-4h4v-4h4V8h4V4" />
       </svg>
     ),
   },

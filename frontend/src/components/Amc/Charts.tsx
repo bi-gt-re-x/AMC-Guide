@@ -1,5 +1,5 @@
 /**
- * The small charts on the dashboard and the analytics page, drawn in plain
+ * The small charts on the dashboard, drawn in plain
  * HTML so they take the AMC pages' tokens in light and dark.
  *
  * Columns: one bar per point, the darker part a share of it (right answers of
@@ -77,31 +77,5 @@ export function Legend({ items }: { items: { label: string; tone: 'strong' | 'so
         <li key={it.label}><i className={`am-legend-${it.tone}`} aria-hidden="true" />{it.label}</li>
       ))}
     </ul>
-  );
-}
-
-/** Horizontal bars with the value at the end: shares, accuracies. */
-export function Bars({
-  rows,
-  format = (v) => `${Math.round(v)}%`,
-  max = 100,
-}: {
-  rows: { key: string; label: ReactNode; value: number | null; hint?: string; tone?: string }[];
-  format?: (value: number) => string;
-  max?: number;
-}) {
-  return (
-    <div className="am-hbars">
-      {rows.map((r) => (
-        <div key={r.key} className="am-hbar" title={r.hint}
-             style={r.tone ? { ['--tone' as string]: `var(--am-${r.tone})` } : undefined}>
-          <span className="am-hbar-label">{r.label}</span>
-          <span className="am-hbar-track" aria-hidden="true">
-            <i style={{ width: `${r.value == null ? 0 : Math.min(100, (r.value / max) * 100)}%` }} />
-          </span>
-          <span className="am-hbar-value">{r.value == null ? '—' : format(r.value)}</span>
-        </div>
-      ))}
-    </div>
   );
 }

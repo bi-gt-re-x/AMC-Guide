@@ -45,6 +45,7 @@ const PracticeSet = lazy(() => import('@/pages/amc/PracticeSet'));
 const Review = lazy(() => import('@/pages/amc/Review'));
 const Topics = lazy(() => import('@/pages/amc/Topics'));
 const Topic = lazy(() => import('@/pages/amc/Topic'));
+const Guide = lazy(() => import('@/pages/amc/Guide'));
 const Contests = lazy(() => import('@/pages/amc/Contests'));
 const MockContests = lazy(() => import('@/pages/amc/MockContests'));
 const Posts = lazy(() => import('@/pages/amc/Posts'));
@@ -54,7 +55,6 @@ const MockResult = lazy(() => import('@/pages/amc/MockResult'));
 const StudyPlan = lazy(() => import('@/pages/amc/StudyPlan'));
 const ScorePlan = lazy(() => import('@/pages/amc/ScorePlan'));
 const RatingScale = lazy(() => import('@/pages/amc/RatingScale'));
-const Analytics = lazy(() => import('@/pages/amc/Analytics'));
 const Resources = lazy(() => import('@/pages/amc/Resources'));
 const Technique = lazy(() => import('@/pages/amc/Technique'));
 const Search = lazy(() => import('@/pages/amc/Search'));
@@ -68,9 +68,9 @@ const PlacementPage = lazy(() => import('@/pages/amc/Placement'));
  */
 const PAGE_LOADERS = [
   () => import('@/pages/amc/Review'), () => import('@/pages/amc/Problems'), () => import('@/pages/amc/Problem'),
-  () => import('@/pages/amc/Topics'), () => import('@/pages/amc/Topic'), () => import('@/pages/amc/Contests'),
+  () => import('@/pages/amc/Topics'), () => import('@/pages/amc/Topic'), () => import('@/pages/amc/Guide'), () => import('@/pages/amc/Contests'),
   () => import('@/pages/amc/MockContests'), () => import('@/pages/amc/Contest'), () => import('@/pages/amc/TakeMock'),
-  () => import('@/pages/amc/MockResult'), () => import('@/pages/amc/StudyPlan'), () => import('@/pages/amc/ScorePlan'), () => import('@/pages/amc/Analytics'),
+  () => import('@/pages/amc/MockResult'), () => import('@/pages/amc/StudyPlan'), () => import('@/pages/amc/ScorePlan'),
   () => import('@/pages/amc/Resources'), () => import('@/pages/amc/Technique'), () => import('@/pages/amc/Search'), () => import('@/pages/amc/Posts'), () => import('@/pages/Settings'),
 ];
 
@@ -103,7 +103,7 @@ function OldTechniquesPath() {
  */
 export const RETIRED_PATHS = [
   '/tasks', '/calendar', '/calendar/day', '/calendar/week', '/calendar/month', '/goals', '/growth',
-  '/analytics/growth', '/analytics/review', '/analytics/goals', '/analytics/records',
+  '/analytics', '/analytics/growth', '/analytics/review', '/analytics/goals', '/analytics/records',
   '/analytics/subject/:subjectId', '/recommendations', '/insights', '/habits', '/subjects', '/trends',
   '/skill-trees', '/growth-tree', '/log', '/behavior', '/notes', '/timer', '/achievements',
   '/achievements/badges', '/achievements/growth', '/records', '/records/growth', '/records/badges',
@@ -333,6 +333,7 @@ export default function App() {
               <Route path="/practice/:topicId" element={<PracticeSet />} />
               <Route path="/topics" element={<Topics />} />
               <Route path="/topics/:topicId" element={<Topic />} />
+              <Route path="/guide" element={<Guide />} />
               <Route path="/mock-contests" element={<MockContests />} />
               <Route path="/posts" element={<Posts />} />
               <Route path="/contests" element={<Contests />} />
@@ -342,7 +343,6 @@ export default function App() {
               <Route path="/study-plan" element={<StudyPlan />} />
               <Route path="/score-plan" element={<ScorePlan />} />
               <Route path="/rating" element={<RatingScale />} />
-              <Route path="/analytics" element={<Analytics />} />
               <Route path="/resources" element={<Resources />} />
               <Route path="/resources/:techniqueId" element={<Technique />} />
               {/* The page was "Techniques" until it gained its links; old addresses still land. */}

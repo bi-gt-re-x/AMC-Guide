@@ -137,3 +137,46 @@ def test_a_new_plan_starts_with_nothing_moved(planned):
     body = planned.put('/api/amc/plan', json={'target': 'AMC 10', 'exam_date': (DAY + timedelta(days=60)).isoformat(),
                                               'goal_score': 100, 'hours': 5}).json()
     assert _day(body, FRIDAY)['rest'] and _ids(body, TODAY) == here
+
+
+def _swap(client, one, other):
+    return client.post('/api/amc/plan/day/swap', json={'date': one, 'to': other}).json()
+
+
+def test_a_rest_day_dragged_onto_a_study_day_trades_places_and_stays(planned):
+    start = _plan(planned)
+    saturday = _ids(start, SATURDAY)
+    assert _day(start, FRIDAY)['rest'] and saturday
+    body = _swap(planned, FRIDAY, SATURDAY)
+    assert body['success']
+    for seen in (body, _plan(planned)):
+        assert _day(seen, SATURDAY)['rest'] and _day(seen, SATURDAY)['minutes'] == 0
+        assert _ids(seen, FRIDAY) == saturday and not _day(seen, FRIDAY)['rest']
+        assert _ids(seen, TODAY) == _ids(start, TODAY)
+    # Dragged back, the week is as it was.
+    body = _swap(planned, FRIDAY, SATURDAY)
+    assert _day(body, FRIDAY)['rest'] and _ids(body, SATURDAY) == saturday
+
+
+def test_today_traded_for_a_rest_day_empties_todays_list(planned):
+    assert _swap(planned, TODAY, FRIDAY)['today'] == []
+
+
+def test_a_day_changed_by_hand_takes_its_change_with_it(planned):
+    _edit(planned, SATURDAY, 'fill')
+    full = _day(_plan(planned), SATURDAY)
+    body = _swap(planned, SATURDAY, FRIDAY)
+    assert _day(body, FRIDAY)['minutes'] == full['minutes']
+    assert _day(body, SATURDAY)['rest'] and _day(body, SATURDAY)['edit']['kind'] == ''
+    # A day rested by hand, then traded, is studied again.
+    _edit(planned, SUNDAY, 'rest')
+    body = _swap(planned, SUNDAY, FRIDAY)
+    assert _day(body, FRIDAY)['rest'] and not _day(body, SUNDAY)['rest']
+
+
+def test_days_that_cannot_trade_are_refused(planned):
+    gone = (DAY - timedelta(days=1)).isoformat()
+    assert 'gone by' in _swap(planned, gone, TODAY)['message'] and 'gone by' in _swap(planned, TODAY, gone)['message']
+    for other in (TODAY, (DAY + timedelta(days=7)).isoformat(), 'never'):
+        assert not _swap(planned, TODAY, other)['success']
+    assert not _swap(planned, '2030-01-01', TODAY)['success']

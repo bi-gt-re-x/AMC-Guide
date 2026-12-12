@@ -766,14 +766,6 @@ html[data-theme="dark"] .am-choice.is-picked .am-choice-letter { background: var
 }
 @media (prefers-reduced-motion: reduce) { .am-place-problem { animation: none; } }
 
-/* ---- Why you miss (Analytics) ---------------------------------------------- */
-.am-why-headline { margin: 0 0 var(--space-3); font-family: var(--am-serif); font-size: 19px; line-height: 1.4; color: var(--am-ink); }
-.am-why-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.am-why-list > li { display: grid; gap: 6px; }
-.am-why-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); font-size: 14px; }
-.am-why-name { font-weight: 600; color: var(--am-ink); }
-.am-why-go { justify-self: start; font-size: 13px; }
-.am-why-untagged { margin: var(--space-3) 0 0; font-size: 13px; }
 
 .am-solution { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
 .am-solution-body h3 { margin: 0 0 var(--space-2); font-family: var(--am-serif); font-weight: 400; font-size: 20px; }
@@ -1562,7 +1554,7 @@ a.am-topic-card:focus-visible { outline: 2px solid var(--tone, var(--am-sage)); 
 .am-perf-change.is-up { color: var(--am-good); }
 .am-perf-change.is-down { color: var(--am-bad); }
 
-/* ---- Analytics (pages/amc/Analytics.tsx) ----------------------------------- */
+/* ---- Shared card lists and figures ----------------------------------------- */
 .am-card-sub { margin: 0 0 var(--space-3); color: var(--am-muted); font-size: var(--text-sm); line-height: 1.55; }
 .am-prose { margin: 0 0 var(--space-3); color: var(--am-body); line-height: 1.65; }
 .am-topic-list li { align-items: center; }
@@ -1728,7 +1720,6 @@ a.am-topic-card:focus-visible { outline: 2px solid var(--tone, var(--am-sage)); 
     .amc-page .am-chip { min-height: 36px; }
     .amc-page .am-choice-item { min-height: 40px; }
     .amc-page .am-jump-menu-head, .amc-page .am-jump-menu-item { min-height: 40px; }
-    .amc-page .am-an-toggle { min-height: 36px; }
     .amc-page .am-week-days-toggle { padding: 10px 0; }
     .amc-page .am-miss-change { min-height: 36px; }
 }
@@ -1784,38 +1775,11 @@ html[data-theme="dark"] .am-choose-num.is-on { background: var(--am-sage); borde
 }
 
 /* Insights (own names: .am-forecast is Review's bar chart, .am-coach-week the Study Plan's list) */
-.am-predicts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-.am-predict { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-4); border: 1px solid var(--am-line); border-radius: var(--am-radius); background: var(--am-card); }
-.am-predict.is-target { border-color: var(--am-sage); background: var(--am-sage-soft); }
-.am-predict-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.am-predict-name { font-size: var(--text-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--am-muted); }
-.am-predict-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--am-sage); color: #FAF8F4; white-space: nowrap; }
-html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
-.am-predict-score { margin: 0; font-family: var(--am-serif); font-weight: 400; font-size: 40px; line-height: 1; color: var(--am-ink); }
-.am-predict-score small { margin-left: 4px; font-family: var(--font-sans); font-size: var(--text-sm); color: var(--am-muted); }
-.am-predict-line { margin: 0; font-size: var(--text-sm); color: var(--am-muted); line-height: 1.4; }
-.am-predict-line strong { color: var(--am-ink); font-weight: 600; }
-.am-predict-chance { display: grid; gap: 4px; }
-.am-ability { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); padding: 8px 0; border-bottom: 1px solid var(--am-line); font-size: var(--text-sm); }
-.am-ability > :first-child { min-width: 0; }
-.am-ability > .am-muted { flex: none; text-align: right; }
-.am-ability:last-child { border-bottom: 0; }
-.am-pattern { padding: var(--space-3) 0; border-bottom: 1px solid var(--am-line); font-size: var(--text-sm); line-height: 1.5; }
-.am-pattern:last-child { border-bottom: 0; }
-.am-next { margin: 0; padding: 0; list-style: none; }
-.am-next li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--am-line); font-size: var(--text-sm); }
-.am-next li:last-child { border-bottom: 0; }
-.am-next li > .am-muted { font-size: var(--text-xs); }
-.am-next li > a { font-weight: 600; justify-self: start; }
-.am-coach-headline { font-family: var(--am-serif); font-size: var(--text-xl); margin: 0 0 var(--space-2); line-height: 1.3; }
-.am-coach-body p { line-height: 1.55; }
-.am-ai-week { padding-left: 1.2em; display: grid; gap: var(--space-3); margin: 0 0 var(--space-3); font-size: var(--text-sm); line-height: 1.5; }
-.am-h3 { font-size: var(--text-sm); font-weight: 700; margin: var(--space-3) 0 var(--space-2); }
-@media (max-width: 900px) {
-    .am-predicts { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* AI help on a problem */
+.am-written { margin-top: var(--space-4); }
+.am-written-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: 13px; }
+.am-written-note { margin: var(--space-4) 0 0; color: var(--am-muted); font-size: 13px; line-height: 1.6; }
 .am-aihelp { margin-top: var(--space-4); }
 .am-aihelp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .am-hints { margin: 0 0 var(--space-3); padding-left: 0; list-style: none; display: grid; gap: var(--space-2); font-size: var(--text-sm); line-height: 1.55; }
@@ -2016,9 +1980,7 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
 .am-locked-verify label { display: flex; gap: 8px; align-items: flex-start; text-align: left; font-size: 13px; color: var(--am-body); cursor: pointer; }
 .am-locked-verify input { margin-top: 2px; flex: none; }
 
-/* Insights (components/Amc/Insights.tsx): the timed line under each forecast,
-   points per topic, the pace row and short notes under a card. */
-.am-predict-timed { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--am-line-soft); }
+/* Points per topic, the pace row and short notes under a card. */
 .am-points { margin-left: 6px; color: var(--am-good); font-weight: 600; }
 .am-card-note { margin: var(--space-4) 0 0; font-size: 12px; color: var(--am-muted); line-height: 1.5; }
 .am-pace { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-4); margin: 0; }
@@ -2050,7 +2012,6 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
     .amc-page { animation: none; }
 }
 
-/* ---- Analytics charts (components/Amc/AnalyticsCharts.tsx) ---------------- */
 /* SVG drawn to the card's width; every colour is a token so dark mode follows. */
 .am-an-chart { margin: 0; position: relative; }
 .am-an-chart svg { display: block; overflow: visible; }
@@ -2058,36 +2019,16 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
    drawn over a column never swallows its hover. */
 .am-an-chart svg * { pointer-events: none; }
 .am-an-chart svg .am-an-hit { pointer-events: all; }
-.am-an-grid { stroke: var(--am-line); stroke-width: 1; }
 .am-an-axis { fill: var(--am-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .am-an-axis.is-faint { fill: var(--am-faint); font-size: 10px; }
 .am-an-axis.is-strong { fill: var(--am-ink); font-weight: 700; }
-.am-an-line { fill: none; stroke: var(--am-sage); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.am-an-line.is-accuracy { stroke: var(--am-ink); stroke-width: 2.25; }
-.am-an-line.is-difficulty { stroke: var(--am-warn); stroke-width: 2; stroke-dasharray: 5 5; }
-.am-an-pt { stroke: var(--am-card); stroke-width: 2; }
-.am-an-pt.is-accuracy { fill: var(--am-ink); }
-.am-an-pt.is-difficulty { fill: var(--am-warn); }
-.am-an-test { fill: var(--am-card); stroke: var(--am-bad); stroke-width: 2.25; }
 .am-an-dot { fill: var(--am-sage); stroke: var(--am-card); stroke-width: 2.5; transition: r .15s ease; }
 .am-an-dot.is-logged { fill: var(--am-card); stroke: var(--am-sage); }
 .am-an-dot.is-on { stroke-width: 3; }
 .am-an-dot-label { fill: var(--am-ink); font-family: var(--am-serif); font-size: 13px; font-weight: 600; }
 .am-an-guide { stroke: var(--am-faint); stroke-width: 1; stroke-dasharray: 3 3; }
-.am-an-ref { stroke-width: 1.5; stroke-dasharray: 6 5; }
-.am-an-ref.is-goal { stroke: var(--am-sage); }
-.am-an-ref.is-qualify { stroke: var(--am-warn); }
-.am-an-ref.is-reliable { stroke: var(--am-faint); }
-.am-an-ref-label { font-size: 11px; font-weight: 600; }
-.am-an-ref-label.is-goal { fill: var(--am-sage); }
-.am-an-ref-label.is-qualify { fill: var(--am-warn); }
-.am-an-ref-label.is-reliable { fill: var(--am-muted); }
 .am-an-hit { fill: transparent; cursor: pointer; outline: none; }
-.am-an-week.is-on .am-an-hit, .am-an-diff.is-on .am-an-hit { fill: var(--am-hover); }
 .am-an-hit:focus-visible { stroke: var(--am-sage); stroke-width: 1.5; }
-.am-an-stack { transition: opacity .15s ease; }
-.am-an-diff-bar { transition: opacity .15s ease; }
-.am-an-diff-empty { fill: var(--am-line); }
 
 .am-an-readout {
     /* Room for two lines, so the readout does not push the page as it changes. */
@@ -2100,106 +2041,6 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
     font-size: var(--text-sm);
     line-height: 1.5;
 }
-.am-an-readout-cats { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin-top: var(--space-1); }
-.am-an-readout-cats span { display: inline-flex; align-items: center; gap: 6px; }
-
-.am-an-sums {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: var(--space-4);
-    margin: 0 0 var(--space-6);
-    flex: 1;
-}
-.am-an-sum { margin: 0; }
-.am-an-sum dt { color: var(--am-muted); font-size: var(--text-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.am-an-sum dd { margin: var(--space-2) 0 0; display: flex; flex-direction: column; gap: 2px; }
-.am-an-sum strong { font-family: var(--am-serif); font-size: 28px; font-weight: 400; line-height: 1.1; }
-.am-an-sum span { font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.am-an-trend.is-up { color: var(--am-good); font-weight: 600; }
-.am-an-trend.is-down { color: var(--am-bad); font-weight: 600; }
-.am-an-score-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
-
-.am-an-legend-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-top: var(--space-4); }
-.am-an-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: var(--space-4) 0 0; padding: 0; list-style: none; color: var(--am-muted); font-size: var(--text-xs); }
-.am-an-legend-row .am-an-legend { margin: 0; }
-.am-an-legend li { display: inline-flex; align-items: center; gap: 7px; }
-.am-an-key { display: inline-block; flex: none; }
-.am-an-key.is-block { width: 10px; height: 10px; border-radius: 3px; }
-.am-an-key.is-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--am-sage); }
-.am-an-key.is-hollow { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--am-sage); }
-.am-an-key.is-goal { width: 18px; border-top: 2px dashed var(--am-sage); }
-.am-an-key.is-qualify { width: 18px; border-top: 2px dashed var(--am-warn); }
-.am-an-toggles { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.am-an-toggle {
-    display: inline-flex; align-items: center; gap: 8px;
-    min-height: 32px; padding: 0 12px;
-    border: 1px solid var(--am-line); border-radius: 999px;
-    background: var(--am-card); color: var(--am-faint);
-    font: inherit; font-size: var(--text-xs); font-weight: 600; cursor: pointer;
-}
-.am-an-toggle.is-on { color: var(--am-ink); border-color: var(--am-card-line); }
-.am-an-toggle i { width: 16px; height: 0; border-top: 2.5px solid currentColor; opacity: .5; }
-.am-an-toggle.is-on.is-accuracy i { border-color: var(--am-ink); opacity: 1; }
-.am-an-toggle.is-on.is-difficulty i { border-top-style: dashed; border-color: var(--am-warn); opacity: 1; }
-.am-an-toggle.is-tests i { width: 9px; height: 9px; border: 2px solid currentColor; transform: rotate(45deg); }
-.am-an-toggle.is-on.is-tests i { border-color: var(--am-bad); opacity: 1; }
-/* The ratings between what is reliable now and what the goal needs. */
-.am-an-zone { fill: color-mix(in srgb, var(--am-sage) 10%, transparent); stroke: color-mix(in srgb, var(--am-sage) 40%, transparent);
-    stroke-width: 1; stroke-dasharray: 4 4; }
-.am-an-zone-label { fill: var(--am-sage); font-size: 11px; font-weight: 600; }
-
-.am-an-weak-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
-.am-an-weak-list li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
-.am-an-weak-rank { color: var(--am-faint); font-family: var(--am-serif); font-size: 18px; text-align: center; }
-.am-an-weak-main { display: grid; gap: 6px; min-width: 0; }
-.am-an-weak-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); font-size: var(--text-sm); }
-.am-an-weak-head .am-muted { font-size: var(--text-xs); white-space: nowrap; }
-.am-an-weak-name { color: var(--am-ink); font-weight: 500; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.am-an-weak-misses { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--am-line);
-    display: grid; gap: var(--space-3); justify-items: start; }
-.am-an-weak-misses .am-mini-stats { margin: 0; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.am-an-weak-go { font-size: var(--text-xs); white-space: nowrap; }
-.am-an-weak-sub { margin: 0 0 var(--space-3); font-size: 13px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.am-an-weak-sub .am-muted { font-weight: 500; font-size: 12px; }
-.am-an-mock-list { margin-bottom: var(--space-5); padding-bottom: var(--space-5); border-bottom: 1px solid var(--am-line); }
-.am-an-weak-note { margin: 0 0 var(--space-5); font-size: 13px; line-height: 1.5; }
-.am-an-lost { color: var(--am-rose); font-weight: 600; font-size: var(--text-xs); white-space: nowrap; }
-.am-an-lost-detail { font-size: 12px; }
-/* By difficulty beside Weaknesses: the list gets enough room for a topic name
-   on one line. Each card is as tall as what it holds, so a long list beside a
-   short one never leaves a card of empty space. */
-.am-an-split { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; }
-@media (max-width: 1100px) { .am-an-split { grid-template-columns: minmax(0, 1fr); } }
-
-/* Under the difficulty chart (pages/amc/Analytics.tsx DifficultyDetail): what
-   the goal needs against what is reliable, then the five levels as a table. */
-.am-an-diff-detail { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
-.am-an-reach { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-4);
-    border: 1px solid var(--am-line); border-radius: 12px; background: color-mix(in srgb, var(--am-sage) 5%, transparent); }
-.am-an-reach-stats { margin: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-.am-an-reach-stats dt { color: var(--am-muted); font-size: 12px; }
-.am-an-reach-stats dd { margin: 2px 0 0; font-family: var(--am-serif); font-size: 24px; color: var(--am-ink); }
-.am-an-reach-stats dd.is-short { color: var(--am-warn); }
-.am-an-reach-stats dd.is-there { color: var(--am-good); }
-.am-an-reach-text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--am-body); }
-.am-an-bands th.num { text-align: right; }
-.am-an-bands td { vertical-align: middle; }
-.am-an-bands tr.is-zone td { background: color-mix(in srgb, var(--am-sage) 8%, transparent); }
-.am-an-bands tr.is-zone td:first-child strong { color: var(--am-sage); }
-.am-an-bands td.is-slow { color: var(--am-bad); }
-.am-an-band-sub { display: block; font-size: 11px; }
-.am-an-band-acc { display: grid; grid-template-columns: minmax(40px, 1fr) auto; gap: 8px; align-items: center;
-    font-size: 12px; font-variant-numeric: tabular-nums; }
-/* On a phone: First try already says how many were tried, and where a level
-   sits on the paper is the column to lose. */
-@media (max-width: 600px) {
-  .am-an-bands th:nth-child(2), .am-an-bands td:nth-child(2),
-  .am-an-bands th:nth-child(3), .am-an-bands td:nth-child(3) { display: none; }
-  .am-an-reach-stats dd { font-size: 20px; }
-  .am-an-bands th, .am-an-bands td { padding-left: 4px; padding-right: 4px; }
-  .am-an-band-acc { grid-template-columns: minmax(24px, 1fr) auto; gap: 6px; }
-}
-
 /* What to study and how (components/Amc/Study.tsx): topics by expected points,
    and the five kinds of weakness, each tagged with the training it wants. */
 .am-mode { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
@@ -2238,7 +2079,7 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
 .am-weakest-none { margin: 0; font-size: 14px; }
 .am-week-focus .am-mode { margin-left: 4px; }
 
-/* Difficulty mix across the five levels, and the Analytics summary tiles. */
+/* Difficulty mix across the five levels. */
 .am-mix { display: grid; gap: 3px; min-width: 120px; }
 .am-mix-bar { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: var(--am-line); }
 .am-mix-seg { display: block; min-width: 3px; }
@@ -2250,28 +2091,6 @@ html[data-theme="dark"] .am-predict-tag { color: #0d1117; }
 .am-mix-seg.is-l5 { background: color-mix(in srgb, var(--am-rose) 60%, var(--am-ink)); }
 .am-mix-labels { display: flex; font-size: 10px; color: var(--am-muted); white-space: nowrap; }
 .am-mix-labels span { min-width: 0; overflow: hidden; }
-.am-takeaways { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    margin-bottom: var(--space-4); }
-.am-take { display: grid; gap: 4px; align-content: start; text-decoration: none; color: inherit; }
-a.am-take:hover { border-color: var(--am-sage); }
-.am-take-value { font-family: var(--am-serif); font-size: 24px; font-weight: 500; color: var(--am-ink); line-height: 1.15;
-    overflow-wrap: anywhere; }
-.am-take-value.is-good { color: var(--am-good); }
-.am-take-value.is-warn { color: var(--am-warn); }
-.am-take-value.is-bad { color: var(--am-bad); }
-.am-take-note { font-size: 12px; }
-.am-take-value.is-long { font-size: 18px; }
-/* Analytics' Kinds of weakness: one block per kind found. */
-.am-kind-blocks { list-style: none; margin: 0; padding: 0; display: grid; }
-.am-kind-blocks > li { display: grid; gap: 6px; padding: 14px 0; border-top: 1px solid var(--am-line-soft); font-size: 13px; }
-.am-kind-blocks > li:first-child { border-top: 0; padding-top: 0; }
-.am-kind-block-head { display: grid; gap: 4px; }
-.am-kind-block-head .am-mode { justify-self: start; }
-.am-kind-block-head .am-muted { font-size: 12px; }
-.am-kind-block-topics, .am-kind-block-how { margin: 0; line-height: 1.5; }
-.am-kind-block-how { color: var(--am-body); font-size: 12px; }
-.am-kind-block-how b { color: var(--am-ink); font-weight: 600; }
-.am-kind-block-go { justify-self: start; font-size: 12px; font-weight: 600; }
 .am-timer.is-over { color: var(--am-bad); font-weight: 600; }
 /* A timed set's one clock: in the breadcrumb and the answer bar. */
 /* What a rating comes to, scorewise (pages/amc/RatingScale.tsx). */
@@ -2521,7 +2340,15 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-wk-blocks > .is-drop-before::before { top: -5px; }
 .am-wk-blocks > .is-drop-after::after { bottom: -5px; }
 .am-wk-drag.amc-page { position: fixed; z-index: 1000; margin: 0; padding: 0; min-height: 0; animation: none; background: none; list-style: none; pointer-events: none; opacity: .95; }
-.am-wk-drag .am-wk-block { box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
+/* A whole day dragged onto another, to trade places with it. */
+.am-wk-day.is-movable, .am-wk-day.is-movable .am-daymenu-btn { cursor: grab; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.am-wk-day.is-movable .am-daymenu-list button { cursor: pointer; }
+.am-wk-day.is-lifted { opacity: .35; }
+.am-wk-grid.is-dragging .am-wk-day, .am-wk-grid.is-dragging .am-daymenu-btn { cursor: grabbing; }
+.am-wk-drag.is-day { display: flex; flex-direction: column; gap: 8px; padding: 10px; box-sizing: border-box; border: 1px solid var(--am-sage);
+    border-radius: 12px; background: var(--am-card); box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
+.am-wk-drag.is-day.is-rest { border-style: dashed; }
+.am-wk-drag:not(.is-day) .am-wk-block { box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
 @media (max-width: 1100px) {
     /* Too narrow for seven columns: each day a row, its blocks across it. */
     .am-wk-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -2881,3 +2708,30 @@ a.am-take:hover { border-color: var(--am-sage); }
 .am-res-link-by { margin: 0; font-size: 12px; }
 .am-res-link-text { margin: 4px 0 0; font-size: var(--text-sm); line-height: 1.55; }
 .am-res-link-note { margin: auto 0 0; padding-top: 6px; font-size: 12px; }
+
+/* ---- The Guide (pages/amc/Guide.tsx) --------------------------------------- */
+.am-guide-head { margin-bottom: var(--space-4); }
+.am-guide-head h2 { display: inline-flex; align-items: center; gap: 10px; margin: 0; }
+.am-guide-head p { margin: 4px 0 0; }
+.am-guide-group { margin-top: var(--space-5); margin-bottom: var(--space-6); max-width: 900px; }
+.am-guide-group h3 { margin: 0; font-size: 18px; }
+.am-guide-group > p { margin: 2px 0 0; font-size: 14px; }
+.am-guide-where { color: var(--am-sage); font-weight: 600; }
+.am-guide-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; border: 1px solid var(--am-line); border-radius: 12px; background: var(--am-card); }
+.am-guide-list > li + li { border-top: 1px solid var(--am-line); }
+.am-guide-entry > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 48px; padding: 10px var(--space-4); cursor: pointer; list-style: none; }
+.am-guide-entry > summary::-webkit-details-marker { display: none; }
+.am-guide-entry > summary:hover { background: var(--am-hover); }
+.am-guide-entry > summary:focus-visible { outline: 2px solid var(--am-sage); outline-offset: -2px; }
+.am-guide-name { font-size: 15px; font-weight: 600; }
+.am-guide-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px var(--space-3); color: var(--am-muted); font-size: 12px; text-align: right; }
+/* A long formula scrolls inside its own line on a phone rather than pushing the page wider. */
+.am-guide-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-2) var(--space-4) var(--space-4); }
+.am-guide-learn { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: 14.5px; line-height: 1.6; }
+.am-guide-body .am-kicker { margin: 0; }
+.am-guide-tries { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.am-guide-try { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 4px 12px; border: 1px solid var(--am-line); border-radius: 10px; color: var(--am-ink); font-size: 13px; text-decoration: none; }
+.am-guide-try:hover { background: var(--am-hover); }
+.am-guide-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; font-size: 13px; }
+.am-guide-body .am-tech-example, .am-guide-body .am-tech-steps, .am-guide-learn { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.am-guide-body .katex { max-width: 100%; overflow-x: auto; overflow-y: hidden; display: inline-block; vertical-align: middle; padding: 1px 0; }

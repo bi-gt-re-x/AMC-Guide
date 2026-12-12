@@ -1,6 +1,6 @@
 /**
  * The AMC prep API (backend/api/amc.py): dashboard, problems, review, topics,
- * contests, study plan, analytics and search. Every call is for the signed-in account.
+ * contests, study plan and search. Every call is for the signed-in account.
  */
 import { del, get, post, put } from './api';
 
@@ -215,6 +215,36 @@ export interface TechniqueTry {
   solved: boolean;
 }
 
+/** The Guide (backend/amc/guide.py): one rung of the ladder from the first AMC 10 problems to the last AIME ones. */
+export interface GuideLevel {
+  level: number;
+  name: string;
+  where: string;
+  goal: string;
+  ratings: [number, number];
+}
+
+export interface GuideEntry {
+  id: string;
+  number: number;
+  level: number;
+  name: string;
+  topic: { id: string; name: string };
+  /** Its page on the formula sheet (/resources/:id). */
+  sheet: { id: string; name: string } | null;
+  learn: string[];
+  sample: { problem: string; steps: string[]; answer: string };
+  tries: TechniquePage['tries'];
+}
+
+export interface GuideSubject {
+  id: string;
+  name: string;
+  color: string;
+  blurb: string;
+  entries: GuideEntry[];
+}
+
 /** GET /api/amc/techniques/:id: one technique's page. */
 export interface TechniquePage {
   entry: TechniqueEntry;
@@ -411,17 +441,6 @@ export type WeaknessKindId = 'conceptual' | 'execution' | 'speed' | 'recognition
 export interface DifficultyLevel { level: number; name: string; means: string; ratings: number[]; top: number; typical: number }
 export type DifficultyMix = { level: number; share: number }[];
 export interface DifficultyPlan { ceiling: number; mix: DifficultyMix; levels: DifficultyLevel[] }
-
-/** One line of the Analytics summary: a label, one value, a short note. */
-export interface Takeaway {
-  id: 'projected' | 'level' | 'next' | 'weakness';
-  label: string;
-  value: string;
-  note: string;
-  tone: '' | 'good' | 'warn' | 'bad';
-  to?: string;
-  mix?: DifficultyMix;
-}
 
 /** A topic's handpicked practice set (backend/amc/practice.py). */
 export interface PracticeSetPayload {
@@ -721,106 +740,6 @@ export interface RecentPerformance {
   latest: (ScorePoint & { change: number | null; change_text: string }) | null;
 }
 
-export interface RatingRow {
-  rating: number;
-  attempted: number;
-  first_right: number;
-  accuracy: number | null;
-  avg_seconds: number | null;
-}
-
-export interface ContestGuide {
-  level: Level;
-  count: number;
-  minutes: number;
-  max: number;
-  scoring: string;
-  who: string;
-  format: string;
-  qualify: string;
-  sections: { range: string; rating: string; minutes: number; what: string }[];
-  shares: { id: string; name: string; share: number }[];
-  measured: null | { papers: number; problems: number; shares: Record<string, number> };
-  bands: { last: number; rating: number }[];
-  key_topics: { id: string; name: string; category: string }[];
-}
-
-/** One week of the analytics page's performance chart (backend/amc/insights.py `weekly`). */
-export interface PerformanceWeek {
-  start: string;
-  answered: number;
-  correct: number;
-  accuracy: number | null;
-  minutes: number;
-  days: number;
-  by_category: Partial<Record<CategoryId, number>>;
-  /** Mean 1-12 rating of the problems answered that week. */
-  avg_rating: number | null;
-  /** The week's best contest score as a share of the paper's maximum. */
-  score_share: number | null;
-}
-
-/** Points lost in recent timed sittings, by topic (backend/amc/mockscore.py). */
-export interface MockMistakes {
-  sittings: number;
-  lost: number;
-  topics: { id: string; name: string; category: CategoryId; wrong: number; blank: number; missed: number;
-            asked: number; lost: number; per_sitting: number; problems: string[] }[];
-}
-
-export interface Analytics {
-  /** Why the misses happen, as tagged (backend/amc/misses.py). */
-  misses?: MissProfile;
-  /** Topics by expected score gain, and the kinds of weakness (backend/amc/planning.py). */
-  priorities: StudyPriority[];
-  /** Where timed sittings lose points: the top of the Weaknesses card. */
-  mock_mistakes?: MockMistakes;
-  kinds: WeaknessKind[];
-  difficulty?: DifficultyPlan;
-  /** The page in four lines, shown first. */
-  takeaways?: Takeaway[];
-  target: Level;
-  goal: number;
-  has_plan: boolean;
-  exam_date: string | null;
-  days_left: number | null;
-  hours: number | null;
-  performance: {
-    attempted: number;
-    solved: number;
-    accuracy: number | null;
-    avg_seconds: number | null;
-    minutes: number;
-    active_days: number;
-    projected: Record<Level, number | null>;
-    projection_min: number;
-    categories: Category[];
-    ratings: RatingRow[];
-    ceiling: number | null;
-    weeks: PerformanceWeek[];
-    topics: {
-      id: string; name: string; category: string; weight: number; levels: Level[];
-      attempted: number; problems: number; accuracy: number | null; mastery: number; review: number;
-    }[];
-    recovery: { missed_first: number; recovered: number; open: number; revealed: number };
-    mocks: ScorePoint[];
-  };
-  contests: Record<Level, ContestGuide>;
-  prepare: {
-    goal: number;
-    right_needed: number;
-    split: string;
-    need_rating: number | null;
-    ceiling: number | null;
-    reach: string;
-    gap: number | null;
-    focus: { id: string; name: string; category: string; weight: number; mastery: number; accuracy: number | null }[];
-    steps: { title: string; body: string; to: string }[];
-    week: { what: string; hours: number }[];
-    phase: null | { name: string; weeks: number; text: string };
-  };
-}
-
 export interface ProblemFilters {
   level?: string;
   category?: string;
@@ -988,21 +907,6 @@ export interface TutorRun {
   outcome: '' | 'passed' | 'failed' | 'closed';
   /** Another twin is on offer after the last was missed. */
   can_retry: boolean;
-}
-
-/** Why the misses happen, from the reasons given (Analytics). */
-export interface MissProfile {
-  total: number;
-  /** Wrong answers in the last 30 days with no reason yet. */
-  untagged: number;
-  window_days: number;
-  headline: string | null;
-  top: MissReasonId | null;
-  reasons: {
-    id: MissReasonId; label: string; phrase: string; count: number; share: number;
-    band: string | null; topic: { id: string; name: string } | null; action: { label: string; to: string } | null;
-  }[];
-  choices: MissChoice[];
 }
 
 export interface AttemptReply {
@@ -1659,6 +1563,14 @@ export interface InsightsPayload {
   diagnosis_at: string | null;
 }
 
+/** A solution written by the AI for an official problem AMC Guide has not
+ *  written up, kept only if it reached the official answer (backend/amc/writeups.py). */
+export interface WrittenSolution {
+  solution: string[];
+  insight: string;
+  trap: string;
+}
+
 export interface Explanation {
   likely_mistake: string;
   habit: string;
@@ -1712,7 +1624,6 @@ export interface SearchResults {
 export const amc = {
   dashboard: () => get<Dashboard>('/api/amc/dashboard'),
   ratingScale: () => get<RatingScale>('/api/amc/rating/scale'),
-  analytics: () => get<Analytics>('/api/amc/analytics'),
   /** The four position drills for the account's contest (backend/amc/drills.py). */
   drills: () => get<{ drills: DrillSummary[]; level: Level }>('/api/amc/drills'),
   topicSet: (topic: string, mode: string, n?: number | null) =>
@@ -1723,6 +1634,11 @@ export const amc = {
   aiStatus: () => get<AIStatus>('/api/amc/ai/status'),
   hint: (id: string, level: number) =>
     post<{ hint: string; level: number }>(`/api/amc/ai/hint/${encodeURIComponent(id)}`, { level }),
+  /** Have an official problem's missing solution written while it is being worked on; says only whether it is ready. */
+  prepareSolution: (id: string) =>
+    post<{ ready: boolean }>(`/api/amc/ai/solution/${encodeURIComponent(id)}/prepare`, {}),
+  /** That solution, once the problem has been answered. */
+  solution: (id: string) => post<WrittenSolution>(`/api/amc/ai/solution/${encodeURIComponent(id)}`, {}),
   explain: (id: string) => post<Explanation>(`/api/amc/ai/explain/${encodeURIComponent(id)}`, {}),
   posts: (level = '', kind = '') =>
     get<{ posts: Post[]; levels: Level[] }>('/api/amc/posts', { ...(level ? { level } : {}), ...(kind ? { kind } : {}) }),
@@ -1835,6 +1751,7 @@ export const amc = {
       next: NextPick[];
     }>(`/api/amc/topics/${encodeURIComponent(id)}`),
   strategies: () => get<{ families: StrategyFamily[]; untagged: number }>('/api/amc/strategies'),
+  guide: () => get<{ levels: GuideLevel[]; subjects: GuideSubject[] }>('/api/amc/guide'),
   techniques: () => get<{ tiers: TechniqueTier[]; sections: TechniqueSection[] }>('/api/amc/techniques'),
   technique: (id: string) => get<TechniquePage>(`/api/amc/techniques/${encodeURIComponent(id)}`),
   contests: () => get<ContestList>('/api/amc/contests'),
@@ -1870,6 +1787,8 @@ export const amc = {
   /** Move a set to another place on its day or another day of its week, today or later. */
   moveBlock: (block: string, date: string, index: number) =>
     post<PlanPayload>('/api/amc/plan/day/move', { block, date, index }),
+  /** Trade two days of one week, sets and rest and all. */
+  swapDays: (date: string, to: string) => post<PlanPayload>('/api/amc/plan/day/swap', { date, to }),
   coach: (answers: Record<string, string> = {}) =>
     post<PlanPayload>('/api/amc/plan/coach', { answers }, undefined),
   search: (q: string, limit = 20) => get<SearchResults>('/api/amc/search', { q, limit }),

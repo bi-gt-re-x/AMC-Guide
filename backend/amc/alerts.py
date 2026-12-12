@@ -159,5 +159,5 @@ def _streak(attempts, today):
         began = (today - timedelta(days=streak - (1 if answered_today else 0))).isoformat()
         out.append({'fingerprint': 'streak-milestone:{}:{}'.format(streak, began), 'channel': 'streak',
                     'tone': 'good', 'title': '{} days in a row'.format(streak),
-                    'body': 'A problem a day, {} days running.'.format(streak), 'link': '/analytics'})
+                    'body': 'A problem a day, {} days running.'.format(streak), 'link': '/dashboard'})
     return out

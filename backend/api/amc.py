@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AfterValidator, BaseModel
 
 from backend.amc import catalog, coach, confidence, drills, engine, execution, insights, misses, mockscore, planning
-from backend.amc import practice, results, store, techniques, tutor, variants, weak
+from backend.amc import guide, practice, results, store, techniques, tutor, variants, weak
 from backend.amc import intake, official, placement, plan_view, reach, scoreplan, setreport, smart
 from backend.amc import problems as pb
 from backend.amc.scale import TOP
@@ -1193,6 +1193,32 @@ def technique_page(technique_id: str, username: str = Depends(current_username))
               previous=near(i - 1), next=near(i + 1))
 
 
+#: How many of the bank's problems the Guide offers beside each entry.
+GUIDE_TRIES = 2
+
+
+@router.get('/api/amc/guide')
+def guide_outline(username: str = Depends(current_username)):
+    """The Guide page (backend/amc/guide.py): each subject's outline in order, every
+    entry with its sample problem, its page on the formula sheet, and a couple of
+    the bank's problems on its subtopic at its level: the ones that use its
+    technique first, then unsolved before solved, easiest first."""
+    _, _, hist, _ = _context(username)
+    bank = [p for p in pb.all_problems() if not p['id'].startswith(variants.PREFIX)]
+
+    def entry(e):
+        sheet = techniques.BY_ID[e['sheet']][0] if e['sheet'] else None
+        fits = [p for p in bank if guide.suits(e, p)]
+        done = lambda p: bool(hist.get(p['id'], {}).get('solved'))
+        fits.sort(key=lambda p: (not (sheet and techniques.uses(sheet, p)), done(p), p.get('rating') or 0, p['id']))
+        return {**e, 'topic': {'id': e['topic'], 'name': catalog.TOPIC_BY_ID[e['topic']]['name']},
+                'sheet': sheet and {'id': sheet['id'], 'name': sheet['name']},
+                'tries': [{**misses._brief(p), 'solved': done(p)} for p in fits[:GUIDE_TRIES]]}
+
+    return ok(levels=guide.LEVELS,
+              subjects=[{**s, 'entries': [entry(e) for e in s['entries']]} for s in guide.SUBJECTS])
+
+
 def _topic_next(problems):
     """Up to three problems to do next on a topic, each with the reason: a miss
     to retry, the next step up from the hardest one solved here, and a stretch
@@ -2090,6 +2116,37 @@ def move_block(body: BlockMoveBody, username: str = Depends(current_username)):
     if block.get('done'):
         return fail('A mock already sat stays where it is.')
     layout = engine.move_block(week['days'], plan['layouts'].get(week['start']), body.block, body.date, body.index)
+    store.set_layout(username, week['start'], layout)
+    return _plan_payload(username)
+
+
+class DaySwapBody(BaseModel):
+    date: str
+    to: str
+
+
+@router.post('/api/amc/plan/day/swap')
+def swap_days(body: DaySwapBody, username: str = Depends(current_username)):
+    """Trade two days of one week, today or later: how a rest day is dragged to
+    the day the student wants off (backend/amc/engine.py swap_days). Returns
+    the plan as it now stands."""
+    plan = store.plan(username)
+    if not plan:
+        return fail('Make a plan first.')
+    attempts, reviews, hist, review_by_id = _context(username)
+    built = _build_plan(plan, _today(), attempts, reviews, hist, engine.topic_stats(hist, review_by_id),
+                        store.mocks(username), username)
+    week, one = _plan_day(built, body.date)
+    if not one:
+        return fail('That day is not in the plan.')
+    other = next((d for d in week['days'] if d['date'] == body.to), None)
+    if not other or other is one:
+        return fail('A day trades places with another day of its own week.')
+    if one['past'] or other['past']:
+        return fail('A day gone by cannot be changed.')
+    if any(b.get('done') for d in (one, other) for b in d['blocks']):
+        return fail('A mock already sat stays where it is.')
+    layout = engine.swap_days(week['days'], plan['layouts'].get(week['start']), body.date, body.to)
     store.set_layout(username, week['start'], layout)
     return _plan_payload(username)
 

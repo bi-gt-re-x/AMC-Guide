@@ -13,7 +13,6 @@ import { NoticesProvider } from '@/components';
 import { AuthContext, SettingsContext, type AuthValue } from '@/context/contexts';
 import { settingsValue } from '@/test/render';
 import { amc } from '@/services/amc';
-import analytics from '@/test/fixtures/amc/analytics.json';
 import contest from '@/test/fixtures/amc/contest.json';
 import contests from '@/test/fixtures/amc/contests.json';
 import dashboard from '@/test/fixtures/amc/dashboard.json';
@@ -29,7 +28,6 @@ import strategies from '@/test/fixtures/amc/strategies.json';
 import topic from '@/test/fixtures/amc/topic.json';
 import topics from '@/test/fixtures/amc/topics.json';
 import weak from '@/test/fixtures/amc/weak.json';
-import Analytics from './Analytics';
 import Contests from './Contests';
 import Dashboard from './Dashboard';
 import MockContests from './MockContests';
@@ -66,7 +64,6 @@ const DRILLS = [[1, 10, 42, 15], [11, 15, 57, 10], [16, 20, 70, 6], [21, 25, 100
 beforeEach(() => {
   const stubs: Partial<Record<keyof typeof amc, unknown>> = {
     dashboard: reply(dashboard),
-    analytics: reply(analytics),
     insights: reply(insights),
     review: reply(review),
     weakBank: reply(weak),
@@ -200,64 +197,6 @@ describe('AMC pages render the API as it is', () => {
     expect(amc.startSet).toHaveBeenCalledWith({ kind: 'review', problems: due.slice(0, 12).map((d) => d.id) });
   });
 
-  it('Analytics', async () => {
-    show('/analytics', '/analytics', <Analytics />);
-    await waitFor(() => expect(amc.analytics).toHaveBeenCalled());
-    await settled(/AMC 10/);
-  });
-
-  it('Analytics: points lost in mocks lead the Weaknesses card', async () => {
-    vi.spyOn(amc, 'analytics').mockResolvedValue({
-      ...analytics,
-      mock_mistakes: { sittings: 2, lost: 30, topics: [
-        { id: 'circles', name: 'Circles', category: 'geometry', wrong: 3, blank: 2, missed: 5, asked: 6, lost: 27,
-          per_sitting: 13.5, problems: [] }] },
-    } as any);
-    show('/analytics', '/analytics', <Analytics />);
-    expect(await screen.findByText(/Lost in mocks/)).toBeInTheDocument();
-    expect(screen.getByText('−27 pts')).toBeInTheDocument();
-    expect(screen.getByText('3 wrong, 2 blank of 6 asked')).toBeInTheDocument();
-    expect(document.querySelector('a[href="/practice/circles?mode=timed"]')).not.toBeNull();
-  });
-
-  it('Analytics: the goal against what is reliable, the five levels, and a set for each priority and weakness', async () => {
-    const levels = [
-      { level: 1, name: 'Fundamental', means: '', ratings: [1, 2], top: 2.5, typical: 2 },
-      { level: 2, name: 'Standard', means: '', ratings: [3, 4], top: 4.5, typical: 3.75 },
-      { level: 3, name: 'Challenging', means: '', ratings: [5, 6], top: 6.5, typical: 5.75 },
-      { level: 4, name: 'Very hard', means: '', ratings: [7, 8], top: 8.5, typical: 7.75 },
-      { level: 5, name: 'Advanced', means: '', ratings: [9, 10, 11, 12], top: 12, typical: 10 },
-    ];
-    vi.spyOn(amc, 'analytics').mockResolvedValue({
-      ...analytics,
-      difficulty: { ceiling: 3, mix: [{ level: 2, share: 1 }], levels },
-      priorities: [{
-        id: 'circles', name: 'Circles', category: 'geometry', priority: 1, gain: 1.3,
-        factors: { answered: 17, right: 6, mock_lost: 27, mock_missed: 8 }, kinds: {},
-        kind: 'execution', mode: 'accuracy', mode_label: 'accuracy drill',
-        why: 'lost 27 pts in your last 2 mocks; 6/17 right first try', mix: [{ level: 2, share: 1 }],
-      }],
-      kinds: [
-        { id: 'execution', name: 'Execution', mode: 'accuracy', means: 'Slips.', approach: 'Accuracy practice.',
-          topics: [{ id: 'circles', name: 'Circles', category: 'geometry', evidence: '8 slips', score: 1 }] },
-        { id: 'speed', name: 'Speed', mode: 'timed', means: 'Slow.', approach: 'Timed sets.', topics: [] },
-      ],
-    } as any);
-    show('/analytics', '/analytics', <Analytics />);
-    // The goal's rating against the reliable one, with a way to practise the gap.
-    const need = (analytics as any).prepare.need_rating as number;
-    expect((await screen.findByText('Up to rating')).nextElementSibling).toHaveTextContent(String(need));
-    // The five levels, each with a link to its ratings.
-    expect(screen.getByText('Standard')).toBeInTheDocument();
-    expect(document.querySelector('a[href="/problems?level=AMC%2010&rating=3,4"]')).not.toBeNull();
-    // The priority's reason in a sentence, and its set.
-    expect(screen.getByText('You lost 27 points on it in recent mocks. Practice at level 2.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Accuracy drill' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
-    // A kind of weakness found trains its worst topic; one not found is said once.
-    expect(screen.getByRole('link', { name: 'Accuracy drill: Circles →' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
-    expect(screen.getByText('No sign of speed weakness yet.')).toBeInTheDocument();
-  });
-
   it('Study plan', async () => {
     show('/study-plan', '/study-plan', <StudyPlan />);
     await settled(/AMC 10/);
@@ -349,6 +288,40 @@ describe('AMC pages render the API as it is', () => {
       fireEvent(window, point('pointerup', 350, 100));
       expect(document.querySelector('.am-wk-drag')).toBeNull();
       await waitFor(() => expect(moved).toHaveBeenCalledWith('Tue:a', '2030-01-10', 1));
+    });
+
+    it('a rest day is dragged onto a study day, or moved with Alt and an arrow, and the two trade places', async () => {
+      vi.spyOn(amc, 'plan').mockResolvedValue(payload() as any);
+      const swapped = vi.spyOn(amc, 'swapDays').mockResolvedValue(payload() as any);
+      const moved = vi.spyOn(amc, 'moveBlock').mockResolvedValue(payload() as any);
+      show('/study-plan', '/study-plan', <StudyPlan />);
+      const head = await screen.findByRole('button', { name: /^Change Wed/ });
+      document.querySelectorAll<HTMLElement>('.am-wk-day').forEach((day, i) => {
+        day.getBoundingClientRect = () => ({
+          left: i * 100, top: 0, width: 100, height: 400, right: i * 100 + 100, bottom: 400, x: i * 100, y: 0, toJSON: () => ({}) });
+      });
+      const point = (type: string, x: number) => {
+        const e = new MouseEvent(type, { button: 0, bubbles: true, clientX: x, clientY: 20 });
+        Object.defineProperty(e, 'isPrimary', { value: true });
+        Object.defineProperty(e, 'pointerType', { value: 'mouse' });
+        return e;
+      };
+      const drag = (to: number) => {
+        fireEvent(head, point('pointerdown', 250));
+        fireEvent(window, point('pointermove', to));
+        fireEvent(window, point('pointerup', to));
+      };
+      // Onto Monday, which has gone by: nothing. Onto Friday: the two trade.
+      drag(50);
+      expect(swapped).not.toHaveBeenCalled();
+      drag(450);
+      await waitFor(() => expect(swapped).toHaveBeenCalledWith('2030-01-09', '2030-01-11'));
+      expect(moved).not.toHaveBeenCalled();
+      // The reply (here, the week unchanged) is on the page before the next move.
+      await waitFor(() => expect(document.querySelector('[data-day="2030-01-09"]')).toHaveClass('is-rest'));
+      expect(swapped).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(screen.getByRole('button', { name: /^Change Wed/ }), { key: 'ArrowRight', altKey: true });
+      await waitFor(() => expect(swapped).toHaveBeenLastCalledWith('2030-01-09', '2030-01-10'));
     });
 
     it('each kind of weakness in a few words, and the five weakest topics or "Not enough data"', async () => {
@@ -1168,35 +1141,6 @@ describe('Why did you miss it?', () => {
     const left = missed - 1;
     expect(screen.getByText(left ? `${left} of ${missed} mistakes still need an error type`
       : 'Every miss has a reason')).toBeInTheDocument();
-  });
-
-  it('Analytics: the most common reason leads, with its training', async () => {
-    vi.spyOn(amc, 'analytics').mockResolvedValue({
-      ...analytics,
-      misses: {
-        total: 4, untagged: 2, window_days: 90, top: 'careless', choices: CHOICES,
-        headline: 'Your most common reason is calculation errors: 3 of your last 4 tagged misses, mostly on #1–10.',
-        reasons: [
-          { id: 'careless', label: 'Calculation error', phrase: 'calculation errors', count: 3, share: 0.75, band: '#1–10',
-            topic: { id: 'circles', name: 'Circles' }, action: { label: 'Accuracy drill: Circles', to: '/practice/circles?mode=accuracy' } },
-          { id: 'time', label: 'Time pressure', phrase: 'running out of time', count: 1, share: 0.25, band: null,
-            topic: null, action: null },
-        ],
-      },
-    } as any);
-    show('/analytics', '/analytics', <Analytics />);
-    expect(await screen.findByText(/Your most common reason is calculation errors/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Accuracy drill: Circles' })).toHaveAttribute('href', '/practice/circles?mode=accuracy');
-    expect(screen.getByText(/2 misses from the last 30 days have no/)).toBeInTheDocument();
-  });
-
-  it('Analytics: says how it works before any reason is given', async () => {
-    vi.spyOn(amc, 'analytics').mockResolvedValue({
-      ...analytics,
-      misses: { total: 0, untagged: 0, window_days: 90, top: null, choices: CHOICES, headline: null, reasons: [] },
-    } as any);
-    show('/analytics', '/analytics', <Analytics />);
-    expect(await screen.findByText('No reasons yet')).toBeInTheDocument();
   });
 });
 

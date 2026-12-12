@@ -822,7 +822,7 @@ export default function Settings() {
           {
             id: 'confidence',
             label: 'Ask how sure I am',
-            hint: '"How sure are you?" after you pick an answer. It powers the confidence notes in Analytics.',
+            hint: '"How sure are you?" after you pick an answer. It powers the confidence notes in Score Plan.',
             control: (
               <Toggle
                 on={prefs.ask_confidence}

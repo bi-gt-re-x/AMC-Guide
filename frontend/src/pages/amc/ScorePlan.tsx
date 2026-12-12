@@ -350,7 +350,7 @@ function Distance({ plan }: { plan: Plan }) {
         {more
           ? <>That is {more} more right answer{more === 1 ? '' : 's'} on a typical paper
               {plan.needs != null && plan.theta != null ? <>, a level of about {plan.needs} against your {plan.theta}</> : null}.
-              {' '}<Link className="am-link" to="/analytics">See where the points are</Link>.</>
+              {' '}<Link className="am-link" to="/study-plan">See what to work on</Link>.</>
           : <>Your plan already reaches it on a typical paper. Keep the bank sure.</>}
       </p>
     </div>

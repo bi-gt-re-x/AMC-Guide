@@ -9,7 +9,7 @@
  * against a paper of another year. Everything here is from
  * backend/amc/insights.py `recent_performance`; the score change is by the
  * difficulty-adjusted score (backend/amc/results.py), so a harder paper is not
- * read as a slump. The full picture is on Analytics.
+ * read as a slump.
  */
 import { Link } from 'react-router-dom';
 import { pct, shortDate, type RecentPerformance } from '@/services/amc';
@@ -23,7 +23,6 @@ export function RecentPerformanceCard({ data }: { data: RecentPerformance }) {
     <section className="am-card">
       <div className="am-card-head">
         <h2>Recent performance</h2>
-        <Link to="/analytics">Analytics</Link>
       </div>
       {!any ? (
         <p className="am-muted" style={{ margin: 0 }}>Nothing in the last two weeks.</p>

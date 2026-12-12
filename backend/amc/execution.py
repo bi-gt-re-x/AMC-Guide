@@ -331,7 +331,7 @@ def _next(plan, sittings, found, solved_since):
     each = lambda value: '{:g}'.format(round(value / n * 2) / 2)
     if not points:
         return ({'kind': 'grow', 'text': 'Solving harder problems. You already get the ones you should.', 'points': None},
-                {'text': 'Work on the next problems up the paper.', 'links': [{'label': 'See your topics', 'to': '/analytics'}]})
+                {'text': 'Work on the next problems up the paper.', 'links': [{'label': 'See your topics', 'to': '/topics'}]})
     if kind == 'guessing':
         skip = next((r for r in plan.get('stretches') or [] if r['zone'] == 'skip'), None)
         where = ' ' + _numbers(list(range(skip['from'], skip['to'] + 1))) if skip else ' the ones you can’t solve'

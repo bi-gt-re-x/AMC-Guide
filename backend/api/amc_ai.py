@@ -11,7 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from backend.amc import ai, catalog, create, engine, misses, planning, smart, store
+from backend.amc import ai, catalog, create, engine, misses, planning, smart, store, writeups
 from backend.amc import problems as pb
 from backend.api.guard import current_username
 from backend.api.reply import fail, ok
@@ -244,6 +244,35 @@ def explain(problem_id: str, username: str = Depends(current_username)):
             'right_approach': ai.text(found.get('right_approach'), 1500)}
     ai.remember('explain', key, '', data)
     return ok(**data, given=given, cached=False)
+
+
+# ---------------------------------------------------------------------------
+# Solutions to official problems without AMC Guide's own (backend/amc/writeups.py)
+# ---------------------------------------------------------------------------
+@router.post('/api/amc/ai/solution/{problem_id}/prepare')
+def prepare_solution(problem_id: str, username: str = Depends(current_username)):
+    """Have the solution written while the problem is being worked on. Says only
+    whether it is ready, never what is in it."""
+    p = pb.get(problem_id)
+    if not p:
+        return fail('No such problem.')
+    return ok(ready=writeups.prepare(username, p))
+
+
+@router.post('/api/amc/ai/solution/{problem_id}')
+def solution(problem_id: str, username: str = Depends(current_username)):
+    """The written solution, once the problem has been answered (or revealed)."""
+    p = pb.get(problem_id)
+    if not p:
+        return fail('No such problem.')
+    if not any(a['problem_id'] == problem_id for a in store.attempts(username)):
+        return fail('Answer it first. The solution opens after that.')
+    if not writeups.wanted(p):
+        return ok(solution=p.get('solution') or [], insight=p.get('insight') or '', trap=p.get('trap') or '')
+    try:
+        return ok(**writeups.write(username, p))
+    except ai.AIUnavailable as exc:
+        return fail(str(exc))
 
 
 # ---------------------------------------------------------------------------

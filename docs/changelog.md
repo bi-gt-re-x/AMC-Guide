@@ -2,6 +2,44 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-11 — A Solution button on every official problem, and rest days you can drag
+
+**The Solution button** (components/Amc/WrittenSolution.tsx, backend/amc/writeups.py).
+An official problem AMC Guide has not written up said so and linked AoPS. Once
+answered, it now has a Solution button. The AI writes the solution while the problem
+is open, without being told the key: four to ten steps, each saying what it does and
+why. It is kept only if it reaches the official answer and a second, separate read
+finds the steps sound; it is stored once for every account and labelled as written by
+AI. None of it is sent before the problem is answered. With no model key, or none that
+held up, the AoPS link stays. `scripts/write_solutions.py` says how many are missing;
+`--write N` writes them ahead of time, and `--save` puts them in a file beside
+writeups.py so they ship with the site.
+
+**169 more AMC 12 problems have a hand-written solution** (backend/amc/official_solutions.py).
+They are the same problem as one on that year's AMC 10, which was already written up.
+
+**241 more are written ahead of time** (backend/amc/written_solutions.json), so the
+button opens them at once: every AIME from 2018 to 2025, I and II, and 2024 AMC 10B #19.
+Four to ten steps each, with the key idea and the usual mistake, each ending on the
+official answer. They carry the same "Written by AI" label. 1,795 problems are still
+without one.
+
+**A Guide page, first under Practice** (/guide, pages/amc/Guide.tsx,
+backend/amc/guide.py, `GET /api/amc/guide`): the outline of algebra in eight levels,
+from the first problems on the AMC 10 to the last on the AIME, sorted by difficulty,
+subtopic or technique. Forty entries, each with what to learn, a sample problem and its
+solution, and problems here at that level. The other subjects come later.
+
+**The Analytics page is gone.** /analytics goes to the dashboard, and links to it now
+go to Topics, the dashboard or the study plan. The figures behind it
+(`/api/amc/analytics`, `/api/amc/insights`) stay, as the plan and review use the same
+calculations.
+
+**Dragging a day** (pages/amc/StudyPlan.tsx, `POST /api/amc/plan/day/swap`). On
+this week of the study plan, a day dropped on another trades places with it, so a
+rest day goes wherever it is wanted (Alt and left or right from the keyboard, a long
+press on a touch screen). Days gone by and a mock already sat stay put.
+
 ## 2026-12-07 — Techniques is now Resources, with the links beyond the site
 
 **Renamed to Resources** (/resources, pages/amc/Resources.tsx; the rail, the page

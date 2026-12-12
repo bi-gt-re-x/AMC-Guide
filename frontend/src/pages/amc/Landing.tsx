@@ -18,7 +18,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import {
-  BookOpenCheck, CalendarRange, ChartNoAxesCombined, Compass, History, LayoutDashboard, ListFilter, Search, Timer,
+  BookOpenCheck, CalendarRange, Compass, History, LayoutDashboard, ListFilter, Search, Timer,
   type LucideIcon,
 } from 'lucide-react';
 import { MathText } from '@/components/Amc/MathText';
@@ -132,7 +132,6 @@ const TOUR: { to: string; icon: LucideIcon; name: string; body: string }[] = [
   { to: '/mock-contests', icon: Timer, name: 'Mock Contests', body: 'A timed exam with a cover page and bubble sheet. Pick it up again on any device.' },
   { to: '/contests', icon: History, name: 'Past Contests', body: 'Every AMC 10, AMC 12 and AIME since 2000. Read them, practice from them or sit them timed.' },
   { to: '/study-plan', icon: CalendarRange, name: 'Study Plan', body: 'A week-by-week plan to contest day that changes as your scores do.' },
-  { to: '/analytics', icon: ChartNoAxesCombined, name: 'Analytics', body: 'Your level, projected scores, and the topics costing you points in mocks.' },
   { to: '/search', icon: Search, name: 'Search', body: 'Problems, topics, contests and pages, from anywhere with ⌘K.' },
 ];
 

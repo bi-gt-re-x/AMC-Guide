@@ -22,6 +22,7 @@ import { MathText } from '@/components/Amc/MathText';
 import { ConfidencePick } from '@/components/Amc/ConfidencePick';
 import { MissReason } from '@/components/Amc/MissReason';
 import { Tutor } from '@/components/Amc/Tutor';
+import { WrittenSolution } from '@/components/Amc/WrittenSolution';
 import {
   AnswerInput,
   clock,
@@ -49,6 +50,8 @@ import { clearDrafts, readDraft, setKey, writeDraft } from './setDrafts';
 import '@/styles/amc.css';
 
 const STAGES = 3;
+/** How long a problem is open before its missing solution is asked for. */
+const PREPARE_AFTER_MS = 8000;
 
 export function ReviewStage({ stage }: { stage: number }) {
   return (
@@ -237,6 +240,17 @@ export default function Problem() {
   const showTechnique = prefs.technique_in.includes(place) && !hideTopic;
   const [seconds, setSeconds] = useStopwatch(!locked && !loading);
   useEffect(() => setSeconds(0), [problemId, retry, setSeconds]);
+  // An official problem without a write-up has its solution written while it
+  // is being worked on, so it is there when asked for. Not for one only
+  // passed through: after a few seconds on it, or once it is answered.
+  const needsSolution = Boolean(fresh?.problem.official && !fresh.problem.has_solution);
+  useEffect(() => {
+    if (!needsSolution) return undefined;
+    const id = window.setTimeout(() => {
+      void Promise.resolve(amc.prepareSolution(problemId)).catch(() => undefined);
+    }, answered ? 0 : PREPARE_AFTER_MS);
+    return () => window.clearTimeout(id);
+  }, [needsSolution, problemId, answered]);
   // A timed or challenge set runs on one clock for the whole set: when it is
   // out, the set is over, answered or not, and its page says so.
   const setLeft = useCountdown(inSet ? practiceSet?.deadline ?? null : null);
@@ -772,10 +786,8 @@ export default function Problem() {
               </p>
             ) : (result || revealed || seenBefore) && (
               p.official && !p.solution?.length ? (
-                <p className="am-muted" style={{ margin: '16px 0 0', fontSize: 13, lineHeight: 1.6 }}>
-                  Official problem: no AMC Guide write-up yet.{' '}
-                  {p.aops_url && <a className="am-link" href={p.aops_url} target="_blank" rel="noreferrer">Solutions on AoPS ↗</a>}
-                </p>
+                <WrittenSolution key={`solution:${problemId}`} problemId={problemId} aopsUrl={p.aops_url}
+                                 stepwise={prefs.solution_steps === 'one'} />
               ) : (
                 <Solution key={`solution:${problemId}`} solution={p.solution} insight={p.insight} trap={p.trap}
                           stepwise={prefs.solution_steps === 'one'} />

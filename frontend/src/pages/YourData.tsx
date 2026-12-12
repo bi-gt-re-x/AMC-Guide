@@ -43,7 +43,7 @@ const SECTIONS: LegalSection[] = [
     id: 'see',
     title: 'See it',
     body: [
-      'Most of it is on screen already: your answers and status on every problem, your review log on Review, your sittings on Mock Contests and Past Contests, your plan on Study Plan, and your level, predictions and trends on Analytics. Your account details are in Settings → Profile.',
+      'Most of it is on screen already: your answers and status on every problem, your review log on Review, your sittings on Mock Contests and Past Contests, your plan on Study Plan, and your rating and predicted score on the Dashboard. Your account details are in Settings → Profile.',
     ],
   },
   {

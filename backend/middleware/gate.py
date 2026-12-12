@@ -58,7 +58,7 @@ GATED_PATHS = ('/dashboard', '/calendar', '/goals', '/growth', '/analytics',
                # Resources: the formula sheet, with how many of each technique's
                # problems the account has solved (pages/amc/Resources.tsx), and
                # its old address.
-               '/resources', '/techniques')
+               '/guide', '/resources', '/techniques')
 
 #: Pages with an id in the path: one per subject, settings section and space.
 GATED_PREFIXES = ('/analytics/subject/', '/settings/', '/spaces/', '/team/',

@@ -2,12 +2,12 @@
  * What to study and how (backend/amc/planning.py): topics ranked by the points
  * a few weeks on them would add, and the five kinds of weakness — conceptual,
  * execution, speed, recognition, retention — each with the topics showing it,
- * the evidence, and the training it wants. Shared by Analytics and the study plan.
+ * the evidence, and the training it wants. Used by the study plan.
  */
 import { Link } from 'react-router-dom';
 import { CategoryDot } from './bits';
 import type {
-  DifficultyMix, StudyMode, StudyPriority, Takeaway, WeakestTopic, WeaknessKind, WeaknessKindId,
+  DifficultyMix, StudyMode, StudyPriority, WeakestTopic, WeaknessKindId,
 } from '@/services/amc';
 
 const MODE_TONE: Record<StudyMode, string> = {
@@ -146,77 +146,5 @@ export function MixBar({ mix, labels = true }: { mix?: DifficultyMix; labels?: b
         </div>
       )}
     </div>
-  );
-}
-
-/** The Analytics page in four tiles: projected vs goal, level, next topic, main weakness. */
-export function Takeaways({ items }: { items?: Takeaway[] }) {
-  if (!items?.length) return null;
-  return (
-    <div className="am-takeaways">
-      {items.map((t) => {
-        const body = (
-          <>
-            <span className="am-kicker">{t.label}</span>
-            <strong className={`am-take-value${t.tone ? ` is-${t.tone}` : ''}${t.value.length > 16 ? ' is-long' : ''}`}>{t.value}</strong>
-            {t.mix ? <MixBar mix={t.mix} labels={false} /> : null}
-            <span className="am-muted am-take-note">{t.note}</span>
-          </>
-        );
-        return t.to
-          ? <Link key={t.id} className="am-card am-take" to={t.to}>{body}</Link>
-          : <div key={t.id} className="am-card am-take">{body}</div>;
-      })}
-    </div>
-  );
-}
-
-/** The kinds of weakness found, for Analytics (the study plan has the full
- *  card): what each means, the topics showing it, how to train it, and the set
- *  that trains it in its worst topic. The kinds not found get one line. */
-export function WeaknessLines({ kinds }: { kinds?: WeaknessKind[] }) {
-  const all = kinds ?? [];
-  const found = all.filter((k) => k.topics.length);
-  const clear = all.filter((k) => !k.topics.length);
-  return (
-    <section className="am-card">
-      <div className="am-card-head"><h2>Kinds of weakness</h2><Link to="/study-plan">Plan</Link></div>
-      {found.length ? (
-        <ul className="am-kind-blocks">
-          {found.map((k) => {
-            const first = k.topics[0]!;
-            const more = k.topics.length - 3;
-            return (
-              <li key={k.id}>
-                <div className="am-kind-block-head">
-                  <ModeTag mode={k.mode} label={k.name} />
-                  <span className="am-muted">{k.means}</span>
-                </div>
-                <p className="am-kind-block-topics">
-                  {k.topics.slice(0, 3).map((t, i) => (
-                    <span key={t.id}>
-                      {i > 0 && ', '}
-                      <Link className="am-link" to={`/topics/${t.id}`} title={t.evidence}>{t.name}</Link>
-                    </span>
-                  ))}
-                  {more > 0 && <span className="am-muted"> and {more} more</span>}
-                </p>
-                <p className="am-kind-block-how"><b>Train it:</b> {k.approach}</p>
-                <Link className="am-link am-kind-block-go" to={practiceHref(first.id, k.mode)}>
-                  {MODE_ACTION[k.mode]}: {first.name} →
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="am-muted" style={{ margin: 0, fontSize: 13 }}>Too early to tell: a few answers per topic first.</p>
-      )}
-      {found.length > 0 && clear.length > 0 && (
-        <p className="am-muted am-card-note">
-          No sign of {clear.map((k) => k.name.toLowerCase()).join(clear.length === 2 ? ' or ' : ', ')} weakness yet.
-        </p>
-      )}
-    </section>
   );
 }
