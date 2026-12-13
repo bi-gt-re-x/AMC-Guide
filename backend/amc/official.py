@@ -301,6 +301,23 @@ def _tidy(text):
     return text.strip()
 
 
+#: A picture's file name left in the text (`2006amc10b04.gif`, `AIME I 2007-10.png`).
+_FILE_NAME = re.compile(r'\s*(?<![\w:/|])(?:(?:AIME|AMC|(?:19|20)\d\d)[\w \t-]{0,40}?)\.(?:png|gif|jpe?g|svg)\b', re.I)
+#: Lines that were links or layout on the page, not part of the problem.
+_LEFTOVER_LINE = re.compile(r'^\s*(?:\[?Solutions?(?:\s+\d+)?\]?(?:\([^)\n]*\))?|\(Solutions?\)|</?center>|center)\s*$',
+                            re.M | re.I)
+#: A problem that cannot do without its picture.
+_NEEDS_FIGURE = re.compile(r'\b(?:shown|in the figure|the diagram|the graph below)\b', re.I)
+
+
+def drop_leftovers(text):
+    """(`text` without what the page around it left behind, whether the problem
+    speaks of a picture that is not here: only its file name or its centering was)."""
+    without = _FILE_NAME.sub('', _LEFTOVER_LINE.sub('', text))
+    gone = bool(_FILE_NAME.search(text) or re.search(r'^\s*</?center>\s*$|^\s*center\s*$', text, re.M | re.I))
+    return without, gone and bool(_NEEDS_FIGURE.search(without))
+
+
 def _split_problems(source):
     """{number: body} from `==Problem N==` headings, or `N.` / `Problem N` lines."""
     heads = list(re.finditer(r'^\s*==+\s*Problem\s*(\d+)\s*==+\s*$', source, flags=re.M | re.I))
@@ -330,14 +347,14 @@ def parse_contest(source, level):
         body = re.sub(r'<asy>.*?</asy>|\[asy\].*?\[/asy\]', '\n\n', body, flags=re.S)
         # A page copied as text keeps its "Solution" links as lines of their own
         # (as markdown, `[Solution](...)`, from some browsers' copy).
-        body = re.sub(r'^\s*\[?Solutions?(?:\s+\d+)?\]?(?:\([^)\n]*\))?\s*$', '', body, flags=re.M | re.I)
         # A picture the wiki failed to render arrives as this message (sometimes
         # as a markdown link). The problem has a figure we do not have.
         thumbnail = r'\[?Error creating thumbnail:[^\]\n$]*?(?:destination|\])\]?(?:\([^)\n]*\))?'
         missing_image = bool(re.search(thumbnail, body, flags=re.I))
         body = re.sub(thumbnail, '\n\n', body, flags=re.I)
         has_image = missing_image or bool(re.search(r'\[\[(?:Image|File):', body, flags=re.I))
-        body = _math_to_dollars(_clean_wiki(body))
+        body, named_image = drop_leftovers(_math_to_dollars(_clean_wiki(body)))
+        has_image = has_image or named_image
         # As on the wiki, a single line break inside a paragraph is a space (the
         # source wraps long lines). Blank lines, bullets and display math stay.
         body = re.sub(r'[ \t]*(?<!\n)(?<!\$\$)\n(?!\n|\s*•|\s*\$\$)[ \t]*', ' ', body)

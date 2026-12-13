@@ -2,6 +2,20 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-13 — Official problems with broken text
+
+**39 official problems are mended** (scripts/repair_amc_math.py). Seven could not be
+solved as shown: six AIME problems had lost their lists of conditions and 2000 AIME II
+#15 its equation. 2015 AMC 12A #25 stopped at "What is", 2013 AMC 12B #11's choices
+were split in the wrong places, and 2013 AIME II #15 called a triangle acute that
+cannot be. The other 29 had something left over from the page they came from:
+"(Solution)", a stray word or a picture's file name. The five of these that need
+their picture now say so and link to it. Each restored problem was worked out again
+and gives its official answer.
+
+Imports drop those leftovers themselves now (`official.drop_leftovers`). The restored
+text has to be put back by running the script after re-importing a paper.
+
 ## 2026-12-11 — A Solution button on every official problem, and rest days you can drag
 
 **The Solution button** (components/Amc/WrittenSolution.tsx, backend/amc/writeups.py).

@@ -14,9 +14,14 @@ What it mends, in each statement and choice:
   as `$$3$` or `$$ $1$` (a bare dollar sign before the math), two inline maths
   touching (`$\\triangle$$EBD$`) or running into a display block
   (`$b,$$$f(a+b)...$$`), and a lone `$` left at the end.
-- Two problems whose text was cut short on import, restored from the paper
-  (2019 AMC 12A #21's `z^{{12}^2}` lost to template stripping, and the `=`
-  missing from 2023 AMC 12A #15).
+- Text cut short or wrong on import (`RESTORE`): three formulas, the question in
+  2015 AMC 12A #25, the lists of conditions six AIME problems lost (in our own
+  words), a stray word, and 2013 AIME II #15's triangle, which cannot be acute.
+- 2013 AMC 12B #11's answer choices, split in the wrong places (`CHOICES`).
+- What the page around a problem left in it: "(Solution)", and the file names of
+  pictures. If the problem needs that picture, it is marked as missing one.
+
+Run it again after re-importing a paper: these are the importers' sources' faults.
 
 A row is changed only if it is broken now and the repair leaves it whole; the
 report lists every change. Development tool. Writes to whatever database the
@@ -47,6 +52,73 @@ RESTORE = {
     '2023-amc-12a-15': (
         r'What angle $\theta$$\angle PAB=',
         r'What angle $\theta=\angle PAB=',
+    ),
+    '2015-amc-12a-25': (
+        'its radius. What is',
+        'its radius. What is $$\\sum_{C\\in S}\\frac{1}{\\sqrt{r(C)}}?$$',
+    ),
+    '2013-aime-ii-15': ('angles of an acute triangle', 'angles of a triangle'),
+    '2013-aime-i-2': (
+        'the following conditions:',
+        'the following conditions:\n\n'
+        '(a) $n$ is divisible by $5$;\n\n'
+        '(b) the first and last digits of $n$ are equal; and\n\n'
+        '(c) the sum of the digits of $n$ is divisible by $5$.',
+    ),
+    '2010-aime-ii-8': (
+        'following properties: Find $N$',
+        'following properties:\n\n'
+        r'(a) $\mathcal{A} \cup \mathcal{B} = \{1, 2, 3, \ldots, 12\}$;' '\n\n'
+        r'(b) $\mathcal{A} \cap \mathcal{B} = \emptyset$;' '\n\n'
+        r'(c) the number of elements of $\mathcal{A}$ is not an element of $\mathcal{A}$; and' '\n\n'
+        r'(d) the number of elements of $\mathcal{B}$ is not an element of $\mathcal{B}$.' '\n\n'
+        'Find $N$.',
+    ),
+    '2010-aime-ii-11': (
+        'two properties: Find the number of distinct T-grids',
+        'two properties:\n\n'
+        '(a) five of its entries are $1$ and the other four are $0$; and\n\n'
+        '(b) of its three rows, three columns and two long diagonals, at most one has all three entries equal.\n\n'
+        'Find the number of distinct T-grids.',
+    ),
+    '2008-aime-ii-15': (
+        'the following conditions:',
+        'the following conditions:\n\n'
+        '(a) $n^2$ is the difference of two consecutive cubes; and\n\n'
+        '(b) $2n + 79$ is a perfect square.',
+    ),
+    '2006-aime-i-11': (
+        'according to the rules: Let $T$ be the number of different towers than can',
+        'according to the rules:\n\n'
+        '(a) any cube may be at the bottom; and\n\n'
+        '(b) the cube directly on top of a cube with edge length $k$ must have edge length at most $k + 2$.\n\n'
+        'Let $T$ be the number of different towers that can',
+    ),
+    '2005-aime-i-13': (
+        'the following rules: How many different paths can the particle take from $(0,0)$ to $(5,5)$',
+        'the following rules:\n\n'
+        '(a) from a lattice point $(a,b)$ it may move only to $(a+1,b)$, $(a,b+1)$ or $(a+1,b+1)$; and\n\n'
+        '(b) its path has no right-angle turn: a move to the right is never followed directly by a move up, '
+        'nor a move up by a move to the right.\n\n'
+        'How many different paths can the particle take from $(0,0)$ to $(5,5)$?',
+    ),
+    '2000-aime-ii-15': (
+        'positive integer $n$ such that',
+        'positive integer $n$ such that '
+        r'$$\frac{1}{\sin 45^\circ\sin 46^\circ}+\frac{1}{\sin 47^\circ\sin 48^\circ}+\cdots'
+        r'+\frac{1}{\sin 133^\circ\sin 134^\circ}=\frac{1}{\sin n^\circ}.$$',
+    ),
+    '2025-aime-i-11': ('$a + b + c + d$. Graph', '$a + b + c + d$.'),
+    '2005-amc-10a-8': ('inner square $EFGH$ AMC102005Aq.png', 'inner square $EFGH$?'),
+}
+
+#: Answer choices split in the wrong places: (as stored, as on the paper, what
+#: had strayed into the statement).
+CHOICES = {
+    '2013-amc-12b-11': (
+        ['A$east,$B$west$', 'A$north,$B$south$', 'A$north,$B$west$', 'A$up,$B$south$', 'A'],
+        ['$A$ east, $B$ west', '$A$ north, $B$ south', '$A$ north, $B$ west', '$A$ up, $B$ south', '$A$ up, $B$ west'],
+        'up, $B$ west',
     ),
 }
 
@@ -117,14 +189,24 @@ def mend_dollars(text):
     return text
 
 
+def cut(pid, text):
+    """Whether `text` is still as it was imported. Most restored texts hold the words
+    they were cut at, so finding those is not enough."""
+    if pid not in RESTORE:
+        return False
+    was, now = RESTORE[pid]
+    return was in text and not (was in now and now in text)
+
+
 def mend(pid, text):
-    if pid in RESTORE and RESTORE[pid][0] in text:
+    if cut(pid, text):
         text = text.replace(*RESTORE[pid])
-    return mend_dollars(official.katex_compat(text))
+    return mend_dollars(official.katex_compat(official.drop_leftovers(text)[0])).strip()
 
 
 def broken(pid, text):
-    return bool(steps(text) or _KATEX_GAPS.search(text) or (pid in RESTORE and RESTORE[pid][0] in text))
+    return bool(steps(text) or _KATEX_GAPS.search(text) or cut(pid, text)
+                or official.drop_leftovers(text)[0] != text)
 
 
 def main():
@@ -135,13 +217,17 @@ def main():
     con = official.connect()
     changes = []
     try:
-        rows = con.execute('SELECT contest_id, number, statement, choices FROM amc_official').fetchall()
+        rows = con.execute('SELECT contest_id, number, statement, choices, diagram FROM amc_official').fetchall()
         for r in rows:
             pid = official.problem_id(r['contest_id'], r['number'])
             statement = r['statement'] or ''
             choices = json.loads(r['choices']) if r['choices'] else None
             texts = [statement] + (choices or [])
-            if not any(broken(pid, t) for t in texts):
+            diagram = r['diagram'] or ('image' if official.drop_leftovers(statement)[1] else '')
+            if pid in CHOICES and choices == CHOICES[pid][0]:
+                statement = statement.removesuffix(CHOICES[pid][2]).rstrip()
+                choices = CHOICES[pid][1]
+            elif not any(broken(pid, t) for t in texts):
                 continue
             new_statement = mend(pid, statement) if broken(pid, statement) else statement
             new_choices = [mend(pid, c) if broken(pid, c) else c for c in choices] if choices else choices
@@ -151,15 +237,16 @@ def main():
                 print('NOT MENDED', pid, '|', left[0][:120].replace('\n', ' '))
                 continue
             changes.append(pid)
-            print('==', pid)
+            print('==', pid, '(needs a picture)' if diagram == 'image' != r['diagram'] else '')
             for old, new in zip(texts, after):
                 if old != new:
-                    print('  -', old[:200].replace('\n', ' '))
-                    print('  +', new[:200].replace('\n', ' '))
+                    print('  -', old[-200:].replace('\n', ' '))
+                    print('  +', new[-200:].replace('\n', ' '))
             if args.apply:
                 with con:
-                    con.execute('UPDATE amc_official SET statement = ?, choices = ? WHERE contest_id = ? AND number = ?',
-                                (new_statement, json.dumps(new_choices) if new_choices else None,
+                    con.execute('UPDATE amc_official SET statement = ?, choices = ?, diagram = ? '
+                                'WHERE contest_id = ? AND number = ?',
+                                (new_statement, json.dumps(new_choices) if new_choices else None, diagram,
                                  r['contest_id'], r['number']))
     finally:
         con.close()

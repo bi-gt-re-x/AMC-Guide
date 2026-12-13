@@ -438,3 +438,28 @@ def test_the_minute_reread_reshapes_only_what_changed(client, monkeypatch):
     assert shaped == [3]
     assert official.get('2023-amc-10a-3')['diagram'] == '<svg></svg>'
     assert official.get('2023-amc-10a-4') is not None and shaped == [3]
+
+
+@pytest.mark.parametrize('left, clean', [
+    ('What is $n$?\n\n(Solution)', 'What is $n$?'),
+    ('Which is the smallest?\n\ncenter', 'Which is the smallest?'),
+    ('Divide by $1000$ . AIME I 2007-10.png', 'Divide by $1000$ .'),
+    ('What is the ratio? 2006amc10b04.gif', 'What is the ratio?'),
+    ('What is the center of the circle?', 'What is the center of the circle?'),
+    ('In 2004 the AMC 10A had $25$ problems. How many now?', 'In 2004 the AMC 10A had $25$ problems. How many now?'),
+])
+def test_what_the_page_left_behind_is_dropped(left, clean):
+    text, needs_picture = official.drop_leftovers(left)
+    assert text.strip() == clean and not needs_picture
+
+
+def test_a_picture_left_as_a_file_name_marks_the_problem_as_missing_it():
+    source = '==Problem 1==\nThe grid shown has $5$ rows. How many squares? 2004 AMC 10A problem 16.png\n'
+    one = official.parse_contest(source, 'AIME')[0]
+    assert one['statement'] == 'The grid shown has $5$ rows. How many squares?'
+    assert one['diagram'] == 'image'
+
+
+def test_a_centered_picture_that_is_gone_is_missed_only_if_the_text_needs_it():
+    assert official.drop_leftovers('The graph below is of $P$. Which is least?\n\ncenter')[1]
+    assert not official.drop_leftovers('What is $n$?\n\ncenter')[1]
