@@ -15,8 +15,9 @@ What it mends, in each statement and choice:
   touching (`$\\triangle$$EBD$`) or running into a display block
   (`$b,$$$f(a+b)...$$`), and a lone `$` left at the end.
 - Text cut short or wrong on import (`RESTORE`): three formulas, the question in
-  2015 AMC 12A #25, the lists of conditions six AIME problems lost (in our own
-  words), a stray word, and 2013 AIME II #15's triangle, which cannot be acute.
+  2015 AMC 12A #25, the lists of conditions seven AIME problems lost (in our own
+  words), the equations in 2000 AIME II #15 and 2010 AMC 10B #25, a stray word,
+  and 2013 AIME II #15's triangle, which cannot be acute.
 - 2013 AMC 12B #11's answer choices, split in the wrong places (`CHOICES`).
 - What the page around a problem left in it: "(Solution)", and the file names of
   pictures. If the problem needs that picture, it is marked as missing one.
@@ -107,6 +108,21 @@ RESTORE = {
         'positive integer $n$ such that '
         r'$$\frac{1}{\sin 45^\circ\sin 46^\circ}+\frac{1}{\sin 47^\circ\sin 48^\circ}+\cdots'
         r'+\frac{1}{\sin 133^\circ\sin 134^\circ}=\frac{1}{\sin n^\circ}.$$',
+    ),
+    '2012-aime-i-15': (
+        'there is a positive integer $a$ such that Find the number',
+        'there is a positive integer $a$ such that\n\n'
+        '(1) for each $k$, whoever sat in seat $k$ before the break sits in seat $ka$ after it '
+        '(where seat $i + n$ is seat $i$); and\n\n'
+        '(2) for every pair of mathematicians, the number sitting between them after the break, '
+        'counted clockwise or counterclockwise, is different from both of the numbers '
+        'that sat between them before the break.\n\n'
+        'Find the number',
+    ),
+    '2010-amc-10b-25': (
+        'integer coefficients such that What is the smallest possible value of $a$',
+        'integer coefficients such that $$P(1) = P(3) = P(5) = P(7) = a \\quad\\text{and}\\quad '
+        'P(2) = P(4) = P(6) = P(8) = -a.$$ What is the smallest possible value of $a$?',
     ),
     '2025-aime-i-11': ('$a + b + c + d$. Graph', '$a + b + c + d$.'),
     '2005-amc-10a-8': ('inner square $EFGH$ AMC102005Aq.png', 'inner square $EFGH$?'),
