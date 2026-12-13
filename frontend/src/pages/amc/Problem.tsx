@@ -683,6 +683,7 @@ export default function Problem() {
               onChange={pick}
               locked={locked}
               correct={showKey ? p.answer : undefined}
+              alsoCorrect={p.also_accepted}
               given={showKey ? given : undefined}
               onSubmit={() => void submit()}
               autoFocus
@@ -730,7 +731,7 @@ export default function Problem() {
                         ? 'Mastered. It leaves your review log.'
                         : `Next review ${shortDate(result.review.due)}.`
                       : `Solved in ${clock(result.seconds ?? seconds)}.`
-                    : `The answer is ${p.format === 'choice' ? `(${p.answer})` : p.answer}. ${result.review?.status === 'parked'
+                    : `The answer is ${p.format === 'choice' ? [p.answer, ...(p.also_accepted ?? [])].map((a) => `(${a})`).join(' or ') : p.answer}. ${result.review?.status === 'parked'
                       ? "It stays on hold until you're closer to its level."
                       : `You'll see it again ${result.review ? shortDate(result.review.due) : 'later'}.`}`}
                 </span>

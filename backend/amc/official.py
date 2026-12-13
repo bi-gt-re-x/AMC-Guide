@@ -704,6 +704,12 @@ def split_id(pid):
     return None
 
 
+#: Answers the contest accepted besides the one its key lists, by problem.
+#: 2012 AMC 12B #12: the MAA took (D) 380 and (E) 382, since the wording does
+#: not say whether a sequence with no zeros has "all the zeros consecutive".
+ALSO_ACCEPTED = {'2012-amc-12b-12': ('E',)}
+
+
 def _shape(row):
     contest = catalog.PAST_BY_ID[row['contest_id']]
     number = int(row['number'])
@@ -731,6 +737,7 @@ def _shape(row):
         'statement': row['statement'],
         'choices': choices,
         'answer': answer,
+        'also_accepted': ALSO_ACCEPTED.get(pid, ()),
         'solution': ours.get('steps'), 'insight': ours.get('insight'), 'trap': ours.get('trap'),
         'official': True,
         'contest': row['contest_id'],

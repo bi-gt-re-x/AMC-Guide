@@ -62,6 +62,11 @@ def _answer_text(p, value):
     return '({})'.format(value) if p.get('choices') else str(value)
 
 
+def key_of(p):
+    """The answer, with any other the contest accepted: "(D)", or "(D) or (E)"."""
+    return ' or '.join(_answer_text(p, a) for a in [p['answer'], *p.get('also_accepted', ())])
+
+
 def _source(pid):
     found = catalog.sources(pid)
     if found:
@@ -164,7 +169,7 @@ def report(run, attempts, review_by_id, level, goal, mocks=None, details=None, t
             'result': result,
             'given': _answer_text(p, a['answer']) if result in ('right', 'wrong') else '',
             # A skipped or unanswered problem is still open: its answer is not given away.
-            'answer': _answer_text(p, p['answer']) if result not in OPEN else '',
+            'answer': key_of(p) if result not in OPEN else '',
             'seconds': seconds, 'par': round(par),
             'slow': result == 'right' and seconds > SLOW * par,
             'over_pace': bool(per and seconds > per),

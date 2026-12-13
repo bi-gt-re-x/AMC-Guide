@@ -14,7 +14,12 @@ their picture now say so and link to it. Each restored problem was worked out ag
 and gives its official answer.
 
 **Two more were cut off mid-sentence**: 2012 AIME I #15 had lost its two conditions and
-2010 AMC 10B #25 its equations. The same script restores them.
+2010 AMC 10B #25 its equations. The same script restores them. It also turns the raw
+code `&#36;` back into a dollar sign in four problems.
+
+**2012 AMC 12B #12 takes D and E.** The contest accepted both, but only D was marked
+right. Practice, timed papers and placement now accept either, and the answer key
+shows "D or E" (`official.ALSO_ACCEPTED`).
 
 Imports drop those leftovers themselves now (`official.drop_leftovers`). The restored
 text has to be put back by running the script after re-importing a paper.
@@ -35,11 +40,11 @@ writeups.py so they ship with the site.
 **169 more AMC 12 problems have a hand-written solution** (backend/amc/official_solutions.py).
 They are the same problem as one on that year's AMC 10, which was already written up.
 
-**732 more are written ahead of time** (backend/amc/written_solutions.json), so the
-button opens them at once: every AIME from 2011 to 2025, I and II, the rest of the
-2011 to 2019 AMC 12A and 12B, and 2024 AMC 10B #19. Each has three to eight steps, the
+**812 more are written ahead of time** (backend/amc/written_solutions.json), so the
+button opens them at once: every AIME from 2010 to 2025, I and II, the rest of the
+2010 to 2019 AMC 12A and 12B, and 2024 AMC 10B #19. Each has three to eight steps, the
 key idea and the usual mistake, and ends on the official answer. They carry the same
-"Written by AI" label. 1,304 problems are still without one.
+"Written by AI" label. 1,224 problems are still without one.
 
 **A Guide page, first under Practice** (/guide, pages/amc/Guide.tsx,
 backend/amc/guide.py, `GET /api/amc/guide`): the outline of algebra in eight levels,

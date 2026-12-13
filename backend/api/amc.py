@@ -515,7 +515,7 @@ def attempt(problem_id: str, body: AttemptBody, username: str = Depends(current_
     if not given:
         return fail('Pick an answer first.' if p['choices'] else 'Enter an integer from 0 to 999.')
     source = body.source if body.source in ('practice', 'review') else 'practice'
-    correct = given == str(p['answer'])
+    correct = engine.accepts(p, given)
     today = _today()
     set_id = _set_for(username, body.set_id, problem_id)
     attempt_id = store.new_id()
@@ -600,7 +600,7 @@ def placement_answer(body: PlacementAnswer, username: str = Depends(current_user
     if not p:
         return fail('No such problem.')
     given = engine.normalize_answer(p, body.answer) if str(body.answer or '').strip() else ''
-    correct = bool(given) and given == str(p['answer'])
+    correct = engine.accepts(p, given)
     answers = row['answers'] + [{'id': p['id'], 'answer': given, 'correct': correct,
                                  'seconds': max(0, int(body.seconds or 0))}]
     seen = {a['problem_id'] for a in store.attempts(username)}
@@ -1508,7 +1508,7 @@ def contest_key(contest_id: str, username: str = Depends(current_username)):
     rows = []
     for number, pid in enumerate(gradable['problems'], start=1):
         p = pb.get(pid)
-        rows.append({'number': number, 'id': pid, 'answer': str(p['answer']), 'solution': p['solution'],
+        rows.append({'number': number, 'id': pid, 'answer': str(engine.key_text(p)), 'solution': p['solution'],
                      'insight': p['insight'], 'trap': p['trap']})
     return ok(key=rows, written=sum(1 for r in rows if r['solution']))
 

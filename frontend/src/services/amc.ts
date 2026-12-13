@@ -70,6 +70,8 @@ export interface Problem {
   /** A new version of a bank problem: the one it varies, and where that one appears. */
   variant_of?: { id: string; name: string | null; number: number | null } | null;
   answer?: string | number;
+  /** Answers the contest accepted besides `answer` (nearly always none). */
+  also_accepted?: string[];
   /** Numbered steps; null for an official problem AMC Guide has not written up. */
   solution?: string[] | null;
   insight?: string | null;

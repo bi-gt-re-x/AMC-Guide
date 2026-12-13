@@ -49,7 +49,8 @@ PAGE = 100
 #: Answers the dataset gives as more than one letter, settled to the one the
 #: answer key stores. 2012 AMC 12B #12: the MAA accepted both (D) 380 and
 #: (E) 382 (the wording let "all the zeros consecutive" hold with no zeros);
-#: AoPS's answer key lists (D).
+#: AoPS's answer key lists (D), and grading takes (E) too
+#: (backend/amc/official.py `ALSO_ACCEPTED`).
 ANSWER_OVERRIDES = {'2012B-P12': 'D'}
 
 

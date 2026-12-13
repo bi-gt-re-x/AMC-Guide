@@ -497,7 +497,7 @@ def _mock_summary(mocks):
             by_fifth[fifth][1] += 1
             if given == '':
                 blanks += 1
-            elif engine.normalize_answer(p, given) == str(p['answer']):
+            elif engine.is_correct(p, given):
                 by_fifth[fifth][0] += 1
     return {
         'taken': len(graded),

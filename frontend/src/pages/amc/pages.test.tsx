@@ -902,6 +902,36 @@ describe('The problem page draws each part once', () => {
   });
 });
 
+describe('A problem whose contest accepted two answers', () => {
+  const choice = (letter: string) => document.querySelectorAll('.am-choice')['ABCDE'.indexOf(letter)]!;
+  const both = { ...problem.problem, answer: 'B', also_accepted: ['E'] };
+
+  async function give(letter: string, correct: boolean) {
+    vi.spyOn(amc, 'problem').mockResolvedValue({ ...problem, success: true, attempts: [], miss: null } as any);
+    vi.spyOn(amc, 'attempt').mockResolvedValue({
+      success: true, correct, given: letter, problem: both, review: null, moved: false, set_id: '', attempt_id: 'att-1', reasons: [],
+    } as any);
+    show('/problems/step-10-01', '/problems/:problemId', <Problem />);
+    await settled(/What is the value of/);
+    fireEvent.click(choice(letter));
+    fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
+  }
+
+  it('marks both as right, whichever was given', async () => {
+    await give('E', true);
+    await screen.findByText('Correct.');
+    expect(choice('B')).toHaveClass('is-right');
+    expect(choice('E')).toHaveClass('is-right');
+    expect(document.querySelectorAll('.am-choice.is-wrong')).toHaveLength(0);
+  });
+
+  it('names both after a miss', async () => {
+    await give('C', false);
+    await screen.findByText(/The answer is \(B\) or \(E\)\./);
+    expect(choice('C')).toHaveClass('is-wrong');
+  });
+});
+
 describe('Step-by-step help after a miss', () => {
   const fresh = { ...problem, success: true, attempts: [], miss: null };
   const choice = (letter: string) => document.querySelectorAll('.am-choice')['ABCDE'.indexOf(letter)]!;

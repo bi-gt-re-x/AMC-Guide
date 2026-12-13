@@ -40,9 +40,21 @@ def normalize_answer(problem, answer):
     return str(int(digits)) if digits else ''
 
 
+def accepts(problem, given):
+    """Whether `given` (already normalized) is right: the key's answer, or
+    another one the contest accepted too (official.ALSO_ACCEPTED)."""
+    return given != '' and (given == str(problem['answer']) or given in problem.get('also_accepted', ()))
+
+
 def is_correct(problem, answer):
-    given = normalize_answer(problem, answer)
-    return given != '' and given == str(problem['answer'])
+    return accepts(problem, normalize_answer(problem, answer))
+
+
+def key_text(problem):
+    """The answer as a key lists it: the answer itself, or "D or E" when the
+    contest accepted more than one."""
+    also = problem.get('also_accepted')
+    return ' or '.join([str(problem['answer']), *also]) if also else problem['answer']
 
 
 _SYMBOLS = {
@@ -167,7 +179,8 @@ def public(problem, reveal=False):
     }
     if reveal:
         out.update(answer=problem['answer'], solution=problem['solution'],
-                   insight=problem['insight'], trap=problem['trap'])
+                   insight=problem['insight'], trap=problem['trap'],
+                   also_accepted=list(problem.get('also_accepted', ())))
     return out
 
 
@@ -391,14 +404,14 @@ def score_mock(mock, answers):
         if given == '':
             result = 'blank'
             blank += 1
-        elif given == str(problem['answer']):
+        elif accepts(problem, given):
             result = 'correct'
             correct += 1
         else:
             result = 'wrong'
             wrong += 1
         rows.append({'number': number, 'problem_id': pid, 'given': given,
-                     'answer': problem['answer'], 'result': result,
+                     'answer': key_text(problem), 'result': result,
                      'topic': problem['topic'], 'difficulty': problem['difficulty']})
     score = correct if level == 'AIME' else correct * 6 + blank * 1.5
     return {'score': score, 'correct': correct, 'wrong': wrong, 'blank': blank, 'rows': rows}

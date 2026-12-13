@@ -27,3 +27,10 @@ def test_restored_choices_are_five_whole_ones():
     for old, new, stray in repair.CHOICES.values():
         assert len(old) == len(new) == len(set(new)) == 5 and stray
         assert not any(repair.steps(c) for c in new)
+
+
+def test_a_dollar_sign_left_as_html_code_is_a_dollar_sign():
+    was = 'Tickets cost a total of &#36;$48$, and socks &#36;4 a pair.'
+    now = repair.mend('2010-amc-12b-3', was)
+    assert now == 'Tickets cost a total of \\$$48$, and socks \\$4 a pair.'
+    assert repair.broken('2010-amc-12b-3', was) and not repair.broken('2010-amc-12b-3', now)

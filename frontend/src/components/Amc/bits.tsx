@@ -148,6 +148,7 @@ export function AnswerInput({
   onChange,
   locked = false,
   correct,
+  alsoCorrect,
   given,
   onSubmit,
   autoFocus = false,
@@ -161,6 +162,8 @@ export function AnswerInput({
   onChange: (value: string) => void;
   locked?: boolean;
   correct?: string | number;
+  /** Other letters the contest accepted too. */
+  alsoCorrect?: string[];
   given?: string;
   onSubmit?: () => void;
   autoFocus?: boolean;
@@ -203,7 +206,7 @@ export function AnswerInput({
         const picked = value === stands;
         let state = '';
         if (correct != null) {
-          if (stands === String(correct)) state = ' is-right';
+          if (stands === String(correct) || alsoCorrect?.includes(stands)) state = ' is-right';
           else if (stands === given) state = ' is-wrong';
         }
         return (

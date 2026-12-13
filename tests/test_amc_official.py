@@ -296,6 +296,37 @@ def test_import_then_practice_and_time_it(client):
                client.get('/api/amc/search', params={'q': '2023 AMC 10A'}).json()['problems'])
 
 
+def test_both_answers_the_contest_accepted_are_right(client):
+    """2012 AMC 12B #12: the MAA took (D) and (E); the key lists (D)."""
+    from backend.amc import engine, setreport
+    body, _ = _full_contest()
+    saved = client.post('/api/amc/contests/2012-amc-12b/import',
+                        json={'problems': body, 'key': 'D' * 25, 'save': True}).json()
+    assert saved['saved']
+
+    def answer(number, letter):
+        return client.post('/api/amc/problems/2012-amc-12b-%d/attempt' % number, json={'answer': letter}).json()
+
+    for letter, right in (('C', False), ('D', True), ('E', True)):
+        reply = answer(12, letter)
+        assert reply['correct'] is right and reply['given'] == letter
+        assert reply['problem']['answer'] == 'D' and reply['problem']['also_accepted'] == ['E']
+    # Only that problem.
+    assert not answer(11, 'E')['correct']
+    # Before it is answered, nothing is given away.
+    assert 'also_accepted' not in engine.public(official.get('2012-amc-12b-12'))
+
+    # A timed paper grades it the same way, and the keys list both.
+    mock = client.post('/api/amc/contests/2012-amc-12b/submit', json={'answers': {'11': 'E', '12': 'E'}}).json()
+    result = client.get('/api/amc/mocks/' + mock['id']).json()
+    rows = {r['number']: r for r in result['rows']}
+    assert (rows[11]['result'], rows[11]['answer']) == ('wrong', 'D')
+    assert (rows[12]['result'], rows[12]['answer']) == ('correct', 'D or E')
+    key = client.get('/api/amc/contests/2012-amc-12b/key').json()['key']
+    assert (key[10]['answer'], key[11]['answer']) == ('D', 'D or E')
+    assert setreport.key_of(official.get('2012-amc-12b-12')) == '(D) or (E)'
+
+
 def test_an_incomplete_import_is_refused(client):
     body, _ = _full_contest()
     reply = client.post('/api/amc/contests/2023-amc-10a/import',

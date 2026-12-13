@@ -14,6 +14,7 @@ What it mends, in each statement and choice:
   as `$$3$` or `$$ $1$` (a bare dollar sign before the math), two inline maths
   touching (`$\\triangle$$EBD$`) or running into a display block
   (`$b,$$$f(a+b)...$$`), and a lone `$` left at the end.
+- A dollar sign left as its HTML code (`&#36;`).
 - Text cut short or wrong on import (`RESTORE`): three formulas, the question in
   2015 AMC 12A #25, the lists of conditions seven AIME problems lost (in our own
   words), the equations in 2000 AIME II #15 and 2010 AMC 10B #25, a stray word,
@@ -217,11 +218,12 @@ def cut(pid, text):
 def mend(pid, text):
     if cut(pid, text):
         text = text.replace(*RESTORE[pid])
+    text = text.replace('&#36;', '\\$')
     return mend_dollars(official.katex_compat(official.drop_leftovers(text)[0])).strip()
 
 
 def broken(pid, text):
-    return bool(steps(text) or _KATEX_GAPS.search(text) or cut(pid, text)
+    return bool('&#36;' in text or steps(text) or _KATEX_GAPS.search(text) or cut(pid, text)
                 or official.drop_leftovers(text)[0] != text)
 
 
