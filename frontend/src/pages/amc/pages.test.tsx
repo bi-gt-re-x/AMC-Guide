@@ -964,7 +964,7 @@ describe('Step-by-step help after a miss', () => {
     fireEvent.click(offer);
     expect(await screen.findByText(/Areas scale as the square/)).toBeInTheDocument();
     expect(screen.getByText(/is what step 1 works out to/)).toBeInTheDocument();
-    expect(screen.getByText(/folded away/)).toBeInTheDocument();
+    expect(await screen.findByText(/folded away/)).toBeInTheDocument();
     // The problem's own idea waits until asked for.
     expect(screen.queryByText(/scaled copy of ABC/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'How it applies here' }));

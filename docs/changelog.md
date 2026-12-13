@@ -18,11 +18,11 @@ writeups.py so they ship with the site.
 **169 more AMC 12 problems have a hand-written solution** (backend/amc/official_solutions.py).
 They are the same problem as one on that year's AMC 10, which was already written up.
 
-**373 more are written ahead of time** (backend/amc/written_solutions.json), so the
-button opens them at once: every AIME from 2017 to 2025, I and II, the rest of the
-2016 to 2019 AMC 12A and 12B, and 2024 AMC 10B #19. Each has three to eight steps, the
+**495 more are written ahead of time** (backend/amc/written_solutions.json), so the
+button opens them at once: every AIME from 2014 to 2025, I and II, the rest of the
+2015 to 2019 AMC 12A and 12B, and 2024 AMC 10B #19. Each has three to eight steps, the
 key idea and the usual mistake, and ends on the official answer. They carry the same
-"Written by AI" label. 1,663 problems are still without one.
+"Written by AI" label. 1,541 problems are still without one.
 
 **A Guide page, first under Practice** (/guide, pages/amc/Guide.tsx,
 backend/amc/guide.py, `GET /api/amc/guide`): the outline of algebra in eight levels,
