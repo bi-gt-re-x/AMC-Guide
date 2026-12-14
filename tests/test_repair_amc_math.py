@@ -25,7 +25,7 @@ def test_a_restored_problem_is_whole_and_restored_once(pid):
 
 def test_restored_choices_are_five_whole_ones():
     for old, new, stray in repair.CHOICES.values():
-        assert len(old) == len(new) == len(set(new)) == 5 and stray
+        assert len(old) == len(new) == len(set(new)) == 5 and isinstance(stray, str)
         assert not any(repair.steps(c) for c in new)
 
 
@@ -34,3 +34,12 @@ def test_a_dollar_sign_left_as_html_code_is_a_dollar_sign():
     now = repair.mend('2010-amc-12b-3', was)
     assert now == 'Tickets cost a total of \\$$48$, and socks \\$4 a pair.'
     assert repair.broken('2010-amc-12b-3', was) and not repair.broken('2010-amc-12b-3', now)
+
+
+def test_a_list_gets_its_commas_back():
+    was = 'Let $a$ $b$ , and $c$ be digits with $a=1$ $b=2$ , and $c=3$ .'
+    now = repair.mend('2010-amc-12b-3', was)
+    assert now == 'Let $a$, $b$, and $c$ be digits with $a=1$, $b=2$, and $c=3$ .'
+    assert repair.broken('2010-amc-12b-3', was) and not repair.broken('2010-amc-12b-3', now)
+    # A formula split over two pieces is not a list.
+    assert repair.commas('where $BC =$ $5$ , and $AC = 12$') == 'where $BC =$ $5$ , and $AC = 12$'

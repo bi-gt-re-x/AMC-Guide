@@ -46,6 +46,17 @@ from backend.amc import official  # noqa: E402
 
 #: Text cut short on import, by problem: (as stored, as on the paper).
 RESTORE = {
+    '2001-amc-10-24': ('In trapezoid $ABCD$ $\\overline{AB}$ and', 'In trapezoid $ABCD$, $\\overline{AB}$ and'),
+    '2004-amc-10a-18': ('sequence of three real', 'A sequence of three real'),
+    '2004-amc-10b-21': (
+        'Let $1$ $4$ $\\ldots$ and $9$ $16$ $\\ldots$ be', 'Let $1$, $4$, $\\ldots$ and $9$, $16$, $\\ldots$ be',
+    ),
+    '2005-amc-10b-25': ('subset $B$ of the', 'A subset $B$ of the'),
+    '2006-amc-10a-8': ('parabola with equation', 'A parabola with equation'),
+    '2006-amc-10b-5': (
+        '$2 \\times 3$ rectangle and a $3', 'A $2 \\times 3$ rectangle and a $3',
+    ),
+    '2007-amc-10a-21': ('sphere is inscribed in a cube', 'A sphere is inscribed in a cube'),
     '2000-amc-12-17': ('right\n\nA circle centered', 'A circle centered'),
     '2000-amc-12-24': ('right If circular', 'If circular'),
     '2000-aime-ii-1': (
@@ -194,6 +205,15 @@ _KATEX_GAPS = re.compile(r'\\(?:mathdollar|textdollar|mbox|hdots|overarc)(?![A-Z
                          r'|\\begin\{array\}\s*\[|\\multicolumn| ')
 
 
+#: A list that lost its commas on import: `$a$ $b$ , and $c$`.
+_LIST = re.compile(r'(?:\$[^$\n]*[^$\n= ]\$ )+\$[^$\n]+\$ , and (?=\$)')
+
+
+def commas(text):
+    """Put the commas back into lists of inline math."""
+    return _LIST.sub(lambda m: m.group().replace('$ $', '$, $').replace('$ , and', '$, and'), text)
+
+
 def steps(text):
     """Where `text` throws the page's splitter out of step (MathText.splitMath):
     a `$$` closing inline math, a `$` closing display math, or math left open."""
@@ -270,11 +290,12 @@ def mend(pid, text):
     if cut(pid, text):
         text = text.replace(*RESTORE[pid])
     text = text.replace('&#36;', '\\$')
-    return mend_dollars(official.katex_compat(official.drop_leftovers(text)[0])).strip()
+    return mend_dollars(official.katex_compat(official.drop_leftovers(commas(text))[0])).strip()
 
 
 def broken(pid, text):
     return bool('&#36;' in text or steps(text) or _KATEX_GAPS.search(text) or cut(pid, text)
+                or commas(text) != text
                 or official.drop_leftovers(text)[0] != text)
 
 
