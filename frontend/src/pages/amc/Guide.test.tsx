@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { amc, type GuideEntry, type GuideLevel } from '@/services/amc';
-import Guide from './Guide';
+import Guide, { topicTones } from './Guide';
 
 const entry = (over: Partial<GuideEntry> & Pick<GuideEntry, 'id' | 'name' | 'level'>): GuideEntry => ({
   number: 1, topic: { id: 'quadratics', name: 'Quadratics' }, sheet: null, learn: ['Read the roots off the factors.'],
@@ -69,6 +69,21 @@ describe('The guide', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Difficulty' }));
     expect(screen.getByText('Know the angle facts.')).toBeInTheDocument();
     expect(screen.queryByText('Compute without slips.')).toBeNull();
+  });
+
+  it('folds each level under its heading, open to begin with', async () => {
+    show();
+    const level = (await screen.findByRole('heading', { level: 3, name: /Level 1/ })).closest('details') as HTMLDetailsElement;
+    expect(level.open).toBe(true);
+    expect(within(level).getByText('Compute without slips.').closest('summary')).not.toBeNull();
+    expect(within(level).getByText('Percents').closest('summary')?.closest('details')).not.toBe(level);
+  });
+
+  it('gives a subtopic one colour, and the first few different ones', () => {
+    const at = (id: string) => entry({ id, name: id, level: 1, topic: { id, name: id } });
+    const tones = topicTones(['a', 'b', 'a', 'c', 'd', 'e', 'f'].map(at));
+    expect(tones.size).toBe(6);
+    expect(new Set(['a', 'b', 'c', 'd', 'e'].map((id) => tones.get(id))).size).toBe(5);
   });
 
   it('opens an entry on its sample, with the solution folded away, and the way to more', async () => {

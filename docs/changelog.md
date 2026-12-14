@@ -11,6 +11,11 @@ a level is for, and covers every subtopic the site has in it: 41, 43, 45 and 23 
 They are outlines for now, and the page says so: what to learn and in what order, with
 links to the formulas and the topic, and no problems yet.
 
+**The Guide page has a new look** (pages/amc/Guide.tsx, styles/amc.css): a header with a
+book mark and the mountains, a button with an icon for each subject, and a card for each
+level that folds under its heading. Each subtopic has its own colour on the page. It is
+drawn in the accent or skin picked in Settings, light or dark.
+
 ## 2026-12-13 — Official problems with broken text
 
 **39 official problems are mended** (scripts/repair_amc_math.py). Seven could not be
