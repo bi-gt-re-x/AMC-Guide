@@ -2,6 +2,15 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-14 — The other subjects of the Guide
+
+**Number theory, counting and probability, geometry, and logic, statistics and misc**
+join algebra on the Guide (backend/amc/guide_outlines.py), picked at the top of the page
+(`/guide?subject=geometry`). Each climbs the same eight levels, with its own line on what
+a level is for, and covers every subtopic the site has in it: 41, 43, 45 and 23 entries.
+They are outlines for now, and the page says so: what to learn and in what order, with
+links to the formulas and the topic, and no problems yet.
+
 ## 2026-12-13 — Official problems with broken text
 
 **39 official problems are mended** (scripts/repair_amc_math.py). Seven could not be

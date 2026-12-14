@@ -2710,6 +2710,8 @@ html[data-theme="dark"] .am-choose-num.is-on { background: var(--am-sage); borde
 .am-res-link-note { margin: auto 0 0; padding-top: 6px; font-size: 12px; }
 
 /* ---- The Guide (pages/amc/Guide.tsx) --------------------------------------- */
+.am-guide-subjects { margin-bottom: var(--space-5); }
+.am-guide-subjects .am-chip { min-height: 36px; font-size: var(--text-sm); }
 .am-guide-head { margin-bottom: var(--space-4); }
 .am-guide-head h2 { display: inline-flex; align-items: center; gap: 10px; margin: 0; }
 .am-guide-head p { margin: 4px 0 0; }

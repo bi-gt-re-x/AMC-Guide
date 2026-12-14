@@ -1202,13 +1202,14 @@ def guide_outline(username: str = Depends(current_username)):
     """The Guide page (backend/amc/guide.py): each subject's outline in order, every
     entry with its sample problem, its page on the formula sheet, and a couple of
     the bank's problems on its subtopic at its level: the ones that use its
-    technique first, then unsolved before solved, easiest first."""
+    technique first, then unsolved before solved, easiest first. An entry with no
+    sample problem yet is an outline only, and gets no problems at all."""
     _, _, hist, _ = _context(username)
     bank = [p for p in pb.all_problems() if not p['id'].startswith(variants.PREFIX)]
 
     def entry(e):
         sheet = techniques.BY_ID[e['sheet']][0] if e['sheet'] else None
-        fits = [p for p in bank if guide.suits(e, p)]
+        fits = [p for p in bank if guide.suits(e, p)] if e['sample'] else []
         done = lambda p: bool(hist.get(p['id'], {}).get('solved'))
         fits.sort(key=lambda p: (not (sheet and techniques.uses(sheet, p)), done(p), p.get('rating') or 0, p['id']))
         return {**e, 'topic': {'id': e['topic'], 'name': catalog.TOPIC_BY_ID[e['topic']]['name']},

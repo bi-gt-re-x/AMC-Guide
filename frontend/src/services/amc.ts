@@ -222,7 +222,6 @@ export interface GuideLevel {
   level: number;
   name: string;
   where: string;
-  goal: string;
   ratings: [number, number];
 }
 
@@ -235,7 +234,8 @@ export interface GuideEntry {
   /** Its page on the formula sheet (/resources/:id). */
   sheet: { id: string; name: string } | null;
   learn: string[];
-  sample: { problem: string; steps: string[]; answer: string };
+  /** Null while the entry is an outline only; then `tries` is empty too. */
+  sample: { problem: string; steps: string[]; answer: string } | null;
   tries: TechniquePage['tries'];
 }
 
@@ -244,6 +244,8 @@ export interface GuideSubject {
   name: string;
   color: string;
   blurb: string;
+  /** What each level is for in this subject, in level order. */
+  goals: string[];
   entries: GuideEntry[];
 }
 

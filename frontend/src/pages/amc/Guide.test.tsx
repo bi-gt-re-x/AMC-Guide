@@ -1,4 +1,4 @@
-/** The Guide (pages/amc/Guide.tsx): one outline, sorted by difficulty, subtopic or technique. */
+/** The Guide (pages/amc/Guide.tsx): an outline for each subject, sorted by difficulty, subtopic or technique. */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,8 +10,8 @@ const entry = (over: Partial<GuideEntry> & Pick<GuideEntry, 'id' | 'name' | 'lev
   sample: { problem: 'Find the sum of the roots.', steps: ['The sum is seven.'], answer: '$7$' }, tries: [], ...over,
 });
 const levels: GuideLevel[] = [
-  { level: 1, name: 'First steps', where: 'AMC 10 #1–5', goal: 'Compute without slips.', ratings: [1, 2] },
-  { level: 8, name: 'Late AIME', where: 'AIME #11–15', goal: 'Build the polynomial yourself.', ratings: [9.5, 12] },
+  { level: 1, name: 'First steps', where: 'AMC 10 #1–5', ratings: [1, 2] },
+  { level: 8, name: 'Late AIME', where: 'AIME #11–15', ratings: [9.5, 12] },
 ];
 const vieta = { id: 'vietas-formulas', name: "Vieta's formulas" };
 const entries = [
@@ -20,13 +20,21 @@ const entries = [
   entry({ id: '1-b', name: 'Percents', level: 1, topic: { id: 'word-problems', name: 'Rates' } }),
   entry({ id: '8-c', name: 'Hidden roots', level: 8, sheet: vieta }),
 ];
+const goals = (first: string) => [first, '', '', '', '', '', '', 'Finish.'];
+const subjects = [
+  { id: 'algebra', name: 'Algebra', color: 'blue', blurb: 'All of it.', goals: goals('Compute without slips.'), entries },
+  { id: 'geometry', name: 'Geometry', color: 'rose', blurb: 'Figures.', goals: goals('Know the angle facts.'), entries: [
+    entry({ id: '1-d', name: 'Angles on a line', level: 1, topic: { id: 'angle-chasing', name: 'Angles' },
+            learn: ['They add to a half turn.'], sample: null }),
+  ] },
+];
 
 const show = (path = '/guide') => render(<MemoryRouter initialEntries={[path]}><Guide /></MemoryRouter>);
 const headings = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
 beforeEach(() => {
   vi.spyOn(amc, 'guide').mockResolvedValue({
-    success: true, levels, subjects: [{ id: 'algebra', name: 'Algebra', color: 'blue', blurb: 'All of it.', entries }],
+    success: true, levels, subjects,
   } as never);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -44,6 +52,23 @@ describe('The guide', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Technique' }));
     // An entry the formula sheet has no page for stands under its own name.
     expect(headings()).toEqual(["Vieta's formulas", 'Percents']);
+  });
+
+  it('goes to another subject, which has its own goals and may be an outline only', async () => {
+    show('/guide?by=topic');
+    expect(await screen.findByRole('button', { name: 'Algebra' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/outline for now/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Geometry' }));
+    expect(screen.getByRole('heading', { level: 2, name: /Geometry/ })).toBeInTheDocument();
+    // The sort stays as it was.
+    expect(headings()).toEqual(['Angles']);
+    expect(screen.getByText(/outline for now/)).toBeInTheDocument();
+    expect(screen.getByText('They add to a half turn.')).toBeInTheDocument();
+    expect(screen.queryByText('Sample problem')).toBeNull();
+    expect(screen.queryByText('Then try')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Difficulty' }));
+    expect(screen.getByText('Know the angle facts.')).toBeInTheDocument();
+    expect(screen.queryByText('Compute without slips.')).toBeNull();
   });
 
   it('opens an entry on its sample, with the solution folded away, and the way to more', async () => {

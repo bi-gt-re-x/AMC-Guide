@@ -1,4 +1,4 @@
-"""The Guide page's outline (backend/amc/guide.py) and its endpoint. Every sample
+"""The Guide page's outlines (backend/amc/guide.py) and their endpoint. Every sample
 problem's answer is worked out again here, by brute force or numerically."""
 import cmath
 import itertools
@@ -130,27 +130,46 @@ def _entries():
     return [e for s in guide.SUBJECTS for e in s['entries']]
 
 
-def test_algebra_climbs_every_level_in_order():
-    algebra = guide.SUBJECTS[0]
-    assert algebra['id'] == 'algebra'
-    levels = [e['level'] for e in algebra['entries']]
-    assert levels == sorted(levels) and set(levels) == {x['level'] for x in guide.LEVELS}
+def test_there_is_a_subject_for_each_category_of_the_catalog():
+    assert [(s['id'], s['name'], s['color']) for s in guide.SUBJECTS] == [
+        (c['id'], c['name'], c['color']) for c in catalog.CATEGORIES]
     ranges = [x['ratings'] for x in guide.LEVELS]
     assert all(a[1] < b[0] for a, b in zip(ranges, ranges[1:])) and ranges[0][0] == 1 and ranges[-1][1] == 12
     ids = [e['id'] for e in _entries()]
     assert len(ids) == len(set(ids))
-    # Every algebra topic of the catalog is somewhere in the outline.
-    assert {e['topic'] for e in algebra['entries']} == {t['id'] for t in catalog.TOPICS if t['category'] == 'algebra'}
+
+
+@pytest.mark.parametrize('subject', guide.SUBJECTS, ids=lambda s: s['id'])
+def test_each_subject_climbs_every_level_in_order(subject):
+    levels = [e['level'] for e in subject['entries']]
+    assert levels == sorted(levels) and set(levels) == {x['level'] for x in guide.LEVELS}
+    assert len(subject['goals']) == len(set(subject['goals'])) == len(guide.LEVELS)
+    # Every topic the catalog has in this subject is somewhere in its outline, and no other.
+    assert {e['topic'] for e in subject['entries']} == {
+        t['id'] for t in catalog.TOPICS if t['category'] == subject['id']}
+
+
+def test_only_algebra_has_sample_problems_so_far():
+    assert {s['id'] for s in guide.SUBJECTS if any(e['sample'] for e in s['entries'])} == {'algebra'}
+    assert all(e['sample'] for e in guide.ALGEBRA)
 
 
 @pytest.mark.parametrize('entry', _entries(), ids=lambda e: e['id'])
-def test_each_entry_is_whole_and_its_answer_is_right(entry):
+def test_each_entry_is_whole(entry):
     assert entry['sheet'] is None or entry['sheet'] in techniques.BY_ID
     sample = entry['sample']
-    assert entry['learn'] and len(sample['steps']) >= 2
-    for text in [entry['name'], sample['problem'], sample['answer']] + entry['learn'] + sample['steps']:
+    assert entry['learn']
+    for text in [entry['name']] + entry['learn'] + ([sample['problem'], sample['answer']] + sample['steps'] if sample else []):
         assert len(re.findall(r'(?<!\\)\$', text)) % 2 == 0, text
         assert not any(c in text for c in '\b\f\t\r\v\n'), text
+        # A backslash belongs inside math; outside it would be shown as typed.
+        assert '\\' not in re.sub(r'(?<!\\)\$.*?(?<!\\)\$', '', text).replace('\\$', ''), text
+
+
+@pytest.mark.parametrize('entry', [e for e in _entries() if e['sample']], ids=lambda e: e['id'])
+def test_each_sample_answer_is_right(entry):
+    sample = entry['sample']
+    assert len(sample['steps']) >= 2
     found = ANSWERS[entry['id'].split('-', 1)[1]]()
     assert abs(float(found) - float(value(sample['answer']))) < 1e-6, (found, sample['answer'])
 
@@ -167,6 +186,11 @@ def test_the_page_sends_the_outline_with_problems_at_each_level(client):
     logs = next(e for e in entries if e['name'] == 'Logarithm rules')
     assert logs['topic'] == {'id': 'logarithms', 'name': 'Logarithms'}
     assert logs['sheet'] == {'id': 'logarithm-rules', 'name': 'Logarithm rules'}
+    # The other subjects are outlines: where to read more, and no problems yet.
+    assert len(body['subjects']) == len(catalog.CATEGORIES)
+    for s in body['subjects'][1:]:
+        assert len(s['goals']) == 8 and s['entries']
+        assert all(e['sample'] is None and e['tries'] == [] and e['topic']['name'] for e in s['entries'])
 
 
 def test_the_guide_is_a_signed_in_page(client, app):

@@ -1,6 +1,6 @@
 """The Guide page (/guide, frontend/src/pages/amc/Guide.tsx): what to learn and in
 what order, one subject at a time, from the first problems of an AMC 10 to the last
-ones of an AIME. Algebra is the first subject written.
+ones of an AIME. One subject for each category of the catalog.
 
 An outline rather than a textbook. Each subject is a ladder of eight levels, each
 level a few entries, and each entry is one technique: the subtopic it belongs to
@@ -8,29 +8,24 @@ level a few entries, and each entry is one technique: the subtopic it belongs to
 solution, and, when the formula sheet has it, its page there (techniques.BY_ID).
 The page shows the same entries by level, by subtopic or by technique.
 
+Algebra is written in full. The other subjects (backend/amc/guide_outlines.py) are
+outlines: their entries have `sample` None, and the page shows no problems for them.
+
 The sample problems are original. tests/test_amc_guide.py works out every answer.
 """
-from backend.amc import techniques
+from backend.amc import guide_outlines as outlines, techniques
 
 #: `ratings` is the part of the 1-12 scale (scale.py) a level covers: which of the
 #: bank's problems the page offers beside an entry.
 LEVELS = [
-    {'level': 1, 'name': 'First steps', 'where': 'AMC 10 #1–5', 'ratings': (1, 2),
-     'goal': 'Compute without slips and turn a sentence into an equation.'},
-    {'level': 2, 'name': 'Early AMC 10 and 12', 'where': 'AMC 10 #6–10, AMC 12 #1–7', 'ratings': (2.5, 3),
-     'goal': 'Solve equations quickly, and factor instead of multiplying out.'},
-    {'level': 3, 'name': 'Middle of the AMC 10', 'where': 'AMC 10 #11–15, AMC 12 #8–12', 'ratings': (3.5, 4.5),
-     'goal': 'Use roots, series and functions without finding every unknown.'},
-    {'level': 4, 'name': 'Late AMC 10, middle AMC 12', 'where': 'AMC 10 #16–20, AMC 12 #13–17', 'ratings': (5, 5.5),
-     'goal': 'See the rewrite that makes a hard-looking problem short.'},
-    {'level': 5, 'name': 'End of the AMC', 'where': 'AMC 10 and 12 #18–25', 'ratings': (6, 6.5),
-     'goal': 'Combine two ideas in one problem and check every case.'},
-    {'level': 6, 'name': 'Early AIME', 'where': 'AIME #1–5', 'ratings': (7, 7.5),
-     'goal': 'Carry a longer solution to an exact answer with no choices to lean on.'},
-    {'level': 7, 'name': 'Middle of the AIME', 'where': 'AIME #6–10', 'ratings': (8, 9),
-     'goal': 'Choose between several advanced tools and finish cleanly.'},
-    {'level': 8, 'name': 'Late AIME', 'where': 'AIME #11–15', 'ratings': (9.5, 12),
-     'goal': 'Build the right polynomial, recursion or picture yourself.'},
+    {'level': 1, 'name': 'First steps', 'where': 'AMC 10 #1–5', 'ratings': (1, 2)},
+    {'level': 2, 'name': 'Early AMC 10 and 12', 'where': 'AMC 10 #6–10, AMC 12 #1–7', 'ratings': (2.5, 3)},
+    {'level': 3, 'name': 'Middle of the AMC 10', 'where': 'AMC 10 #11–15, AMC 12 #8–12', 'ratings': (3.5, 4.5)},
+    {'level': 4, 'name': 'Late AMC 10, middle AMC 12', 'where': 'AMC 10 #16–20, AMC 12 #13–17', 'ratings': (5, 5.5)},
+    {'level': 5, 'name': 'End of the AMC', 'where': 'AMC 10 and 12 #18–25', 'ratings': (6, 6.5)},
+    {'level': 6, 'name': 'Early AIME', 'where': 'AIME #1–5', 'ratings': (7, 7.5)},
+    {'level': 7, 'name': 'Middle of the AIME', 'where': 'AIME #6–10', 'ratings': (8, 9)},
+    {'level': 8, 'name': 'Late AIME', 'where': 'AIME #11–15', 'ratings': (9.5, 12)},
 ]
 
 
@@ -38,6 +33,17 @@ def G(level, name, topic, sheet, learn, problem, steps, answer):
     return {'level': level, 'name': name, 'topic': topic, 'sheet': sheet, 'learn': learn,
             'sample': {'problem': problem, 'steps': steps, 'answer': answer}}
 
+
+ALGEBRA_GOALS = [
+    'Compute without slips and turn a sentence into an equation.',
+    'Solve equations quickly, and factor instead of multiplying out.',
+    'Use roots, series and functions without finding every unknown.',
+    'See the rewrite that makes a hard-looking problem short.',
+    'Combine two ideas in one problem and check every case.',
+    'Carry a longer solution to an exact answer with no choices to lean on.',
+    'Choose between several advanced tools and finish cleanly.',
+    'Build the right polynomial, recursion or picture yourself.',
+]
 
 ALGEBRA = [
     # -- Level 1 ---------------------------------------------------------------
@@ -314,9 +320,30 @@ ALGEBRA = [
        r'So $\frac{\sqrt3}{4}(xy + yz + zx) = 6$, and $xy + yz + zx = \frac{24}{\sqrt3} = 8\sqrt3$.'], r'$8\sqrt{3}$'),
 ]
 
+
+
+def _outline(rows):
+    """Entries from backend/amc/guide_outlines.py, whose sample problems are still to be written."""
+    return [{'level': level, 'name': name, 'topic': topic, 'sheet': sheet, 'learn': learn, 'sample': None}
+            for level, name, topic, sheet, learn in rows]
+
+
+#: `goals` is what each level is for in that subject, one line per level.
 SUBJECTS = [
-    {'id': 'algebra', 'name': 'Algebra', 'color': 'blue',
-     'blurb': 'From your first equation to the last problems on the AIME.', 'entries': ALGEBRA},
+    {'id': 'algebra', 'name': 'Algebra', 'color': 'blue', 'goals': ALGEBRA_GOALS, 'entries': ALGEBRA,
+     'blurb': 'From your first equation to the last problems on the AIME.'},
+    {'id': 'number-theory', 'name': 'Number Theory', 'color': 'amber', 'goals': outlines.NUMBER_THEORY_GOALS,
+     'entries': _outline(outlines.NUMBER_THEORY),
+     'blurb': 'From divisibility rules to orders and prime powers.'},
+    {'id': 'counting', 'name': 'Counting & Probability', 'color': 'green', 'goals': outlines.COUNTING_GOALS,
+     'entries': _outline(outlines.COUNTING),
+     'blurb': 'From organized lists to generating functions.'},
+    {'id': 'geometry', 'name': 'Geometry', 'color': 'rose', 'goals': outlines.GEOMETRY_GOALS,
+     'entries': _outline(outlines.GEOMETRY),
+     'blurb': 'From angles in a triangle to triangle centers and solids.'},
+    {'id': 'misc', 'name': 'Logic, Statistics & Misc', 'color': 'slate', 'goals': outlines.MISC_GOALS,
+     'entries': _outline(outlines.MISC),
+     'blurb': 'Averages, clocks, puzzles, games and proofs of the best possible. Most of it is on the AMC.'},
 ]
 
 for _subject in SUBJECTS:
