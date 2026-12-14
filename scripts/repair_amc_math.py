@@ -46,6 +46,15 @@ from backend.amc import official  # noqa: E402
 
 #: Text cut short on import, by problem: (as stored, as on the paper).
 RESTORE = {
+    '2006-aime-ii-4': (
+        'for which An example',
+        'for which\n\n$$a_1>a_2>a_3>a_4>a_5>a_6\\text{ and }a_6<a_7<a_8<a_9<a_{10}<a_{11}<a_{12}.$$\n\nAn example',
+    ),
+    '2007-aime-ii-8': (
+        'is called basic if Given',
+        'is called basic if\n\n(i) all four of its sides are parts of drawn lines, and\n\n'
+        '(ii) no part of a drawn line lies inside it.\n\nGiven',
+    ),
     '2019-amc-12a-21': (
         r'\left(z^{1^2}+z^{2^2}+z^{3^2}+\dots+z^+\frac{1}{z^{2^2}}+\frac{1}{z^{3^2}}+\dots+\frac{1}{z^\right)?',
         r'\left(z^{1^2}+z^{2^2}+z^{3^2}+\dots+z^{{12}^2}\right) \cdot '
