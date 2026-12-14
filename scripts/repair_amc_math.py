@@ -46,6 +46,8 @@ from backend.amc import official  # noqa: E402
 
 #: Text cut short on import, by problem: (as stored, as on the paper).
 RESTORE = {
+    '2000-amc-12-17': ('right\n\nA circle centered', 'A circle centered'),
+    '2000-amc-12-24': ('right If circular', 'If circular'),
     '2000-aime-ii-1': (
         'The number can be written',
         'The number\n\n$$\\frac{2}{\\log_4 2000^6}+\\frac{3}{\\log_5 2000^6}$$\n\ncan be written',
@@ -171,6 +173,16 @@ RESTORE = {
 #: Answer choices split in the wrong places: (as stored, as on the paper, what
 #: had strayed into the statement).
 CHOICES = {
+    '2007-amc-12a-21': (
+        ['\\textrm{the coefficient of }x^{2}', '$\\textrm{the coefficient of }x$',
+         '$\\textrm{the y-intercept of the graph of }y=f(x)$',
+         '$\\textrm{one of the x-intercepts of the graph of }y=f(x)$',
+         '$\\textrm{the mean of the x-intercepts of the graph of }y=f(x)$'],
+        ['the coefficient of $x^2$', 'the coefficient of $x$', 'the $y$-intercept of the graph of $y=f(x)$',
+         'one of the $x$-intercepts of the graph of $y=f(x)$',
+         'the mean of the $x$-intercepts of the graph of $y=f(x)$'],
+        '',
+    ),
     '2013-amc-12b-11': (
         ['A$east,$B$west$', 'A$north,$B$south$', 'A$north,$B$west$', 'A$up,$B$south$', 'A'],
         ['$A$ east, $B$ west', '$A$ north, $B$ south', '$A$ north, $B$ west', '$A$ up, $B$ south', '$A$ up, $B$ west'],
