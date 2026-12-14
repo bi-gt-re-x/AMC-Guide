@@ -46,6 +46,36 @@ from backend.amc import official  # noqa: E402
 
 #: Text cut short on import, by problem: (as stored, as on the paper).
 RESTORE = {
+    '2000-aime-ii-1': (
+        'The number can be written',
+        'The number\n\n$$\\frac{2}{\\log_4 2000^6}+\\frac{3}{\\log_5 2000^6}$$\n\ncan be written',
+    ),
+    '2000-aime-ii-7': (
+        'Given that find',
+        'Given that\n\n$$\\frac{1}{2!\\,17!}+\\frac{1}{3!\\,16!}+\\frac{1}{4!\\,15!}+\\cdots+\\frac{1}{9!\\,10!}'
+        '=\\frac{N}{1!\\,18!},$$\n\nfind',
+    ),
+    '2002-aime-ii-7': (
+        'for all positive integers $k$ Find',
+        'for all positive integers $k$\n\n$$1^2+2^2+3^2+\\ldots+k^2=\\frac{k(k+1)(2k+1)}{6}.$$\n\nFind',
+    ),
+    '2003-aime-i-1': (
+        'Given that where',
+        'Given that\n\n$$\\frac{((3!)!)!}{3!}=k\\cdot n!,$$\n\nwhere',
+    ),
+    '2003-aime-ii-15': (
+        'are real numbers. Let where',
+        'are real numbers. Let\n\n$$|b_1|+|b_2|+\\cdots+|b_r|=m+n\\sqrt{p},$$\n\nwhere',
+    ),
+    '2004-aime-i-8': (
+        'such that There are no',
+        'such that\n\n- the points $P_1, P_2, \\ldots, P_n$ lie in one plane and no three of them are on a line,\n'
+        '- each segment crosses at least one other segment at a point that is not an endpoint,\n'
+        '- all the angles at $P_1, P_2, \\ldots, P_n$ are equal,\n'
+        '- all $n$ segments are equally long, and\n'
+        '- the path $P_1P_2\\cdots P_nP_1$ turns counterclockwise by less than $180^\\circ$ at each vertex.\n\n'
+        'There are no',
+    ),
     '2006-aime-ii-4': (
         'for which An example',
         'for which\n\n$$a_1>a_2>a_3>a_4>a_5>a_6\\text{ and }a_6<a_7<a_8<a_9<a_{10}<a_{11}<a_{12}.$$\n\nAn example',
