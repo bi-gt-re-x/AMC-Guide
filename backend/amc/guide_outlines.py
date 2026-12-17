@@ -1,8 +1,8 @@
-"""The Guide's outlines that have no sample problems yet (backend/amc/guide.py):
-number theory, counting and probability, geometry, and logic, statistics and misc.
+"""The Guide's other four outlines (backend/amc/guide.py): number theory,
+counting and probability, geometry, and logic, statistics and misc.
 
 Each row is (level, name, topic, sheet, learn): the same entry as algebra's, with
-the sample problem still to be written. `topic` is the subtopic (catalog.TOPICS)
+its sample problem kept in backend/amc/guide_samples.py. `topic` is the subtopic (catalog.TOPICS)
 and `sheet` the technique's page on the formula sheet, or None. Rows run from
 level 1 to level 8, and each subject has one goal per level.
 """

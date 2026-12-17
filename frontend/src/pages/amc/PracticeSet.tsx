@@ -17,10 +17,13 @@
  *
  * A mixed drill (`/practice/mix~a~b`, from a study plan that asked for mixed
  * drills) is one set from several topics, shuffled together, names hidden.
+ * A Guide entry's set (`/practice/guide~<entry>`, backend/amc/guide.py) is one
+ * of its four: warm-up, practice, timed or stretch, and goes back to the entry.
  */
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorState, Loading, useNotice } from '@/components';
+import { MathText, plainMath } from '@/components/Amc/MathText';
 import { CategoryDot, clock, PageHeader, StatusPill } from '@/components/Amc/bits';
 import { SetReport } from '@/components/Amc/SetReport';
 import { MixBar } from '@/components/Amc/Study';
@@ -49,7 +52,9 @@ export default function PracticeSet() {
   const report = runId && stored.data?.report.id === runId ? stored.data.report : null;
   const [starting, setStarting] = useState(false);
   // A mixed set keeps its topic out of sight, the tab's title included.
-  useDocumentTitle(data ? (data.hide_topic || data.drill ? data.title : `${data.topic.name} · ${data.title}`) : 'Practice set');
+  // A Guide entry's name may hold math: the tab gets it read out plainly.
+  useDocumentTitle(data ? (data.hide_topic || data.drill ? data.title
+    : `${plainMath(data.topic.name)} · ${data.title}`) : 'Practice set');
 
   if (loading && !data) return <Loading label="Picking eight problems" />;
   if (error || !data) return <ErrorState message={error ?? 'Could not pick a set.'} onRetry={reload} />;
@@ -59,6 +64,8 @@ export default function PracticeSet() {
   // A mixed drill: the week's topics in one set, no kinds of set to switch between, back to the plan.
   const mixed = data.mixed ?? null;
   const mixedNames = mixed ? mixed.topics.map((t) => t.name) : [];
+  // A Guide entry's set: its four kinds to switch between, back to the entry.
+  const guide = data.guide ?? null;
   const mixedList = mixedNames.length > 1 ? `${mixedNames.slice(0, -1).join(', ')} and ${mixedNames[mixedNames.length - 1]}` : mixedNames[0];
   const answeredIds = new Set(going?.answered ?? []);
   // How each dealt problem went in this set, once there is a stored set to say.
@@ -124,9 +131,12 @@ export default function PracticeSet() {
         {drill
           ? <Link to="/topics" className="am-link">← Topics</Link>
           : mixed ? <Link to="/study-plan" className="am-link">← Study Plan</Link>
+          : guide ? <Link to={`/guide/${guide.subject}/${guide.entry}`} className="am-link">← <MathText text={guide.name} /></Link>
           : <Link to={`/topics/${data.topic.id}`} className="am-link">← {data.hide_topic ? 'Back to the topic' : data.topic.name}</Link>}
       </nav>
-      <PageHeader kicker={drill ? `${data.level} · position drill` : mixed ? `${data.level} · ${mixedNames.length} topics` : data.hide_topic ? data.level : `${data.level} · ${data.topic.name}`}
+      <PageHeader kicker={drill ? `${data.level} · position drill` : mixed ? `${data.level} · ${mixedNames.length} topics`
+        : guide ? `Guide · ${guide.subject_name} · Level ${guide.level}`
+        : data.hide_topic ? data.level : `${data.level} · ${data.topic.name}`}
                   title={data.title}
                   actions={going ? (
                     <>
@@ -163,7 +173,9 @@ export default function PracticeSet() {
               </button>
             ))}
           </div>
-          <p className="am-muted" style={{ fontSize: 12, margin: '6px 0 16px' }}>★ what your answers in this topic call for</p>
+          <p className="am-muted" style={{ fontSize: 12, margin: '6px 0 16px' }}>
+            {guide ? '★ where to start, from your answers at this level' : '★ what your answers in this topic call for'}
+          </p>
         </>
       )}
 
@@ -243,9 +255,10 @@ export default function PracticeSet() {
               {drill
                 ? `${data.problems.length} problems from #${drill.from}–${drill.to} of real papers`
                 : mixed ? `${data.problems.length} problems from ${mixedList}, names hidden`
+                : guide ? <>{data.problems.length} problems for <MathText text={guide.name} /></>
                 : `${data.problems.length} problems, all ${data.hide_topic ? 'from this topic (names hidden)' : data.topic.name}`}
             </h2>
-            {!drill && <MixBar mix={data.mix} labels={false} />}
+            {!drill && !guide && <MixBar mix={data.mix} labels={false} />}
           </div>
           <ol className="am-set-list">
             {data.problems.map((p, i) => (

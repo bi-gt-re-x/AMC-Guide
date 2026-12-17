@@ -1,25 +1,25 @@
 /**
  * Guide (/guide), under Practice: what to learn and in what order, from the
  * first problems of an AMC 10 to the last ones of an AIME (backend/amc/guide.py).
- * One subject at a time (?subject=), algebra first.
+ * One subject at a time, each at its own address (/guide/:subject), algebra
+ * first and at /guide itself. The old `?subject=` addresses still land.
  *
  * The same entries three ways (?by=): by difficulty, the eight levels in order;
  * by subtopic, each running from its easiest entry to its hardest; and by
- * technique, under the name each has on the formula sheet. Every entry opens in
- * place: what to be able to do, a sample problem with its solution folded away,
- * and a couple of the bank's problems at that level, when it has some.
+ * technique, under the name each has on the formula sheet. Every entry opens
+ * its own page (/guide/:subject/:entry, pages/amc/GuideEntry.tsx): the idea
+ * explained, the worked example, practice sets and problems.
  *
  * Each group is a card that folds under its own heading, open to begin with. A
  * subtopic has one colour wherever it shows in its subject (topicTones).
  */
 import { useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   BookOpen, Calculator, ChartNoAxesColumn, ChevronDown, ChevronRight, Scale, Sigma, Triangle, type LucideIcon,
 } from 'lucide-react';
 import { ErrorState, Loading } from '@/components';
 import { MathText } from '@/components/Amc/MathText';
-import { Difficulty } from '@/components/Amc/bits';
 import { useApi, useDocumentTitle } from '@/hooks';
 import { amc, type GuideEntry, type GuideLevel, type GuideSubject } from '@/services/amc';
 import '@/styles/amc.css';
@@ -62,51 +62,21 @@ export function grouped({ entries, goals }: GuideSubject, levels: GuideLevel[], 
   return [...groups.values()];
 }
 
-function Entry({ entry, by, tone }: { entry: GuideEntry; by: By; tone: string }) {
+/** One entry: a row that opens its own page, with the first thing it teaches under its name. */
+function Entry({ entry, by, tone, subject }: { entry: GuideEntry; by: By; tone: string; subject: string }) {
   return (
     <li>
-      <details className="am-guide-entry" id={`guide-${entry.id}`}>
-        <summary>
+      <Link to={`/guide/${subject}/${entry.id}`} className="am-guide-entry" id={`guide-${entry.id}`}>
+        <span className="am-guide-entry-text">
           <MathText text={entry.name} className="am-guide-name" />
-          <span className="am-guide-tags">
-            {by !== 'topic' && <span className={`am-guide-tag am-tone-${tone}`}>{entry.topic.name}</span>}
-            {by !== 'level' && <span className="am-guide-tag">Level {entry.level}</span>}
-          </span>
-          <ChevronRight className="am-guide-arrow" size={20} aria-hidden="true" />
-        </summary>
-        <div className="am-guide-body">
-          <ul className="am-guide-learn">
-            {entry.learn.map((line) => <li key={line}><MathText text={line} /></li>)}
-          </ul>
-          <div className="am-tech-example">
-            <p className="am-kicker">Sample problem</p>
-            <MathText text={entry.sample.problem} as="p" className="am-tech-example-problem" />
-            <details className="am-tech-solution">
-              <summary>Show the solution</summary>
-              <ol className="am-tech-steps">
-                {entry.sample.steps.map((step) => <li key={step}><MathText text={step} /></li>)}
-              </ol>
-              <p className="am-tech-answer">Answer: <MathText text={entry.sample.answer} /></p>
-            </details>
-          </div>
-          {entry.tries.length > 0 && (
-            <div className="am-guide-tries">
-              <p className="am-kicker">Then try</p>
-              {entry.tries.map((p) => (
-                <Link key={p.id} to={`/problems/${p.id}`} className="am-guide-try">
-                  <strong>{p.short}</strong>
-                  {p.rating != null && <Difficulty value={p.rating} rating={p.rating} />}
-                  {p.solved && <span className="am-tech-solved">Solved</span>}
-                </Link>
-              ))}
-            </div>
-          )}
-          <p className="am-guide-links">
-            {entry.sheet && <Link className="am-link" to={`/resources/${entry.sheet.id}`}>Formulas: {entry.sheet.name}</Link>}
-            <Link className="am-link" to={`/topics/${entry.topic.id}`}>All {entry.topic.name} problems</Link>
-          </p>
-        </div>
-      </details>
+          {entry.learn[0] && <MathText text={entry.learn[0]} className="am-guide-gist" />}
+        </span>
+        <span className="am-guide-tags">
+          {by !== 'topic' && <span className={`am-guide-tag am-tone-${tone}`}>{entry.topic.name}</span>}
+          {by !== 'level' && <span className="am-guide-tag">Level {entry.level}</span>}
+        </span>
+        <ChevronRight className="am-guide-arrow" size={20} aria-hidden="true" />
+      </Link>
     </li>
   );
 }
@@ -130,19 +100,34 @@ function Range() {
 }
 
 export default function Guide() {
-  useDocumentTitle('Guide');
+  const { subjectId } = useParams();
   const { data, error, loading, reload } = useApi(() => amc.guide(), []);
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const by = VIEWS.find((v) => v.id === params.get('by'))?.id ?? 'level';
-  const subject = data?.subjects.find((s) => s.id === params.get('subject')) ?? data?.subjects[0];
+  const subject = data?.subjects.find((s) => s.id === subjectId) ?? data?.subjects[0];
+  useDocumentTitle(subjectId && subject ? `Guide: ${subject.name}` : 'Guide');
   const tones = useMemo(() => topicTones(subject?.entries ?? []), [subject]);
   const groups = useMemo(() => (data && subject ? grouped(subject, data.levels, by) : []), [data, subject, by]);
 
-  /** The first choice of each is the plain address. */
-  const choose = (key: 'subject' | 'by', next: string, first?: string) => {
+  // The old address of a subject, ?subject=, lands on its own.
+  const old = params.get('subject');
+  if (old && !subjectId) {
+    const rest = new URLSearchParams(params);
+    rest.delete('subject');
+    const query = rest.toString();
+    return <Navigate to={`/guide/${old}${query ? `?${query}` : ''}`} replace />;
+  }
+  // A subject the Guide does not have goes back to the first.
+  if (data && subjectId && !data.subjects.some((s) => s.id === subjectId)) return <Navigate to="/guide" replace />;
+
+  /** Each subject is its own page, and keeps the way it is sorted. */
+  const openSubject = (id: string) => navigate({ pathname: `/guide/${id}`, search: params.toString() });
+  /** The first way of sorting is the plain address. */
+  const sortBy = (next: By) => {
     const p = new URLSearchParams(params);
-    if (next === first) p.delete(key);
-    else p.set(key, next);
+    if (next === 'level') p.delete('by');
+    else p.set('by', next);
     setParams(p, { replace: true });
   };
 
@@ -154,7 +139,8 @@ export default function Guide() {
           <h1>Guide</h1>
           <p>
             What to learn and in what order, from the first problems on the AMC 10 to the last ones on the AIME.
-            Pick a subject, then open an entry for what it covers.
+            Pick a subject, then open an entry for its own page: the idea explained, a worked example, practice
+            sets and problems.
           </p>
         </div>
         <Range />
@@ -169,7 +155,7 @@ export default function Guide() {
               const Glyph = SUBJECT_ICONS[s.id] ?? BookOpen;
               return (
                 <button key={s.id} type="button" className={`am-guide-pill${s.id === subject.id ? ' is-on' : ''}`}
-                        aria-pressed={s.id === subject.id} onClick={() => choose('subject', s.id, data.subjects[0]?.id)}>
+                        aria-pressed={s.id === subject.id} onClick={() => openSubject(s.id)}>
                   <Glyph size={20} aria-hidden="true" /> {s.name}
                 </button>
               );
@@ -182,7 +168,7 @@ export default function Guide() {
           <div className="am-guide-views" role="group" aria-label="Sort by">
             {VIEWS.map((v) => (
               <button key={v.id} type="button" className={`am-guide-pill${by === v.id ? ' is-on' : ''}`}
-                      aria-pressed={by === v.id} onClick={() => choose('by', v.id, 'level')}>
+                      aria-pressed={by === v.id} onClick={() => sortBy(v.id)}>
                 {v.name}
               </button>
             ))}
@@ -199,7 +185,9 @@ export default function Guide() {
                   <ChevronDown className="am-guide-arrow" size={24} aria-hidden="true" />
                 </summary>
                 <ol className="am-guide-list">
-                  {g.entries.map((e) => <Entry key={e.id} entry={e} by={by} tone={tones.get(e.topic.id) ?? 'slate'} />)}
+                  {g.entries.map((e) => (
+                    <Entry key={e.id} entry={e} by={by} tone={tones.get(e.topic.id) ?? 'slate'} subject={subject.id} />
+                  ))}
                 </ol>
               </details>
             </section>

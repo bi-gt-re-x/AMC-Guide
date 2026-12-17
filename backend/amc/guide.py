@@ -7,7 +7,9 @@ level a few entries, and each entry is one technique: the subtopic it belongs to
 (a catalog topic), what to be able to do, one sample problem of ours with its
 solution, and, when the formula sheet has it, its page there (techniques.BY_ID).
 The page shows the same entries by level, by subtopic or by technique, and beside
-each entry a few of the bank's problems to try at its level.
+each entry a few of the bank's problems to try at its level. Each entry also has
+a page of its own (below): its explanation (backend/amc/guide_explain.py), its
+practice sets and the bank's problems on it.
 
 Algebra is written here in full. The other subjects' entries are in
 backend/amc/guide_outlines.py and their sample problems in
@@ -16,7 +18,9 @@ backend/amc/guide_samples.py.
 The sample problems are original. tests/test_amc_guide.py and
 tests/test_amc_guide_samples.py work out every answer again.
 """
-from backend.amc import guide_outlines as outlines, guide_samples as samples, techniques
+import re
+
+from backend.amc import guide_explain as explain, guide_outlines as outlines, guide_samples as samples, techniques
 
 #: `ratings` is the part of the 1-12 scale (scale.py) a level covers: which of the
 #: bank's problems the page offers beside an entry.
@@ -362,3 +366,156 @@ def suits(entry, problem):
     """Whether a problem of the bank is practice for this entry: its subtopic, at its level."""
     low, high = LEVELS[entry['level'] - 1]['ratings']
     return problem['topic'] == entry['topic'] and low <= (problem.get('rating') or 0) <= high
+
+
+#: Each subject's explanations (backend/amc/guide_explain.py), by the entry's name.
+EXPLAIN = {'algebra': explain.ALGEBRA, 'number-theory': explain.NUMBER_THEORY, 'counting': explain.COUNTING,
+           'geometry': explain.GEOMETRY, 'misc': explain.MISC}
+
+#: Every entry by its id, with its subject.
+BY_ID = {e['id']: (e, s) for s in SUBJECTS for e in s['entries']}
+
+
+def explanation(entry, subject):
+    """An entry's explanation for its own page: the idea, when to use it, the mistake to watch for."""
+    return EXPLAIN[subject['id']][entry['name']]
+
+# -- An entry's own page (/guide/<subject>/<entry>) ------------------------------
+#
+# Each entry has a page of its own: the explanation (backend/amc/guide_explain.py),
+# what to be able to do, the formulas, the sample problem, practice sets made of
+# its own problems, and the bank's problems on it, a level below, at and above.
+#
+# An entry's problems are the bank's problems on its subtopic (or with it as a
+# second subtopic), and the ones that use its technique on another subtopic,
+# rated within a level's window. Where the window holds too few, the nearest
+# outside it come next, up to WIDEN points away.
+
+#: How far outside a level's window an entry's problems may reach to fill a set.
+WIDEN = 1.5
+
+#: A Guide set's id: 'guide~' and its entry's id (/practice/guide~3-vieta-s-formulas).
+SET = 'guide~'
+
+#: The sets each entry offers, in the practice set's modes (backend/amc/practice.py):
+#: `step` is the level it draws from, against the entry's. At level 1 the warm-up
+#: takes the easiest at the entry's own level, and at level 8 the stretch the
+#: hardest (`edge`).
+SETS = (
+    {'mode': 'learn', 'title': 'Warm-up', 'step': -1, 'size': 5,
+     'about': 'From the level below, untimed, to get the idea moving.',
+     'edge': 'The easiest at this level, untimed, to get the idea moving.'},
+    {'mode': 'practice', 'title': 'Practice set', 'step': 0, 'size': 8,
+     'about': 'At this level, untimed. Use the idea on each one.'},
+    {'mode': 'timed', 'title': 'Timed set', 'step': 0, 'size': 8,
+     'about': 'At this level, on the contest clock.'},
+    {'mode': 'challenge', 'title': 'Stretch', 'step': 1, 'size': 5,
+     'about': 'From the level above, with extra time for each.',
+     'edge': 'The hardest at this level, with extra time for each.'},
+)
+SET_BY_MODE = {s['mode']: s for s in SETS}
+
+
+def set_id(entry):
+    return SET + entry['id']
+
+
+def set_entry(set_id_):
+    """The entry and subject of a Guide set's id, or None if it is not one."""
+    text = str(set_id_ or '')
+    return BY_ID.get(text[len(SET):]) if text.startswith(SET) else None
+
+
+def set_level(entry, kind):
+    """The level a set's problems come from, and whether that is the edge of the ladder (its own level instead)."""
+    want = entry['level'] + kind['step']
+    level = max(1, min(len(LEVELS), want))
+    return level, level != want
+
+
+def about(entry, kind):
+    """What a set is, in a line."""
+    return kind['edge'] if set_level(entry, kind)[1] else kind['about']
+
+
+def contest_of(level):
+    """The contest a Guide level is sat on, for a set's clock: the AIME from level 6."""
+    return 'AIME' if level >= 6 else 'AMC 10'
+
+
+def gap(level, rating):
+    """How far a rating is outside a level's window: 0 inside it."""
+    low, high = LEVELS[level - 1]['ratings']
+    r = rating or 0
+    return max(low - r, r - high, 0)
+
+
+def relation(entry, problem, sheet=None):
+    """How close a problem is to an entry: 0 on its subtopic and using its
+    technique, 1 on its subtopic, 2 its technique on another subtopic, None
+    neither. `sheet` is the entry's formula sheet entry (techniques.BY_ID)."""
+    on_topic = problem['topic'] == entry['topic'] or entry['topic'] in (problem.get('also') or ())
+    uses = bool(sheet) and techniques.uses(sheet, problem)
+    if on_topic:
+        return 0 if uses else 1
+    return 2 if uses else None
+
+
+#: How many of an entry's problems count as its level when its window holds fewer:
+#: the nearest just outside it make up the numbers (its page's progress and list).
+AT_LEAST = 8
+
+
+def at_level(entry, bank):
+    """The entry's problems at its own level: its window, made up to AT_LEAST from just outside it."""
+    return problems_for(entry, bank, 0, AT_LEAST)
+
+
+def problems_for(entry, bank, step=0, want=0):
+    """The bank's problems for an entry, a level `step` from its own (kept
+    within 1-8), closest first: inside the level's window, then, while there
+    are fewer than `want`, the nearest outside it up to WIDEN away (and when
+    none are that near, the nearest `want` at all). Closest by how far outside,
+    then how close to the entry, then easiest."""
+    level = max(1, min(len(LEVELS), entry['level'] + step))
+    sheet = techniques.BY_ID[entry['sheet']][0] if entry['sheet'] else None
+    rows = []
+    for p in bank:
+        near = relation(entry, p, sheet)
+        if near is not None:
+            rows.append((gap(level, p.get('rating')), near, p.get('rating') or 0, p['id'], p))
+    rows.sort(key=lambda r: r[:4])
+    # A problem set on two papers (the AMC 10 and 12 share some) is listed once.
+    seen = set()
+    rows = [r for r in rows if not (same(r[-1]) in seen or seen.add(same(r[-1])))]
+    inside = [r[-1] for r in rows if r[0] == 0]
+    outside = [r[-1] for r in rows if 0 < r[0] <= WIDEN]
+    found = inside + outside[:max(0, want - len(inside))]
+    # Nothing near at all: the closest there is, however far.
+    return found or [r[-1] for r in rows[:want]]
+
+
+def same(problem):
+    """What makes two of the bank's problems the same one: the start of their
+    statement, letters and digits only (a paper's copy can differ in spacing,
+    markup or its answer choices)."""
+    return re.sub(r'[^a-z0-9]', '', str(problem.get('statement') or problem['id']).lower())[:60]
+
+
+#: What comes first in a set: problems not met yet, then ones missed, then solved ones.
+FRESH = {'new': 0, 'missed': 1, 'review': 1, 'solved': 2}
+
+
+def deal(entry, mode, bank, status):
+    """The problems of one of an entry's sets, easiest first: its size from the
+    entry's problems at that set's level, the ones not met yet first.
+    `status(pid)` is the account's 'new', 'missed', 'review' or 'solved'.
+    At the edge of the ladder the stretch takes the hardest first."""
+    kind = SET_BY_MODE.get(mode) or SET_BY_MODE['practice']
+    found = problems_for(entry, bank, kind['step'], kind['size'])
+    if set_level(entry, kind)[1] and kind['step'] > 0:
+        found = at_level(entry, bank)
+        found.sort(key=lambda p: -(p.get('rating') or 0))
+    order = {p['id']: i for i, p in enumerate(found)}
+    found.sort(key=lambda p: (FRESH.get(status(p['id']), 0), order[p['id']]))
+    return sorted(found[:kind['size']], key=lambda p: (p.get('rating') or 0, p['id']))

@@ -882,7 +882,7 @@ def start_set(body: SetBody, username: str = Depends(current_username)):
         return fail('A set holds at most {} problems.'.format(SET_MAX))
     topic = body.topic or ''
     if body.kind == 'practice' and topic not in catalog.TOPIC_BY_ID and not drills.is_drill(topic) \
-            and not practice.mix_topics(topic):
+            and not practice.mix_topics(topic) and not guide.set_entry(topic):
         return fail('No such topic.')
     mode = body.mode if body.kind == 'practice' and body.mode in practice.MODES else ''
     seconds = int(body.seconds) if body.seconds and body.seconds > 0 else None
@@ -1196,6 +1196,14 @@ def technique_page(technique_id: str, username: str = Depends(current_username))
 
 #: How many of the bank's problems the Guide offers beside each entry.
 GUIDE_TRIES = 2
+#: How many of the bank's problems an entry's own page lists, at its level and a level below and
+#: above: (at least, when there are some near enough; at most).
+GUIDE_LIST = {0: (guide.AT_LEAST, 20), -1: (6, 6), 1: (6, 6)}
+
+
+def _guide_bank():
+    """The bank's problems the Guide draws on: every one but the practice variants."""
+    return [p for p in pb.all_problems() if not p['id'].startswith(variants.PREFIX)]
 
 
 @router.get('/api/amc/guide')
@@ -1205,7 +1213,7 @@ def guide_outline(username: str = Depends(current_username)):
     the bank's problems on its subtopic at its level: the ones that use its
     technique first, then unsolved before solved, easiest first."""
     _, _, hist, _ = _context(username)
-    bank = [p for p in pb.all_problems() if not p['id'].startswith(variants.PREFIX)]
+    bank = _guide_bank()
 
     def entry(e):
         sheet = techniques.BY_ID[e['sheet']][0] if e['sheet'] else None
@@ -1218,6 +1226,91 @@ def guide_outline(username: str = Depends(current_username)):
 
     return ok(levels=guide.LEVELS,
               subjects=[{**s, 'entries': [entry(e) for e in s['entries']]} for s in guide.SUBJECTS])
+
+
+@router.get('/api/amc/guide/{entry_id}')
+def guide_entry(entry_id: str, username: str = Depends(current_username)):
+    """One entry's own page (backend/amc/guide.py): the entry in full, with its
+    explanation and its formulas; where it sits in its subject; its four
+    practice sets as they would be dealt now; and the bank's problems on it, up
+    to twenty at its level and a few a level below and above, with how the
+    account has done on each."""
+    found = guide.BY_ID.get(entry_id)
+    if not found:
+        return fail('No such entry.')
+    e, s = found
+    _, _, hist, review_by_id = _context(username)
+    bank = _guide_bank()
+    status = lambda pid: engine.status_of(pid, hist, review_by_id)
+    sheet = techniques.BY_ID[e['sheet']][0] if e['sheet'] else None
+    topic = catalog.TOPIC_BY_ID[e['topic']]
+    row = lambda p: {**_summary(username, p['id'], hist, review_by_id), 'level_of': planning.level_of(p['rating'])}
+    # At its level first, so a problem near the edge of two levels is listed at the entry's,
+    # and a problem set on two papers only once.
+    lists, seen = {}, set()
+    for step, (least, most) in GUIDE_LIST.items():
+        rows = [p for p in guide.problems_for(e, bank, step, least) if guide.same(p) not in seen][:most]
+        seen.update(guide.same(p) for p in rows)
+        lists[step] = [row(p) for p in sorted(rows, key=lambda p: (p.get('rating') or 0, p['id']))]
+    at = guide.at_level(e, bank)
+    contest = guide.contest_of(e['level'])
+    sets = []
+    for kind in guide.SETS:
+        dealt = guide.deal(e, kind['mode'], bank, status)
+        seconds = practice.seconds_for(kind['mode'], contest)
+        sets.append({'mode': kind['mode'], 'title': kind['title'], 'about': guide.about(e, kind), 'count': len(dealt),
+                     'minutes': -(-seconds * len(dealt) // 60) if seconds else None,
+                     'level': guide.set_level(e, kind)[0]})
+    entries = s['entries']
+    i = entries.index(e)
+    brief = lambda x: {'id': x['id'], 'name': x['name'], 'level': x['level'],
+                       'topic': {'id': x['topic'], 'name': catalog.TOPIC_BY_ID[x['topic']]['name']}}
+    return ok(
+        subject={'id': s['id'], 'name': s['name'], 'color': s['color']},
+        level={**guide.LEVELS[e['level'] - 1], 'goal': s['goals'][e['level'] - 1]},
+        entry={**e, 'explain': guide.explanation(e, s),
+               'topic': {'id': topic['id'], 'name': topic['name'], 'summary': topic['summary']},
+               'sheet': sheet and {'id': sheet['id'], 'name': sheet['name'], 'formulas': sheet['formulas'],
+                                   'tip': sheet['tip']}},
+        set_id=guide.set_id(e), sets=sets,
+        problems={'level': lists[0], 'below': lists[-1], 'above': lists[1]},
+        progress={'solved': sum(status(p['id']) == 'solved' for p in at), 'total': len(at)},
+        prev=brief(entries[i - 1]) if i else None, next=brief(entries[i + 1]) if i + 1 < len(entries) else None,
+        ladder=[brief(x) for x in entries if x['topic'] == e['topic']])
+
+
+def _guide_set(found, mode, username):
+    """One of a Guide entry's practice sets (backend/amc/guide.py `deal`), in the
+    shape of a topic's practice set for the set page and the walk. The kind of
+    set the account's answers at the entry's level suggest is marked: the
+    warm-up before any is solved, the stretch once most are."""
+    e, s = found
+    _, _, hist, review_by_id = _context(username)
+    status = lambda pid: engine.status_of(pid, hist, review_by_id)
+    bank = _guide_bank()
+    kind = guide.SET_BY_MODE.get(mode) or guide.SET_BY_MODE['practice']
+    dealt = guide.deal(e, kind['mode'], bank, status)
+    contest = guide.contest_of(e['level'])
+    seconds = practice.seconds_for(kind['mode'], contest)
+    at = guide.at_level(e, bank)
+    solved = sum(status(p['id']) == 'solved' for p in at)
+    suggested = 'learn' if not solved else 'challenge' if solved >= 0.75 * len(at) else 'practice'
+    text = '{} Picked for {}: on {}, or using the same idea.'.format(
+        guide.about(e, kind), engine.plain(e['name']), catalog.TOPIC_BY_ID[e['topic']]['name'])
+    if seconds:
+        text += ' {:g} minutes a problem, on one clock.'.format(seconds / 60)
+    return {
+        'topic': {'id': guide.set_id(e), 'name': e['name'], 'category': s['id']},
+        'mode': kind['mode'], 'title': kind['title'], 'instructions': text, 'seconds': seconds,
+        'total_seconds': seconds * len(dealt) if seconds else None, 'size': len(dealt),
+        'hide_topic': False, 'level': contest, 'mix': None, 'suggested': suggested,
+        'modes': [{'id': k['mode'], 'title': k['title']} for k in guide.SETS],
+        'problems': [{**_summary(username, p['id'], hist, review_by_id), 'level_of': planning.level_of(p['rating'])}
+                     for p in dealt],
+        'challenges': [],
+        'guide': {'entry': e['id'], 'name': e['name'], 'subject': s['id'], 'subject_name': s['name'],
+                  'level': e['level']},
+    }
 
 
 def _topic_next(problems):
@@ -1271,8 +1364,9 @@ def list_drills(username: str = Depends(current_username)):
 def topic_set(topic_id: str, mode: str = 'practice', n: int = 0, username: str = Depends(current_username)):
     """Eight problems in this topic only, picked for one way of training it
     (backend/amc/practice.py): learn, accuracy, timed, mixed, spaced, practice.
-    A position drill's id (backend/amc/drills.py) gives that drill, timed, and
-    a mixed drill's ('mix~' and its topics) one set from all of them."""
+    A position drill's id (backend/amc/drills.py) gives that drill, timed, a
+    mixed drill's ('mix~' and its topics) one set from all of them, and a Guide
+    entry's ('guide~' and its id) one of its four sets (backend/amc/guide.py)."""
     if drills.is_drill(topic_id):
         built, hist, review_by_id = _drill(topic_id, username)
         found = drills.as_set(topic_id, built)
@@ -1280,6 +1374,9 @@ def topic_set(topic_id: str, mode: str = 'practice', n: int = 0, username: str =
         for row in found['problems']:
             row['level_of'] = planning.level_of(row['rating'])
         return ok(**found, mix=None, suggested='timed', modes=[])
+    found = guide.set_entry(topic_id)
+    if found:
+        return ok(**_guide_set(found, mode, username))
     mixed = practice.mix_topics(topic_id)
     if topic_id not in catalog.TOPIC_BY_ID and not mixed:
         return fail('No such topic.')

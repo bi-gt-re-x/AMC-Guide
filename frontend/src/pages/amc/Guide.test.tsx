@@ -1,6 +1,6 @@
 /** The Guide (pages/amc/Guide.tsx): an outline for each subject, sorted by difficulty, subtopic or technique. */
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { amc, type GuideEntry, type GuideLevel } from '@/services/amc';
 import Guide, { topicTones } from './Guide';
@@ -30,7 +30,22 @@ const subjects = [
   ] },
 ];
 
-const show = (path = '/guide') => render(<MemoryRouter initialEntries={[path]}><Guide /></MemoryRouter>);
+/** Where the page went: an entry's own page stands in for pages/amc/GuideEntry.tsx. */
+function Where() {
+  const { subjectId, entryId } = useParams();
+  const { search } = useLocation();
+  return <p data-testid="where">{`${subjectId ?? ''}|${entryId ?? ''}|${search}`}</p>;
+}
+const show = (path = '/guide') => render(
+  <MemoryRouter initialEntries={[path]}>
+    <Routes>
+      <Route path="/guide" element={<><Guide /><Where /></>} />
+      <Route path="/guide/:subjectId" element={<><Guide /><Where /></>} />
+      <Route path="/guide/:subjectId/:entryId" element={<Where />} />
+    </Routes>
+  </MemoryRouter>,
+);
+const where = () => screen.getByTestId('where').textContent;
 const headings = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
 beforeEach(() => {
@@ -55,20 +70,26 @@ describe('The guide', () => {
     expect(headings()).toEqual(["Vieta's formulas", 'Percents']);
   });
 
-  it('goes to another subject, which has its own goals and its own sample problems', async () => {
+  it('goes to another subject at its own address, with its own goals and entries', async () => {
     show('/guide?by=topic');
     expect(await screen.findByRole('button', { name: 'Algebra' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Geometry' }));
-    expect(screen.getByRole('heading', { level: 2, name: /Geometry/ })).toBeInTheDocument();
-    // The sort stays as it was.
+    expect(await screen.findByRole('heading', { level: 2, name: /Geometry/ })).toBeInTheDocument();
+    // Its own page, and the sort stays as it was.
+    expect(where()).toBe('geometry||?by=topic');
     expect(headings()).toEqual(['Angles']);
     expect(screen.getByText('They add to a half turn.')).toBeInTheDocument();
-    expect(screen.getByText('Find the third angle.')).toBeInTheDocument();
-    // No problems from the bank at its level: no "Then try".
-    expect(screen.queryByText('Then try')).toBeNull();
+    expect(screen.getByRole('link', { name: /Angles on a line/ })).toHaveAttribute('href', '/guide/geometry/1-d');
     fireEvent.click(screen.getByRole('button', { name: 'Difficulty' }));
     expect(screen.getByText('Know the angle facts.')).toBeInTheDocument();
     expect(screen.queryByText('Compute without slips.')).toBeNull();
+    expect(where()).toBe('geometry||');
+  });
+
+  it('still lands on a subject from its old address', async () => {
+    show('/guide?subject=geometry&by=technique');
+    expect(await screen.findByRole('heading', { level: 2, name: /Geometry/ })).toBeInTheDocument();
+    expect(where()).toBe('geometry||?by=technique');
   });
 
   it('folds each level under its heading, open to begin with', async () => {
@@ -76,7 +97,7 @@ describe('The guide', () => {
     const level = (await screen.findByRole('heading', { level: 3, name: /Level 1/ })).closest('details') as HTMLDetailsElement;
     expect(level.open).toBe(true);
     expect(within(level).getByText('Compute without slips.').closest('summary')).not.toBeNull();
-    expect(within(level).getByText('Percents').closest('summary')?.closest('details')).not.toBe(level);
+    expect(within(level).getByText('Percents').closest('a')).toHaveAttribute('href', '/guide/algebra/1-b');
   });
 
   it('gives a subtopic one colour, and the first few different ones', () => {
@@ -86,16 +107,14 @@ describe('The guide', () => {
     expect(new Set(['a', 'b', 'c', 'd', 'e'].map((id) => tones.get(id))).size).toBe(5);
   });
 
-  it('opens an entry on its sample, with the solution folded away, and the way to more', async () => {
+  it('opens each entry on a page of its own', async () => {
     show('/guide?by=topic');
-    const name = await screen.findByText('Factoring');
-    const box = name.closest('details') as HTMLDetailsElement;
-    expect(box.open).toBe(false);
-    const inside = within(box);
-    expect(inside.getByText('Find the sum of the roots.')).toBeInTheDocument();
-    expect((inside.getByText('Show the solution').closest('details') as HTMLDetailsElement).open).toBe(false);
-    expect(box.querySelector('a[href="/problems/p-1"]')).toHaveTextContent('Solved');
-    expect(box.querySelector('a[href="/resources/vietas-formulas"]')).not.toBeNull();
-    expect(box.querySelector('a[href="/topics/quadratics"]')).not.toBeNull();
+    const row = (await screen.findByText('Factoring')).closest('a') as HTMLAnchorElement;
+    expect(row).toHaveAttribute('href', '/guide/algebra/1-a');
+    // What it teaches first, under its name; the rest is on its page.
+    expect(within(row).getByText('Read the roots off the factors.')).toBeInTheDocument();
+    expect(screen.queryByText('Find the sum of the roots.')).toBeNull();
+    fireEvent.click(row);
+    expect(where()).toBe('algebra|1-a|');
   });
 });

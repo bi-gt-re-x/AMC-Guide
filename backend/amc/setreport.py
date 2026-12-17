@@ -31,7 +31,7 @@ from the study plan's own reading of the topic as it stands after the set
 """
 from datetime import date
 
-from backend.amc import catalog, engine, planning, practice, smart
+from backend.amc import catalog, engine, guide, planning, practice, smart
 from backend.amc import problems as pb
 
 #: A miss on a problem the model gave at least this chance is a slip.
@@ -118,7 +118,9 @@ def brief(run, mine):
     answered = t['right'] + t['wrong'] + t['revealed']
     topic = catalog.TOPIC_BY_ID.get(run['topic'])
     mixed = practice.mix_topics(run['topic'])
-    name = topic['name'] if topic else ' + '.join(catalog.TOPIC_BY_ID[t]['name'] for t in mixed) if mixed else ''
+    entry = guide.set_entry(run['topic'])
+    name = topic['name'] if topic else ' + '.join(catalog.TOPIC_BY_ID[t]['name'] for t in mixed) if mixed else \
+        entry[0]['name'] if entry else ''
     return {'id': run['id'], 'kind': run['kind'], 'mode': run['mode'], 'title': title_of(run),
             'topic': run['topic'], 'topic_name': name,
             'started_at': run['started_at'], 'finished_at': run['finished_at'], 'time_up': run['time_up'],

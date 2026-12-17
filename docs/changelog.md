@@ -2,6 +2,32 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-16 — A page for each Guide entry
+
+**Every entry of the Guide opens a page of its own** (/guide/:subject/:entry,
+pages/amc/GuideEntry.tsx, `GET /api/amc/guide/:id`), in place of opening in the list.
+The page explains the idea in a paragraph, with what to be able to do, the signs that a
+problem wants it and the mistake to watch for: 192 explanations in
+backend/amc/guide_explain.py. Then the entry's formulas and tip from the formula sheet,
+the worked example with its solution folded away, and four practice sets made of the
+entry's own problems: a warm-up of five from the level below, a practice set and a
+timed set of eight at its level, and a stretch of five from the level above (at level 1
+the warm-up takes the easiest at its own level, and at level 8 the stretch the hardest).
+They run on the practice set page as `/practice/guide~<entry>`, take problems not met
+yet first, and are saved and marked like any set. The subtopic's five sets follow, then
+up to twenty of the bank's problems at the entry's level and a few a step easier and
+harder. Beside them: how many at its level are solved, the level's goal, the subtopic's
+other entries in order, and the entries before and after it.
+
+An entry's problems are the bank's on its subtopic (or with it as a second subtopic) and
+those that use its technique elsewhere; where its level holds fewer than eight, the
+nearest just outside it make up the number (backend/amc/guide.py `problems_for`). A
+problem set on two papers, as some are on the AMC 10 and 12, is listed once.
+
+**Each subject has its own address** too: /guide/number-theory and so on, algebra at
+/guide. The old `?subject=` addresses still land. In the list, each entry shows what it
+teaches first under its name.
+
 ## 2026-12-16 — Study and break days, topics a week, mixed drills, and the whole Guide
 
 **Every day of the study plan is a study day or a break day**, switched in one tap with

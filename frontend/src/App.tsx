@@ -46,6 +46,7 @@ const Review = lazy(() => import('@/pages/amc/Review'));
 const Topics = lazy(() => import('@/pages/amc/Topics'));
 const Topic = lazy(() => import('@/pages/amc/Topic'));
 const Guide = lazy(() => import('@/pages/amc/Guide'));
+const GuideEntry = lazy(() => import('@/pages/amc/GuideEntry'));
 const Contests = lazy(() => import('@/pages/amc/Contests'));
 const MockContests = lazy(() => import('@/pages/amc/MockContests'));
 const Posts = lazy(() => import('@/pages/amc/Posts'));
@@ -334,6 +335,8 @@ export default function App() {
               <Route path="/topics" element={<Topics />} />
               <Route path="/topics/:topicId" element={<Topic />} />
               <Route path="/guide" element={<Guide />} />
+              <Route path="/guide/:subjectId" element={<Guide />} />
+              <Route path="/guide/:subjectId/:entryId" element={<GuideEntry />} />
               <Route path="/mock-contests" element={<MockContests />} />
               <Route path="/posts" element={<Posts />} />
               <Route path="/contests" element={<Contests />} />

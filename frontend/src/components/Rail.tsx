@@ -154,6 +154,7 @@ export const TABS: Tab[] = [
     to: '/guide',
     label: 'Guide',
     section: 'practice',
+    under: ['/guide/'],
     icon: (
       <svg {...stroke}>
         <path d="M4 20h4v-4h4v-4h4V8h4V4" />

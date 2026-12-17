@@ -239,6 +239,56 @@ export interface GuideEntry {
   tries: TechniquePage['tries'];
 }
 
+/** An entry's explanation on its own page (backend/amc/guide_explain.py). */
+export interface GuideExplain {
+  idea: string;
+  /** The signs that a problem wants it. */
+  when: string[];
+  /** The mistake to watch for. */
+  trap: string;
+}
+
+/** One of an entry's four practice sets (backend/amc/guide.py SETS), as it would be dealt now. */
+export interface GuideSet {
+  mode: StudyMode;
+  title: string;
+  about: string;
+  count: number;
+  /** The set's clock, or null when it is untimed. */
+  minutes: number | null;
+  /** The Guide level its problems come from. */
+  level: number;
+}
+
+export interface GuideEntryBrief {
+  id: string;
+  name: string;
+  level: number;
+  topic: { id: string; name: string };
+}
+
+/** GET /api/amc/guide/:id: one Guide entry's own page (/guide/:subject/:entry). */
+export interface GuideEntryPage {
+  subject: { id: CategoryId; name: string; color: string };
+  level: GuideLevel & { goal: string };
+  entry: Omit<GuideEntry, 'tries' | 'topic' | 'sheet'> & {
+    explain: GuideExplain;
+    topic: { id: string; name: string; summary: string };
+    sheet: { id: string; name: string; formulas: string[]; tip: string } | null;
+  };
+  /** The id its sets go by on the practice set page (/practice/:id). */
+  set_id: string;
+  sets: GuideSet[];
+  /** The bank's problems on it: up to twenty at its level, a few a level below and above. */
+  problems: Record<'level' | 'below' | 'above', (ProblemSummary & { level_of: number })[]>;
+  /** Solved, of the bank's problems at its level. */
+  progress: { solved: number; total: number };
+  prev: GuideEntryBrief | null;
+  next: GuideEntryBrief | null;
+  /** Every entry of its subtopic, in order, this one with them. */
+  ladder: GuideEntryBrief[];
+}
+
 export interface GuideSubject {
   id: string;
   name: string;
@@ -466,6 +516,8 @@ export interface PracticeSetPayload {
   drill?: DrillSummary;
   /** A mixed drill's topics, when the set is one: the week's topics shuffled together (backend/amc/practice.py). */
   mixed?: { topics: { id: string; name: string; category: CategoryId }[] };
+  /** The Guide entry, when the set is one of its four (backend/amc/guide.py). */
+  guide?: { entry: string; name: string; subject: CategoryId; subject_name: string; level: number };
 }
 
 /**
@@ -1767,6 +1819,7 @@ export const amc = {
     }>(`/api/amc/topics/${encodeURIComponent(id)}`),
   strategies: () => get<{ families: StrategyFamily[]; untagged: number }>('/api/amc/strategies'),
   guide: () => get<{ levels: GuideLevel[]; subjects: GuideSubject[] }>('/api/amc/guide'),
+  guideEntry: (id: string) => get<GuideEntryPage>(`/api/amc/guide/${encodeURIComponent(id)}`),
   techniques: () => get<{ tiers: TechniqueTier[]; sections: TechniqueSection[] }>('/api/amc/techniques'),
   technique: (id: string) => get<TechniquePage>(`/api/amc/techniques/${encodeURIComponent(id)}`),
   contests: () => get<ContestList>('/api/amc/contests'),

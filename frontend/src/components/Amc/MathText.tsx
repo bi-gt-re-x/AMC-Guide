@@ -53,6 +53,17 @@ function escape(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** Text with its math read out plainly, for a tab's title: `$x + \frac1x$` is "x + 1/x". */
+export function plainMath(source: string): string {
+  return splitMath(source).map((p) => (p.kind === 'text' ? p.value : p.value
+    .replace(/\\d?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2')
+    .replace(/\\d?frac\s*(\w)\s*(\w)/g, '$1/$2')
+    .replace(/\\[a-zA-Z]+/g, '')
+    .replace(/[{}\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim())).join('');
+}
+
 export function renderMath(source: string): string {
   return splitMath(source)
     .map((piece) => {
