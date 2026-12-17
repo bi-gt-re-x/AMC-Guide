@@ -473,7 +473,8 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
     lengths (from how far the student now is from the goal, `stage`).
 
     With `priorities` (backend/amc/planning.py `analyze`), each week takes the
-    two topics worth the most expected points still to be had, a topic's value
+    topics worth the most expected points still to be had, as many as the
+    student asked for (`topics_per_week`, two unless they said), a topic's value
     shrinking once scheduled so the most valuable come back spaced out; each
     carries how to train it (`mode`, from its kind of weakness). Without, the
     older rule: how often a topic appears times how much is not yet in hand.
@@ -524,8 +525,10 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
     # The weeks gone by as they were kept; the schedule carries on from them.
     kept = {i: kept_week(start + timedelta(days=7 * i)) for i in range(now)}
     kept = {i: focus for i, focus in kept.items() if focus}
-    schedule = _planning.schedule(rows, count - now, coached=coached,
+    details = settings.get('details') or {}
+    schedule = _planning.schedule(rows, count - now, per_week=topics_per_week(details), coached=coached,
                                   before=[[t['id'] for t in kept[i]] for i in sorted(kept)])
+    style = drill_style(details)
     # How far the student is from the goal sets the plan's shape: far below it,
     # more weeks on skills; at it already, more under exam conditions
     # (backend/amc/planning.py SHAPES, from `starting_point`).
@@ -602,6 +605,8 @@ def plan_weeks(settings, tstats, mocks_taken, today, priorities=None, stage=None
                        'gain': t.get('gain'), 'mix': t.get('mix'), 'reason': _reason(t)}
                       for t, mode in zip(focus, modes)],
             'revisit': revisit,
+            # How its sets are drawn: one topic a set, or the week's topics shuffled together.
+            'drills': style,
             'problems': 0 if phase == 'Taper' else per_week,
             'mock': mocks > 0, 'mocks': mocks, 'mocks_done': min(sat, mocks), 'sat': sat,
             'mock_done': mocks > 0 and sat >= mocks,
@@ -727,6 +732,32 @@ WEEKDAY = ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun')
 #: Minutes a problem takes in a plan: on the clock, and untimed (time to check).
 PACE = {'AMC 10': 3, 'AMC 12': 3, 'AIME': 12}
 UNTIMED_EXTRA = 2
+#: How many focus topics a week holds, unless the student chose (`topics_per_week`), and the choices.
+TOPICS_PER_WEEK = 2
+TOPICS_RANGE = (1, 4)
+#: How a week's sets are drawn (`drill_style`): each set one topic, or the
+#: week's topics shuffled together in one set, unlabelled, so the student
+#: has to tell which idea each problem wants, as on the day.
+DRILL_STYLES = ('focused', 'mixed')
+#: The most problems a mixed drill holds (backend/amc/practice.py SIZES).
+MIXED_MAX = 12
+
+
+def topics_per_week(details):
+    """How many focus topics a week of the plan holds: the student's choice, or TOPICS_PER_WEEK."""
+    try:
+        n = int((details or {}).get('topics_per_week') or TOPICS_PER_WEEK)
+    except (TypeError, ValueError):
+        n = TOPICS_PER_WEEK
+    return max(TOPICS_RANGE[0], min(TOPICS_RANGE[1], n))
+
+
+def drill_style(details):
+    """'focused' (each set one topic, the default) or 'mixed'."""
+    style = (details or {}).get('drill_style')
+    return style if style in DRILL_STYLES else DRILL_STYLES[0]
+
+
 #: A challenge problem gets half as long again (backend/amc/practice.py).
 CHALLENGE_PACE = 1.5
 MOCK_MINUTES = {'AMC 10': 75, 'AMC 12': 75, 'AIME': 180}
@@ -777,6 +808,25 @@ def _set_block(topic, mode, n, per, kind='practice'):
             'mode': mode, 'topic': tid, 'name': name, 'to': '/practice/{}?mode={}&n={}'.format(tid, mode, n)}
 
 
+def _and(names):
+    """'A', 'A and B', 'A, B and C'."""
+    return names[0] if len(names) == 1 else '{} and {}'.format(', '.join(names[:-1]), names[-1])
+
+
+def _mixed_block(topics, mode, n, per):
+    """One set drawn from all of `topics` at once, shuffled together with the
+    topic names hidden (backend/amc/practice.py `build_mixed`), in `mode`."""
+    from backend.amc import practice
+    ids, names = [t['id'] for t in topics], [t['name'] for t in topics]
+    timed = mode == 'timed'
+    detail = '{} problems from {}, shuffled together, names hidden: decide which idea each one wants. {}.'.format(
+        n, _and(names), '{:g} minutes each, on one clock'.format(per) if timed else 'No clock')
+    return {'kind': 'practice', 'label': 'Mixed drill: ' + _and(names), 'detail': detail,
+            'minutes': int(round(n * per)), 'count': n, 'mode': mode, 'topic': practice.mix_id(ids),
+            'topics': ids, 'name': ' + '.join(names),
+            'to': '/practice/{}?mode={}&n={}'.format(practice.mix_id(ids), mode, n)}
+
+
 #: A revisit set: a topic from an earlier week, back for a few spaced
 #: problems, taking about this share of the day's time after its review set.
 REVISIT_SHARE = 0.35
@@ -788,9 +838,11 @@ def _study_day(week, minutes, k, level, challenge, mock_here, read, revisit=None
 
     A mock day is the mock and going over it. The taper is light reading and
     review. Otherwise: a short review set, then a set in one of the week's
-    focus topics (the two take turns down the week), its key ideas first while
-    it is still being learned, and a second set in the other topic if the
-    time runs to it. One day a week the set is a challenge set: fewer, harder
+    focus topics (they take turns down the week), its key ideas first while
+    it is still being learned, and a second set in the next topic if the
+    time runs to it. A week of mixed drills (`week['drills']`) has one set
+    from all its topics at once in place of the two, as long as it has more
+    than one topic. One day a week the set is a challenge set: fewer, harder
     problems on a longer clock. On the day with the week's `revisit` topic, a
     short spaced set in it takes the second set's place, when the day has
     room for both."""
@@ -831,9 +883,21 @@ def _study_day(week, minutes, k, level, challenge, mock_here, read, revisit=None
         n = max(SET_RANGE[0], min(REVISIT_MAX, int(left * REVISIT_SHARE // per_back)))
         back = _set_block(revisit, 'spaced', n, per_back)
         left -= back['minutes']
+    mixed = week.get('drills') == 'mixed' and len(focus) > 1
     if challenge:
         per = pace * CHALLENGE_PACE
         block = _set_block(topic, 'challenge', _fit(left, per, CHALLENGE_MAX), per, 'challenge')
+    elif mixed:
+        if read:
+            blocks.append({'kind': 'read', 'label': 'Read the key ideas: ' + topic['name'],
+                           'detail': 'The topic page: its ideas and worked examples.', 'minutes': 10,
+                           'topic': topic['id'], 'name': topic['name'], 'to': '/topics/' + topic['id']})
+            left -= 10
+        # The day's topic sets the pace: learned, practised or timed together.
+        mode = topic.get('mode', 'practice')
+        mode = mode if mode in ('learn', 'timed') else 'practice'
+        per = pace if mode == 'timed' else pace + UNTIMED_EXTRA
+        block = _mixed_block(focus, mode, max(len(focus), _fit(left, per, MIXED_MAX)), per)
     else:
         mode = topic.get('mode', 'practice')
         if read:
@@ -847,7 +911,7 @@ def _study_day(week, minutes, k, level, challenge, mock_here, read, revisit=None
     left -= block['minutes']
     if back:
         blocks.append(back)
-    elif len(focus) > 1:
+    elif len(focus) > 1 and not mixed:
         other = focus[(k + 1) % len(focus)]
         mode = other.get('mode', 'practice')
         per = pace if mode == 'timed' else pace + UNTIMED_EXTRA
@@ -1286,9 +1350,10 @@ def _day_items(settings, week, day, due_count, today, checks, practiced_today, r
             items.append({'key': key(b), 'label': b['label'], 'detail': b['detail'], 'minutes': b['minutes'],
                           'to': b['to'], 'auto': False})
         elif b['kind'] in ('practice', 'challenge'):
-            topic = b.get('topic')
+            # A mixed drill counts a problem in any of its topics.
+            topics = set(b.get('topics') or [b.get('topic')]) - {None}
             done = sum(1 for pid in practiced_today
-                       if topic and bank_of.get(pid) and topic in [bank_of.get(pid)['topic']] + bank_of.get(pid)['also'])
+                       if bank_of.get(pid) and topics & set([bank_of.get(pid)['topic']] + bank_of.get(pid)['also']))
             items.append({'key': key(b), 'label': b['label'], 'detail': b['detail'], 'minutes': b['minutes'],
                           'to': b['to'], 'auto': False, 'mode': b.get('mode', 'practice'),
                           'progress': min(done, b['count']), 'goal': b['count']})

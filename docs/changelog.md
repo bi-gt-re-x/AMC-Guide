@@ -2,6 +2,30 @@
 
 Notable changes, newest first. Dates are the day the work landed on the branch.
 
+## 2026-12-16 — Study and break days, topics a week, mixed drills, and the whole Guide
+
+**Every day of the study plan is a study day or a break day**, switched in one tap with
+the Study and Break buttons on it, on this week and on the weeks below (POST
+/api/amc/plan/day/edit). The day's menu still fills a day up, adds or takes off a set,
+or makes it a mock day. The plan says "break day" where it said "rest day".
+
+**Making a plan asks three more things.** Which weekdays are study days: the days are
+tapped on or off, in place of a number of days a week. How many topics to take on each
+week, one to four (two before). And whether drills are focused, each set one topic as
+before, or mixed: each day's set shuffles the week's topics together with their names
+hidden, so you have to tell which idea each problem wants, as on the day
+(backend/amc/engine.py `topics_per_week`, `drill_style`; backend/amc/practice.py
+`build_mixed`). Settings has the same two choices. A mixed drill opens at
+`/practice/mix~a~b`, counts toward today's checklist from any of its topics, and shows
+in the set's report under all their names.
+
+**The Guide is finished.** Every entry of number theory, counting and probability,
+geometry, and logic, statistics and misc now has its own sample problem with a worked
+solution, 152 in all (backend/amc/guide_samples.py), and up to two of the bank's
+problems to try at its level where the bank has them. Every answer is worked out again
+in tests/test_amc_guide_samples.py, by brute force, by counting every case or from
+coordinates.
+
 ## 2026-12-14 — The other subjects of the Guide
 
 **Number theory, counting and probability, geometry, and logic, statistics and misc**

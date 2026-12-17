@@ -25,7 +25,8 @@ const subjects = [
   { id: 'algebra', name: 'Algebra', color: 'blue', blurb: 'All of it.', goals: goals('Compute without slips.'), entries },
   { id: 'geometry', name: 'Geometry', color: 'rose', blurb: 'Figures.', goals: goals('Know the angle facts.'), entries: [
     entry({ id: '1-d', name: 'Angles on a line', level: 1, topic: { id: 'angle-chasing', name: 'Angles' },
-            learn: ['They add to a half turn.'], sample: null }),
+            learn: ['They add to a half turn.'],
+            sample: { problem: 'Find the third angle.', steps: ['They add to $180$.', 'So it is $40$.'], answer: '$40$' } }),
   ] },
 ];
 
@@ -54,17 +55,16 @@ describe('The guide', () => {
     expect(headings()).toEqual(["Vieta's formulas", 'Percents']);
   });
 
-  it('goes to another subject, which has its own goals and may be an outline only', async () => {
+  it('goes to another subject, which has its own goals and its own sample problems', async () => {
     show('/guide?by=topic');
     expect(await screen.findByRole('button', { name: 'Algebra' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByText(/outline for now/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Geometry' }));
     expect(screen.getByRole('heading', { level: 2, name: /Geometry/ })).toBeInTheDocument();
     // The sort stays as it was.
     expect(headings()).toEqual(['Angles']);
-    expect(screen.getByText(/outline for now/)).toBeInTheDocument();
     expect(screen.getByText('They add to a half turn.')).toBeInTheDocument();
-    expect(screen.queryByText('Sample problem')).toBeNull();
+    expect(screen.getByText('Find the third angle.')).toBeInTheDocument();
+    // No problems from the bank at its level: no "Then try".
     expect(screen.queryByText('Then try')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Difficulty' }));
     expect(screen.getByText('Know the angle facts.')).toBeInTheDocument();

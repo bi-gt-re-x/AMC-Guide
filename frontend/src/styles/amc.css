@@ -2220,7 +2220,7 @@ html[data-theme="dark"] .am-choose-num.is-on { background: var(--am-sage); borde
                        font-size: var(--text-xs); cursor: pointer; }
 .am-week-days-toggle:hover { color: var(--am-ink); }
 .am-days { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: 2px; }
-.am-day { display: grid; grid-template-columns: 92px minmax(0, 1fr) 64px; gap: var(--space-3); align-items: center;
+.am-day { display: grid; grid-template-columns: 92px auto minmax(0, 1fr) 64px; gap: var(--space-3); align-items: center;
           min-height: 44px; padding: 6px 10px; border-radius: 10px; }
 .am-day + .am-day { box-shadow: inset 0 1px 0 var(--am-line-soft); }
 .am-day.is-today { background: var(--am-sage-soft); box-shadow: none; }
@@ -2304,6 +2304,24 @@ html[data-theme="dark"] .am-choose-num.is-on { background: var(--am-sage); borde
 .am-wk-day.is-edited { border-color: color-mix(in srgb, var(--am-sage) 45%, var(--am-line-soft)); }
 .am-wk-hint { margin: 4px 0 0; font-size: 12px; color: var(--am-muted); }
 .am-wk-rest { margin: 0; color: var(--am-faint); font-size: 12px; }
+/* Study | Break on a day of the plan: what the day is, switched in one tap. */
+.am-daykind { display: inline-flex; align-self: flex-start; justify-self: start; border: 1px solid var(--am-line); border-radius: 999px; overflow: hidden; background: var(--am-card); }
+.am-daykind button { min-height: 26px; padding: 0 10px; border: 0; background: none; color: var(--am-muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.am-daykind button + button { border-left: 1px solid var(--am-line); }
+.am-daykind button:hover:not(.is-on) { background: var(--am-hover); color: var(--am-ink); }
+.am-daykind button.is-on { background: var(--am-ink); color: var(--am-card); cursor: default; }
+html[data-theme="dark"] .am-daykind button.is-on { background: var(--am-sage); color: #0d1117; }
+.am-daykind button:focus-visible { outline: 2px solid var(--am-sage); outline-offset: -2px; }
+.am-daykind button:disabled { cursor: progress; }
+/* The plan form's weekdays: each a study day or a break day. */
+.am-plan-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.am-plan-day { display: grid; justify-items: center; gap: 1px; min-width: 58px; padding: 6px 8px; border: 1px dashed var(--am-rule); border-radius: 10px; background: transparent; color: var(--am-muted); font: inherit; cursor: pointer; }
+.am-plan-day strong { color: var(--am-ink); font-size: var(--text-sm); font-weight: 600; }
+.am-plan-day small { font-size: 11px; }
+.am-plan-day:hover { background: var(--am-hover); }
+.am-plan-day.is-on { border-style: solid; border-color: var(--am-sage); background: var(--am-sage-soft); color: var(--am-sage); }
+.am-plan-day:focus-visible { outline: 2px solid var(--am-sage); outline-offset: 2px; }
+.am-field-hint { color: var(--am-muted); font-size: 12px; line-height: 1.45; }
 .am-wk-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .am-wk-block { --pill: var(--am-slate); display: grid; gap: 1px; padding: 7px 8px; border-radius: 8px; border-left: 3px solid var(--pill);
     background: color-mix(in srgb, var(--pill) 8%, var(--am-card)); text-decoration: none; min-width: 0; }

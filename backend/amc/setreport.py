@@ -117,8 +117,10 @@ def brief(run, mine):
     n = len(run['problems'])
     answered = t['right'] + t['wrong'] + t['revealed']
     topic = catalog.TOPIC_BY_ID.get(run['topic'])
+    mixed = practice.mix_topics(run['topic'])
+    name = topic['name'] if topic else ' + '.join(catalog.TOPIC_BY_ID[t]['name'] for t in mixed) if mixed else ''
     return {'id': run['id'], 'kind': run['kind'], 'mode': run['mode'], 'title': title_of(run),
-            'topic': run['topic'], 'topic_name': topic['name'] if topic else '',
+            'topic': run['topic'], 'topic_name': name,
             'started_at': run['started_at'], 'finished_at': run['finished_at'], 'time_up': run['time_up'],
             'total': n, **t, 'answered': answered,
             'accuracy': round(t['right'] / answered, 3) if answered else None,

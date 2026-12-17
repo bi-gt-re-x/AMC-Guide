@@ -41,6 +41,14 @@ they can do and ends on a stretch. Every set is then shown easiest first.
 
 A set is the same all day (seeded by account, topic, mode and date), so
 reloading the page does not reshuffle it.
+
+## Mixed drills
+
+A study plan whose student asked for mixed drills (backend/amc/engine.py
+`drill_style`) deals one set from all of a week's topics at once
+(`build_mixed`): each topic's own set in the same mode, an even share of
+each, shuffled together with the names hidden. Its id is the topics' ids
+after `MIX` ('mix~probability~circles'), in place of one topic's.
 """
 import random
 import re
@@ -185,6 +193,25 @@ def _ramp(rows, chance, first, last, n, cost):
         out.append(best)
         left.remove(best)
     return out
+
+
+#: What a mixed drill's id starts with; the topics follow, each after a `~`.
+MIX = 'mix~'
+MIX_MAX = 4
+
+
+def mix_id(topic_ids):
+    return MIX + '~'.join(topic_ids)
+
+
+def mix_topics(set_id):
+    """The topic ids of a mixed drill's id, or None if it is not one (or names a topic that is not)."""
+    if not str(set_id or '').startswith(MIX):
+        return None
+    ids = list(dict.fromkeys(set_id[len(MIX):].split('~')))
+    if not 2 <= len(ids) <= MIX_MAX or any(t not in catalog.TOPIC_BY_ID for t in ids):
+        return None
+    return ids
 
 
 def _in_topic(p, topic_id):
@@ -346,6 +373,55 @@ def build(topic_id, mode, level, theta, topic_theta, mix, hist, review_by_id, us
             # The ones a little past the student's reach (backend/amc/pitch.py),
             # and the level in this topic the set was pitched at.
             'challenges': challenges, 'pitched_at': round(th, 2)}
+
+
+def build_mixed(topic_ids, mode, level, theta, rows, hist, review_by_id, user='', today=None, size=None):
+    """One set from several topics at once: each topic's own set in `mode`, an
+    even share of each (the first topics take any left over), shuffled
+    together and dealt easiest first, the topic names hidden. `rows` are the
+    topics' rows from planning.analyze, {id: row}."""
+    today = today or date.today()
+    mode = mode if mode in ('learn', 'practice', 'timed') else 'practice'
+    n = max(len(topic_ids), size_for(mode, size))
+    share = [n // len(topic_ids) + (1 if i < n % len(topic_ids) else 0) for i in range(len(topic_ids))]
+    picked, seen, challenges = [], set(), set()
+    for tid, k in zip(topic_ids, share):
+        row = rows.get(tid)
+        one = build(tid, mode, level, theta, row['factors']['level'] if row else None,
+                    row['mix'] if row else None, hist, review_by_id, user, today, max(SIZES[0], k + 2))
+        # Spread over the topic's own set, easiest to hardest, so each share steps up too.
+        ids = [pid for pid in one['problems'] if pid not in seen]
+        step = len(ids) / k if ids and k else 1
+        take = [ids[int(i * step)] for i in range(min(k, len(ids)))]
+        picked += take
+        seen.update(take)
+        challenges.update(pid for pid in one['challenges'] if pid in take)
+    picked = pb.mix_sources(sorted((pb.get(pid) for pid in picked), key=lambda p: (p['rating'], p['id'])),
+                            key=lambda p: p['rating'])
+    names = [catalog.TOPIC_BY_ID[t]['name'] for t in topic_ids]
+    seconds = seconds_for(mode, level)
+    text = ('Problems from {}, shuffled together with their names hidden. Before you start each one, decide '
+            'which idea it wants.').format(', '.join(names[:-1]) + ' and ' + names[-1])
+    if seconds:
+        text += ' {:g} minutes a problem, on one clock.'.format(seconds / 60)
+    first = catalog.TOPIC_BY_ID[topic_ids[0]]
+    return {'topic': {'id': mix_id(topic_ids), 'name': ' + '.join(names), 'category': first['category']},
+            'mode': mode, 'title': 'Mixed drill', 'instructions': text, 'seconds': seconds,
+            'hide_topic': True, 'level': level, 'size': n,
+            'total_seconds': seconds * len(picked) if seconds else None,
+            'problems': [p['id'] for p in picked], 'challenges': [p['id'] for p in picked if p['id'] in challenges],
+            'mixed': {'topics': [{'id': t, 'name': catalog.TOPIC_BY_ID[t]['name'],
+                                  'category': catalog.TOPIC_BY_ID[t]['category']} for t in topic_ids]}}
+
+
+def for_user_mixed(topic_ids, mode, attempts, hist, review_by_id, level, goal, user, today, size=None):
+    """`build_mixed` from an account's own history and plan."""
+    study = planning.analyze(attempts, hist, level, today, goal)
+    rows = {r['id']: r for r in study['topics']}
+    out = build_mixed(topic_ids, mode, level, study['theta'], rows, hist, review_by_id, user, today, size)
+    out['mix'] = study['mix']
+    out['suggested'] = out['mode']
+    return out
 
 
 def for_user(topic_id, mode, attempts, hist, review_by_id, level, goal, user, today, size=None):

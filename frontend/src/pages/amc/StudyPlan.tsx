@@ -7,14 +7,18 @@
  * would add, each trained the way its kind of weakness wants
  * (backend/amc/planning.py).
  *
- * Any day from today on can be changed by clicking it (`DayMenu`): made a rest
- * day or a study day, filled up, given one set more or one fewer, made the
+ * Any day from today on is a study day or a break day, switched with the
+ * Study | Break buttons on it (`DayKind`); clicking the day (`DayMenu`) also
+ * fills it up, given one set more or one fewer, made the
  * day of a mock, or put back to what the plan dealt
  * (POST /api/amc/plan/day/edit; backend/amc/engine.py week_days applies it).
  * The page opens with Your Exam Strategy (`Strategy`), the same card as the
  * Score Plan page's, for this plan's contest and goal.
  * This week's sets can be dragged to another place or day (`ThisWeek`;
  * POST /api/amc/plan/day/move; backend/amc/engine.py arrange applies it).
+ *
+ * Making the plan asks which weekdays are study days, how many topics a week,
+ * and whether each set is one topic or the week's topics mixed together.
  */
 import {
   createContext, useContext, useEffect, useRef, useState,
@@ -31,6 +35,7 @@ import {
   shortDate,
   type CategoryId,
   type Level,
+  type DrillStyle,
   type PlanDetails,
   type PlanPayload,
   type PlanSettings,
@@ -46,10 +51,26 @@ import { StrategyCard } from '@/components/Amc/ExamStrategy';
 import { MixBar, ModeTag, PrioritiesCard, WeaknessKinds } from '@/components/Amc/Study';
 import { ConsistencyStrip, isRestDay, TodayList } from './Dashboard';
 import { activePracticeSet, isActiveSetLink, type PracticeSetState } from './practiceSetStore';
+import { studyWeekdays } from '@/components/Settings/PlanRows';
 import '@/styles/amc.css';
 
 const LEVELS: Level[] = ['AMC 10', 'AMC 12', 'AIME'];
 const MAX: Record<Level, number> = { 'AMC 10': 150, 'AMC 12': 150, AIME: 15 };
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** The order a plan with no weekdays chosen takes study days in (backend/amc/engine.py STUDY_ORDER). */
+const STUDY_ORDER = [5, 1, 3, 6, 0, 2, 4];
+const TOPIC_COUNTS = [1, 2, 3, 4];
+const DRILL_STYLES: { key: DrillStyle; label: string; hint: string }[] = [
+  { key: 'focused', label: 'Focused', hint: 'Each set is one topic, named.' },
+  { key: 'mixed', label: 'Mixed', hint: "Each set shuffles the week's topics together, names hidden, as on the day." },
+];
+
+/** The weekdays a plan studies when none are chosen: two to six, from the hours (backend/amc/engine.py study_schedule). */
+export function defaultWeekdays(hours: number): number[] {
+  const n = Math.min(6, Math.max(2, Math.round(hours) || 1));
+  return STUDY_ORDER.slice(0, n).sort((a, b) => a - b);
+}
 
 const EXPERIENCE: { key: NonNullable<PlanDetails['experience']>; label: string }[] = [
   { key: 'first', label: 'First time' },
@@ -138,11 +159,14 @@ export function SubjectStrengths({ categories, details, onChange }: {
 function PlanForm({
   initial,
   defaults,
+  weekdays,
   onSaved,
   onCancel,
 }: {
   initial: (PlanSettings & { details?: PlanDetails }) | null;
   defaults: PlanPayload['defaults'];
+  /** The weekdays the plan studies now, or none for a new plan. */
+  weekdays: number[];
   onSaved: (payload: PlanPayload, fresh: boolean) => void;
   onCancel?: () => void;
 }) {
@@ -152,6 +176,15 @@ function PlanForm({
       : { target: 'AMC 10', exam_date: defaults.dates['AMC 10'], goal_score: defaults.goals['AMC 10'], hours: 5 },
   );
   const [details, setDetails] = useState<PlanDetails>(initial?.details ?? {});
+  // The study days: as chosen, as the plan has them now, or from the hours until a day is picked.
+  const [days, setDays] = useState<number[] | null>(
+    initial?.details?.study_days?.length ? initial.details.study_days : weekdays.length ? weekdays : null);
+  const studyDays = days ?? defaultWeekdays(form.hours);
+  const toggleDay = (i: number) => {
+    const on = studyDays.includes(i);
+    if (on && studyDays.length === 1) return;
+    setDays(on ? studyDays.filter((d) => d !== i) : [...studyDays, i].sort((a, b) => a - b));
+  };
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const { data: topicData } = useApi(() => amc.topics(), []);
@@ -174,7 +207,7 @@ function PlanForm({
     setBusy(true);
     setMessage('');
     try {
-      const reply = await amc.savePlan({ ...form, details });
+      const reply = await amc.savePlan({ ...form, details: days ? { ...details, study_days: days } : details });
       if (reply.success) {
         announceAmcChanged();
         notify(initial ? 'Plan updated' : 'Plan built', { body: 'Your weeks are laid out below.' });
@@ -212,12 +245,50 @@ function PlanForm({
           <input className="am-input" type="number" min={1} max={40} value={form.hours}
                  onChange={(e) => setForm({ ...form, hours: Number(e.target.value) })} />
         </label>
-        <label className="am-field">
-          <span>Days per week</span>
-          <input className="am-input" type="number" min={1} max={7} placeholder="e.g. 4"
-                 value={details.days_per_week ?? ''}
-                 onChange={(e) => set('days_per_week', e.target.value ? Number(e.target.value) : undefined)} />
-        </label>
+        <div className="am-field am-field-wide">
+          <span>Study days</span>
+          <div className="am-plan-days" role="group" aria-label="Study days">
+            {WEEKDAYS.map((name, i) => {
+              const on = studyDays.includes(i);
+              return (
+                <button key={name} type="button" className={`am-plan-day${on ? ' is-on' : ''}`} aria-pressed={on}
+                        aria-label={`${name}: ${on ? 'study day' : 'break day'}`} onClick={() => toggleDay(i)}>
+                  <strong>{name}</strong>
+                  <small>{on ? 'Study' : 'Break'}</small>
+                </button>
+              );
+            })}
+          </div>
+          <small className="am-field-hint">
+            Tap a day to make it a study day or a break day. {studyDays.length} study day{studyDays.length === 1 ? '' : 's'},
+            about {Math.round((form.hours * 60) / studyDays.length / 5) * 5} minutes each.
+          </small>
+        </div>
+        <div className="am-field">
+          <span>Topics per week</span>
+          <div className="am-seg" role="group" aria-label="Topics per week">
+            {TOPIC_COUNTS.map((n) => (
+              <button key={n} type="button" className={(details.topics_per_week ?? 2) === n ? 'is-on' : ''}
+                      aria-pressed={(details.topics_per_week ?? 2) === n} onClick={() => set('topics_per_week', n)}>{n}</button>
+            ))}
+          </div>
+        </div>
+        <div className="am-field am-field-wide">
+          <span>Drills</span>
+          <div className="am-seg" role="group" aria-label="Drills">
+            {DRILL_STYLES.map((s) => (
+              <button key={s.key} type="button" className={(details.drill_style ?? 'focused') === s.key ? 'is-on' : ''}
+                      aria-pressed={(details.drill_style ?? 'focused') === s.key} onClick={() => set('drill_style', s.key)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <small className="am-field-hint">
+            {DRILL_STYLES.find((s) => s.key === (details.drill_style ?? 'focused'))?.hint}
+            {(details.drill_style ?? 'focused') === 'mixed' && (details.topics_per_week ?? 2) < 2
+              ? ' With one topic a week there is nothing to mix, so its sets stay focused.' : ''}
+          </small>
+        </div>
       </div>
 
       <h3 className="am-form-sub">About you <span className="am-muted">(optional)</span></h3>
@@ -591,7 +662,7 @@ export function dayActions(d: PlanDay): { action: DayAction; label: string; hint
     if (!mock && d.edit?.kind !== 'fill') out.push({ action: 'fill', label: 'Fill it up', hint: 'About twice a usual day' });
     if (mock) out.push({ action: 'study', label: 'No mock this day', hint: 'A usual study day; the mock moves' });
     else out.push({ action: 'mock', label: 'Sit a mock this day', hint: 'A full timed paper' });
-    out.push({ action: 'rest', label: 'Make it a rest day', hint: mock ? 'Its mock moves to another day' : 'Nothing on it' });
+    out.push({ action: 'rest', label: 'Make it a break day', hint: mock ? 'Its mock moves to another day' : 'Nothing on it' });
   }
   if (d.edit) out.push({ action: 'reset', label: 'Back to the plan', hint: 'As the plan dealt it' });
   return out;
@@ -601,7 +672,7 @@ export function dayActions(d: PlanDay): { action: DayAction; label: string; hint
 function editNote(d: PlanDay): string | null {
   const e = d.edit;
   if (!e) return null;
-  const kind = { rest: 'Rest day', study: 'Study day', fill: 'Filled up', mock: 'Mock day', '': '' }[e.kind];
+  const kind = { rest: 'Break day', study: 'Study day', fill: 'Filled up', mock: 'Mock day', '': '' }[e.kind];
   const extra = e.extra ? `${e.extra > 0 ? '+' : '−'}${Math.abs(e.extra)} set${Math.abs(e.extra) === 1 ? '' : 's'}` : '';
   return [kind, extra].filter(Boolean).join(', ') || null;
 }
@@ -659,7 +730,34 @@ function DayMenu({ d, className, movable = false, children }: {
   );
 }
 
-/** One day of a week: its pills and its minutes, or a rest day. Its head changes the day. */
+/**
+ * Study | Break: the day as a study day or a break day, switched in one tap
+ * (POST /api/amc/plan/day/edit, 'study' or 'rest', or 'reset' when that puts
+ * it back to what the plan had). Nothing on a day gone by.
+ */
+function DayKind({ d }: { d: PlanDay }) {
+  const edit = useContext(DayEditContext);
+  const [busy, setBusy] = useState(false);
+  if (!edit || d.past) return null;
+  const name = `${d.weekday} ${d.today ? 'today' : shortDate(d.date)}`;
+  const pick = async (action: 'study' | 'rest') => {
+    if (busy) return;
+    setBusy(true);
+    // Back to what the plan had: drop the change rather than make another.
+    await edit(d.date, d.edit && (action === 'rest') === d.planned_rest ? 'reset' : action);
+    setBusy(false);
+  };
+  return (
+    <div className="am-daykind" role="group" aria-label={`${name}: study or break`}>
+      <button type="button" className={d.rest ? '' : 'is-on'} aria-pressed={!d.rest} disabled={busy}
+              onClick={() => d.rest && void pick('study')}>Study</button>
+      <button type="button" className={d.rest ? 'is-on' : ''} aria-pressed={d.rest} disabled={busy}
+              onClick={() => !d.rest && void pick('rest')}>Break</button>
+    </div>
+  );
+}
+
+/** One day of a week: its pills and its minutes, or a break day. Its head changes the day. */
 function DayRow({ d, active }: { d: PlanDay; active: PracticeSetState | null }) {
   const note = editNote(d);
   return (
@@ -669,8 +767,9 @@ function DayRow({ d, active }: { d: PlanDay; active: PracticeSetState | null }) 
         <span>{d.today ? 'Today' : shortDate(d.date)}</span>
         {note && <span className="am-day-edited">{note}</span>}
       </DayMenu>
+      <DayKind d={d} />
       {d.rest ? (
-        <span className="am-day-rest">Rest</span>
+        <span className="am-day-rest">Break</span>
       ) : (
         <ul className="am-day-pills">
           {d.blocks.map((b, i) => <BlockPill key={i} b={b} active={d.today && isActiveSetLink(b.to, active)} />)}
@@ -688,7 +787,8 @@ function DayRow({ d, active }: { d: PlanDay; active: PracticeSetState | null }) 
  * or its day (a long press on a touch screen; Alt and the arrow keys from the
  * keyboard), on any day from today on. A whole day is dragged the same way, by
  * its head or anywhere on it that is not a set, and trades places with the day
- * it is dropped on: a rest day goes wherever the student wants it.
+ * it is dropped on: a break day goes wherever the student wants it. Each day
+ * says whether it is a study day or a break day, and switches in one tap (`DayKind`).
  */
 function ThisWeek({ w, total, onMove, onSwap }: {
   w: PlanWeek; total: number; onMove: (block: string, date: string, index: number) => Promise<void>;
@@ -728,7 +828,7 @@ function ThisWeek({ w, total, onMove, onSwap }: {
 
   /** A press on a day, not on one of its sets or its open menu: the day is picked up. */
   function grabDay(event: ReactPointerEvent<HTMLElement>, d: PlanDay) {
-    if (dropped || !swappable(d) || (event.target as Element).closest('[data-block], .am-daymenu-list')) return;
+    if (dropped || !swappable(d) || (event.target as Element).closest('[data-block], .am-daymenu-list, .am-daykind')) return;
     start(event, dayId(d.date));
   }
 
@@ -766,7 +866,7 @@ function ThisWeek({ w, total, onMove, onSwap }: {
         <div>
           <p className="am-wk-kicker">This week · Week {w.number} of {total} · {w.phase}</p>
           <h2 className="am-wk-title">{shortDate(w.start)} – {shortDate(w.end)}</h2>
-          <p className="am-wk-hint">Drag a day onto another to swap them, so you rest on the days you want. Drag a set to move just that set. Click a day for more.</p>
+          <p className="am-wk-hint">Make any day a study day or a break day with its Study and Break buttons. Drag a day onto another to swap them, or a set to move just that set. Click a day for more.</p>
         </div>
         <dl className="am-wk-facts">
           <div><dt>Study days</dt><dd>{study.length} · {hours(study.reduce((n, d) => n + d.minutes, 0))}</dd></div>
@@ -788,7 +888,8 @@ function ThisWeek({ w, total, onMove, onSwap }: {
               {!d.rest && <span className="am-wk-day-min">{hours(d.minutes)}</span>}
               {editNote(d) && <span className="am-wk-day-edited">{editNote(d)}</span>}
             </DayMenu>
-            {d.rest && <p className="am-wk-rest">Rest</p>}
+            <DayKind d={d} />
+            {d.rest && <p className="am-wk-rest">Break day</p>}
             {d.blocks.length > 0 && (
               <ul className="am-wk-blocks">
                 {d.blocks.map((b, i) => {
@@ -1030,7 +1131,7 @@ function WeekRow({ w }: { w: PlanWeek }) {
           </button>
           {open && (
             <>
-              <p className="am-wk-hint">Click a day to change it.</p>
+              <p className="am-wk-hint">Make a day a study day or a break day, or click it for more.</p>
               <ol className="am-days">{days.map((d) => <DayRow key={d.date} d={d} active={active} />)}</ol>
             </>
           )}
@@ -1049,7 +1150,8 @@ function nextFrom(plan: NonNullable<PlanPayload['plan']>, defaults: PlanPayload[
   return {
     ...plan,
     exam_date: defaults.dates[plan.target],
-    details: { grade: d.grade, days_per_week: d.days_per_week, resources: d.resources, notes: d.notes },
+    details: { grade: d.grade, days_per_week: d.days_per_week, study_days: d.study_days, topics_per_week: d.topics_per_week,
+               drill_style: d.drill_style, resources: d.resources, notes: d.notes },
   };
 }
 
@@ -1267,6 +1369,7 @@ export default function StudyPlan() {
           <PlanForm
             initial={plan && next ? nextFrom(plan, payload.defaults) : plan}
             defaults={payload.defaults}
+            weekdays={plan ? studyWeekdays(payload) : []}
             onSaved={(p) => {
               setPayload(p);
               setEditing(false);

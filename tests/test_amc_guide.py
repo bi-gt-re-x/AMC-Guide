@@ -1,5 +1,6 @@
-"""The Guide page's outlines (backend/amc/guide.py) and their endpoint. Every sample
-problem's answer is worked out again here, by brute force or numerically."""
+"""The Guide page's outlines (backend/amc/guide.py) and their endpoint. Every algebra
+sample problem's answer is worked out again here, by brute force or numerically;
+the other subjects' are in tests/test_amc_guide_samples.py."""
 import cmath
 import itertools
 import math
@@ -149,9 +150,11 @@ def test_each_subject_climbs_every_level_in_order(subject):
         t['id'] for t in catalog.TOPICS if t['category'] == subject['id']}
 
 
-def test_only_algebra_has_sample_problems_so_far():
-    assert {s['id'] for s in guide.SUBJECTS if any(e['sample'] for e in s['entries'])} == {'algebra'}
-    assert all(e['sample'] for e in guide.ALGEBRA)
+def test_every_entry_has_a_sample_problem():
+    assert all(e['sample'] for e in _entries())
+    # No two entries share a sample problem.
+    problems = [e['sample']['problem'] for e in _entries()]
+    assert len(problems) == len(set(problems))
 
 
 @pytest.mark.parametrize('entry', _entries(), ids=lambda e: e['id'])
@@ -166,7 +169,7 @@ def test_each_entry_is_whole(entry):
         assert '\\' not in re.sub(r'(?<!\\)\$.*?(?<!\\)\$', '', text).replace('\\$', ''), text
 
 
-@pytest.mark.parametrize('entry', [e for e in _entries() if e['sample']], ids=lambda e: e['id'])
+@pytest.mark.parametrize('entry', guide.ALGEBRA, ids=lambda e: e['id'])
 def test_each_sample_answer_is_right(entry):
     sample = entry['sample']
     assert len(sample['steps']) >= 2
@@ -186,11 +189,16 @@ def test_the_page_sends_the_outline_with_problems_at_each_level(client):
     logs = next(e for e in entries if e['name'] == 'Logarithm rules')
     assert logs['topic'] == {'id': 'logarithms', 'name': 'Logarithms'}
     assert logs['sheet'] == {'id': 'logarithm-rules', 'name': 'Logarithm rules'}
-    # The other subjects are outlines: where to read more, and no problems yet.
+    # Every subject has its sample problems, and problems to try at each level.
     assert len(body['subjects']) == len(catalog.CATEGORIES)
     for s in body['subjects'][1:]:
         assert len(s['goals']) == 8 and s['entries']
-        assert all(e['sample'] is None and e['tries'] == [] and e['topic']['name'] for e in s['entries'])
+        assert all(e['sample']['steps'] and e['topic']['name'] for e in s['entries'])
+        # Not every entry: the bank has no problem on some subtopics at some levels.
+        assert any(e['tries'] for e in s['entries']), s['id']
+        for e in s['entries']:
+            low, high = guide.LEVELS[e['level'] - 1]['ratings']
+            assert all(low <= p['rating'] <= high for p in e['tries'])
 
 
 def test_the_guide_is_a_signed_in_page(client, app):

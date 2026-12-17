@@ -227,12 +227,60 @@ describe('AMC pages render the API as it is', () => {
     fireEvent.click(within(menu).getByRole('menuitem', { name: /Make it a study day/ }));
     await waitFor(() => expect(amc.editDay).toHaveBeenCalledWith('2030-01-09', 'study'));
     expect(await screen.findByText('Study day')).toBeInTheDocument();
-    // A study day offers one more set, rest, a mock, and (once changed) back to the plan.
+    // A study day offers one more set, a break, a mock, and (once changed) back to the plan.
     fireEvent.click(screen.getByRole('button', { name: /^Change Wed/ }));
     const names = within(screen.getByRole('menu')).getAllByRole('menuitem').map((b) => b.textContent ?? '');
     expect(names.some((n) => n.includes('Add one more set'))).toBe(true);
-    expect(names.some((n) => n.includes('Make it a rest day'))).toBe(true);
+    expect(names.some((n) => n.includes('Make it a break day'))).toBe(true);
     expect(names.some((n) => n.includes('Back to the plan'))).toBe(true);
+  });
+
+  it('Study plan: making a plan asks the study days, topics a week and the kind of drill', async () => {
+    vi.spyOn(amc, 'plan').mockResolvedValue({ ...plan, plan: null, weeks: [], today: [] } as any);
+    vi.spyOn(amc, 'topics').mockResolvedValue({ success: true, categories: [] } as any);
+    const save = vi.spyOn(amc, 'savePlan').mockResolvedValue({ success: false, message: 'stop here' } as any);
+    show('/study-plan', '/study-plan', <StudyPlan />);
+    const days = await screen.findByRole('group', { name: 'Study days' });
+    // Five hours a week to begin with: five study days, picked as the plan would.
+    expect(within(days).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(5);
+    fireEvent.click(within(days).getByRole('button', { name: 'Sat: study day' }));
+    fireEvent.click(within(days).getByRole('button', { name: 'Wed: break day' }));
+    expect(within(days).getByRole('button', { name: 'Sat: break day' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Topics per week' })).getByRole('button', { name: '3' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Drills' })).getByRole('button', { name: 'Mixed' }));
+    expect(screen.getByText(/shuffles the week's topics together/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Make my plan' }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0]![0].details).toMatchObject({ study_days: [0, 1, 2, 3, 6], topics_per_week: 3, drill_style: 'mixed' });
+  });
+
+  it('Study plan: each day is a study day or a break day, switched in one tap', async () => {
+    const block = { kind: 'review', label: 'Review set', detail: '', minutes: 15, count: 5, to: '/review?start=1' };
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((weekday, i) => ({
+      date: `2030-01-${String(7 + i).padStart(2, '0')}`, weekday, rest: weekday === 'Wed', planned_rest: weekday === 'Wed',
+      edit: null, minutes: weekday === 'Wed' ? 0 : 15, blocks: weekday === 'Wed' ? [] : [block], today: i === 1, past: i === 0,
+    }));
+    const withDays = (ds: typeof days) => ({ ...plan, weeks: plan.weeks.map((w) => (w.current ? { ...w, days: ds } : w)) });
+    vi.spyOn(amc, 'plan').mockResolvedValue(withDays(days) as any);
+    const rested = days.map((d) => (d.weekday === 'Thu'
+      ? { ...d, rest: true, minutes: 0, blocks: [], edit: { kind: 'rest' as const, extra: 0 } } : d));
+    vi.spyOn(amc, 'editDay').mockResolvedValue(withDays(rested as any) as any);
+    show('/study-plan', '/study-plan', <StudyPlan />);
+    const wed = await screen.findByRole('group', { name: /^Wed .*study or break/ });
+    expect(within(wed).getByRole('button', { name: 'Break' })).toHaveAttribute('aria-pressed', 'true');
+    // A day gone by has no switch.
+    expect(screen.queryByRole('group', { name: /^Mon .*study or break/ })).toBeNull();
+    const thu = screen.getByRole('group', { name: /^Thu .*study or break/ });
+    fireEvent.click(within(thu).getByRole('button', { name: 'Break' }));
+    await waitFor(() => expect(amc.editDay).toHaveBeenCalledWith('2030-01-10', 'rest'));
+    await waitFor(() => expect(within(screen.getByRole('group', { name: /^Thu .*study or break/ }))
+      .getByRole('button', { name: 'Break' })).toHaveAttribute('aria-pressed', 'true'));
+    // The one already on is not sent again.
+    fireEvent.click(within(screen.getByRole('group', { name: /^Wed .*study or break/ })).getByRole('button', { name: 'Break' }));
+    expect(amc.editDay).toHaveBeenCalledTimes(1);
+    // Back to a study day, as the plan had it: the change is dropped.
+    fireEvent.click(within(screen.getByRole('group', { name: /^Thu .*study or break/ })).getByRole('button', { name: 'Study' }));
+    await waitFor(() => expect(amc.editDay).toHaveBeenLastCalledWith('2030-01-10', 'reset'));
   });
 
   describe('Study plan: this week and the weakest topics', () => {

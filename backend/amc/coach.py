@@ -190,6 +190,13 @@ def brief(plan, details, tstats, projected, mocks, review_counts, answers, today
         'Study time: about {} hours a week over {} days a week.'.format(
             plan['hours'], details.get('days_per_week') or 'unspecified'),
     ]
+    if details.get('topics_per_week'):
+        lines.append('They want {} focus topic{} a week.'.format(
+            details['topics_per_week'], '' if details['topics_per_week'] == 1 else 's'))
+    if details.get('drill_style') == 'mixed':
+        lines.append("They want mixed drills: each set shuffles the week's topics together, names hidden.")
+    elif details.get('drill_style') == 'focused':
+        lines.append('They want focused drills: each set on one topic.')
     if details.get('grade'):
         lines.append('School grade: {}.'.format(details['grade']))
     if details.get('experience') in EXPERIENCE:

@@ -7,8 +7,7 @@
  * by subtopic, each running from its easiest entry to its hardest; and by
  * technique, under the name each has on the formula sheet. Every entry opens in
  * place: what to be able to do, a sample problem with its solution folded away,
- * and a couple of the bank's problems at that level. Only algebra has the
- * problems so far; the other subjects are outlines, and say so.
+ * and a couple of the bank's problems at that level, when it has some.
  *
  * Each group is a card that folds under its own heading, open to begin with. A
  * subtopic has one colour wherever it shows in its subject (topicTones).
@@ -79,19 +78,17 @@ function Entry({ entry, by, tone }: { entry: GuideEntry; by: By; tone: string })
           <ul className="am-guide-learn">
             {entry.learn.map((line) => <li key={line}><MathText text={line} /></li>)}
           </ul>
-          {entry.sample && (
-            <div className="am-tech-example">
-              <p className="am-kicker">Sample problem</p>
-              <MathText text={entry.sample.problem} as="p" className="am-tech-example-problem" />
-              <details className="am-tech-solution">
-                <summary>Show the solution</summary>
-                <ol className="am-tech-steps">
-                  {entry.sample.steps.map((step) => <li key={step}><MathText text={step} /></li>)}
-                </ol>
-                <p className="am-tech-answer">Answer: <MathText text={entry.sample.answer} /></p>
-              </details>
-            </div>
-          )}
+          <div className="am-tech-example">
+            <p className="am-kicker">Sample problem</p>
+            <MathText text={entry.sample.problem} as="p" className="am-tech-example-problem" />
+            <details className="am-tech-solution">
+              <summary>Show the solution</summary>
+              <ol className="am-tech-steps">
+                {entry.sample.steps.map((step) => <li key={step}><MathText text={step} /></li>)}
+              </ol>
+              <p className="am-tech-answer">Answer: <MathText text={entry.sample.answer} /></p>
+            </details>
+          </div>
           {entry.tries.length > 0 && (
             <div className="am-guide-tries">
               <p className="am-kicker">Then try</p>
@@ -181,9 +178,6 @@ export default function Guide() {
           <div className="am-guide-head">
             <h2><i className={`am-dot am-tone-${subject.color}`} aria-hidden="true" /> {subject.name}</h2>
             <p>{subject.blurb}</p>
-            {!subject.entries.some((e) => e.sample) && (
-              <p>This is the outline for now. Sample problems come later.</p>
-            )}
           </div>
           <div className="am-guide-views" role="group" aria-label="Sort by">
             {VIEWS.map((v) => (

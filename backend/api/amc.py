@@ -881,7 +881,8 @@ def start_set(body: SetBody, username: str = Depends(current_username)):
     if len(ids) > SET_MAX:
         return fail('A set holds at most {} problems.'.format(SET_MAX))
     topic = body.topic or ''
-    if body.kind == 'practice' and topic not in catalog.TOPIC_BY_ID and not drills.is_drill(topic):
+    if body.kind == 'practice' and topic not in catalog.TOPIC_BY_ID and not drills.is_drill(topic) \
+            and not practice.mix_topics(topic):
         return fail('No such topic.')
     mode = body.mode if body.kind == 'practice' and body.mode in practice.MODES else ''
     seconds = int(body.seconds) if body.seconds and body.seconds > 0 else None
@@ -1202,14 +1203,13 @@ def guide_outline(username: str = Depends(current_username)):
     """The Guide page (backend/amc/guide.py): each subject's outline in order, every
     entry with its sample problem, its page on the formula sheet, and a couple of
     the bank's problems on its subtopic at its level: the ones that use its
-    technique first, then unsolved before solved, easiest first. An entry with no
-    sample problem yet is an outline only, and gets no problems at all."""
+    technique first, then unsolved before solved, easiest first."""
     _, _, hist, _ = _context(username)
     bank = [p for p in pb.all_problems() if not p['id'].startswith(variants.PREFIX)]
 
     def entry(e):
         sheet = techniques.BY_ID[e['sheet']][0] if e['sheet'] else None
-        fits = [p for p in bank if guide.suits(e, p)] if e['sample'] else []
+        fits = [p for p in bank if guide.suits(e, p)]
         done = lambda p: bool(hist.get(p['id'], {}).get('solved'))
         fits.sort(key=lambda p: (not (sheet and techniques.uses(sheet, p)), done(p), p.get('rating') or 0, p['id']))
         return {**e, 'topic': {'id': e['topic'], 'name': catalog.TOPIC_BY_ID[e['topic']]['name']},
@@ -1271,7 +1271,8 @@ def list_drills(username: str = Depends(current_username)):
 def topic_set(topic_id: str, mode: str = 'practice', n: int = 0, username: str = Depends(current_username)):
     """Eight problems in this topic only, picked for one way of training it
     (backend/amc/practice.py): learn, accuracy, timed, mixed, spaced, practice.
-    A position drill's id (backend/amc/drills.py) gives that drill, timed."""
+    A position drill's id (backend/amc/drills.py) gives that drill, timed, and
+    a mixed drill's ('mix~' and its topics) one set from all of them."""
     if drills.is_drill(topic_id):
         built, hist, review_by_id = _drill(topic_id, username)
         found = drills.as_set(topic_id, built)
@@ -1279,12 +1280,20 @@ def topic_set(topic_id: str, mode: str = 'practice', n: int = 0, username: str =
         for row in found['problems']:
             row['level_of'] = planning.level_of(row['rating'])
         return ok(**found, mix=None, suggested='timed', modes=[])
-    if topic_id not in catalog.TOPIC_BY_ID:
+    mixed = practice.mix_topics(topic_id)
+    if topic_id not in catalog.TOPIC_BY_ID and not mixed:
         return fail('No such topic.')
     attempts, _, hist, review_by_id = _context(username)
     plan = store.plan(username)
     level = plan['target'] if plan else 'AMC 10'
     goal = plan['goal_score'] if plan else engine.DEFAULT_GOALS[level]
+    if mixed:
+        found = practice.for_user_mixed(mixed, mode, attempts, hist, review_by_id, level, goal, username,
+                                        _today(), n or None)
+        found['problems'] = [_summary(username, pid, hist, review_by_id) for pid in found['problems']]
+        for row in found['problems']:
+            row['level_of'] = planning.level_of(row['rating'])
+        return ok(**found, modes=[])
     # `n`: the study plan's size for today's set (0 for the usual eight, five for a challenge).
     found = practice.for_user(topic_id, mode, attempts, hist, review_by_id, level, goal, username, _today(), n or None)
     found['problems'] = [_summary(username, pid, hist, review_by_id) for pid in found['problems']]
@@ -1831,6 +1840,15 @@ def _details(raw):
             out['days_per_week'] = max(1, min(7, int(raw['days_per_week'])))
     except (TypeError, ValueError):
         pass
+    # How many topics a week, and whether a set is one topic or the week's shuffled together.
+    try:
+        if raw.get('topics_per_week') not in (None, ''):
+            low, high = engine.TOPICS_RANGE
+            out['topics_per_week'] = max(low, min(high, int(raw['topics_per_week'])))
+    except (TypeError, ValueError):
+        pass
+    if raw.get('drill_style') in engine.DRILL_STYLES:
+        out['drill_style'] = raw['drill_style']
     # Which weekdays they study (0 = Monday), if they chose: then that many days a week.
     days = sorted({d for d in (raw.get('study_days') or []) if isinstance(d, int) and 0 <= d <= 6})
     if days:

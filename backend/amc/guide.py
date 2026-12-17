@@ -6,14 +6,17 @@ An outline rather than a textbook. Each subject is a ladder of eight levels, eac
 level a few entries, and each entry is one technique: the subtopic it belongs to
 (a catalog topic), what to be able to do, one sample problem of ours with its
 solution, and, when the formula sheet has it, its page there (techniques.BY_ID).
-The page shows the same entries by level, by subtopic or by technique.
+The page shows the same entries by level, by subtopic or by technique, and beside
+each entry a few of the bank's problems to try at its level.
 
-Algebra is written in full. The other subjects (backend/amc/guide_outlines.py) are
-outlines: their entries have `sample` None, and the page shows no problems for them.
+Algebra is written here in full. The other subjects' entries are in
+backend/amc/guide_outlines.py and their sample problems in
+backend/amc/guide_samples.py.
 
-The sample problems are original. tests/test_amc_guide.py works out every answer.
+The sample problems are original. tests/test_amc_guide.py and
+tests/test_amc_guide_samples.py work out every answer again.
 """
-from backend.amc import guide_outlines as outlines, techniques
+from backend.amc import guide_outlines as outlines, guide_samples as samples, techniques
 
 #: `ratings` is the part of the 1-12 scale (scale.py) a level covers: which of the
 #: bank's problems the page offers beside an entry.
@@ -322,9 +325,11 @@ ALGEBRA = [
 
 
 
-def _outline(rows):
-    """Entries from backend/amc/guide_outlines.py, whose sample problems are still to be written."""
-    return [{'level': level, 'name': name, 'topic': topic, 'sheet': sheet, 'learn': learn, 'sample': None}
+def _outline(rows, problems):
+    """Entries from backend/amc/guide_outlines.py, each with its sample problem
+    (backend/amc/guide_samples.py, by the entry's name). Every row has one."""
+    assert set(problems) == {row[1] for row in rows}, set(problems) ^ {row[1] for row in rows}
+    return [{'level': level, 'name': name, 'topic': topic, 'sheet': sheet, 'learn': learn, 'sample': problems[name]}
             for level, name, topic, sheet, learn in rows]
 
 
@@ -333,16 +338,16 @@ SUBJECTS = [
     {'id': 'algebra', 'name': 'Algebra', 'color': 'blue', 'goals': ALGEBRA_GOALS, 'entries': ALGEBRA,
      'blurb': 'From your first equation to the last problems on the AIME.'},
     {'id': 'number-theory', 'name': 'Number Theory', 'color': 'amber', 'goals': outlines.NUMBER_THEORY_GOALS,
-     'entries': _outline(outlines.NUMBER_THEORY),
+     'entries': _outline(outlines.NUMBER_THEORY, samples.NUMBER_THEORY),
      'blurb': 'From divisibility rules to orders and prime powers.'},
     {'id': 'counting', 'name': 'Counting & Probability', 'color': 'green', 'goals': outlines.COUNTING_GOALS,
-     'entries': _outline(outlines.COUNTING),
+     'entries': _outline(outlines.COUNTING, samples.COUNTING),
      'blurb': 'From organized lists to generating functions.'},
     {'id': 'geometry', 'name': 'Geometry', 'color': 'rose', 'goals': outlines.GEOMETRY_GOALS,
-     'entries': _outline(outlines.GEOMETRY),
+     'entries': _outline(outlines.GEOMETRY, samples.GEOMETRY),
      'blurb': 'From angles in a triangle to triangle centers and solids.'},
     {'id': 'misc', 'name': 'Logic, Statistics & Misc', 'color': 'slate', 'goals': outlines.MISC_GOALS,
-     'entries': _outline(outlines.MISC),
+     'entries': _outline(outlines.MISC, samples.MISC),
      'blurb': 'Averages, clocks, puzzles, games and proofs of the best possible. Most of it is on the AMC.'},
 ]
 

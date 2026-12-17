@@ -234,8 +234,8 @@ export interface GuideEntry {
   /** Its page on the formula sheet (/resources/:id). */
   sheet: { id: string; name: string } | null;
   learn: string[];
-  /** Null while the entry is an outline only; then `tries` is empty too. */
-  sample: { problem: string; steps: string[]; answer: string } | null;
+  /** Our own problem on the technique, with its solution. */
+  sample: { problem: string; steps: string[]; answer: string };
   tries: TechniquePage['tries'];
 }
 
@@ -464,6 +464,8 @@ export interface PracticeSetPayload {
   problems: (ProblemSummary & { level_of: number })[];
   /** A position drill's own facts, when the set is one (backend/amc/drills.py). */
   drill?: DrillSummary;
+  /** A mixed drill's topics, when the set is one: the week's topics shuffled together (backend/amc/practice.py). */
+  mixed?: { topics: { id: string; name: string; category: CategoryId }[] };
 }
 
 /**
@@ -544,6 +546,8 @@ export interface PlanWeek {
   /** A topic from an earlier week, back for one short spaced set this week. */
   revisit?: { id: string; name: string; category: CategoryId; mode?: StudyMode; mode_label?: string;
               mix?: DifficultyMix; reason?: string } | null;
+  /** How its sets are drawn: one topic a set, or the week's topics shuffled together. */
+  drills?: DrillStyle;
   current: boolean;
   past: boolean;
   /** Distinct problems answered that week; on past weeks and this one only. */
@@ -564,6 +568,8 @@ export interface PlanBlock {
   count?: number;
   mode?: StudyMode;
   topic?: string;
+  /** A mixed drill's topics (its `topic` is then the drill's id, 'mix~…'). */
+  topics?: string[];
   /** The topic's name, for a set or its key ideas; the paper's, for a mock. */
   name?: string;
   done?: boolean;
@@ -1388,6 +1394,7 @@ export interface MockResult {
 }
 
 export type SubjectStrength = 'weak' | 'ok' | 'strong';
+export type DrillStyle = 'focused' | 'mixed';
 
 export interface PlanDetails {
   experience?: 'first' | 'taken' | 'qualified';
@@ -1397,6 +1404,10 @@ export interface PlanDetails {
   days_per_week?: number;
   /** The weekdays studied, 0 = Monday, when chosen (then `days_per_week` is how many). */
   study_days?: number[];
+  /** How many focus topics a week (1-4; two when not chosen). */
+  topics_per_week?: number;
+  /** Each set one topic ('focused', the default), or the week's topics shuffled together ('mixed'). */
+  drill_style?: DrillStyle;
   strong?: string[];
   weak?: string[];
   /** How strong they feel in each subject, and anything more on it (both optional). */

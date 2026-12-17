@@ -114,7 +114,7 @@ function DayDone({ items, day, onDay }: { items: TodayItem[]; day: PlanDay; onDa
 
 /** The last two weeks of the plan kept, a square a day, and what that changes. */
 export function ConsistencyStrip({ c }: { c: Consistency }) {
-  const label = { complete: 'completed', partial: 'some done', missed: 'missed', rest: 'rest day', extra: 'extra day' };
+  const label = { complete: 'completed', partial: 'some done', missed: 'missed', rest: 'break day', extra: 'extra day' };
   return (
     <div className="am-kept">
       {c.days.length > 0 && (
@@ -139,7 +139,7 @@ export function TodayList({ items, onToggle, rest = false, day, onDay }: {
 }) {
   if (!items.length) {
     return rest
-      ? <Empty title="Rest day">Nothing on the plan today.</Empty>
+      ? <Empty title="Break day">Nothing on the plan today.</Empty>
       : <Empty title="Done for today">Nothing else on the plan today.</Empty>;
   }
   // The practice set left part way, marked where today's list has it.

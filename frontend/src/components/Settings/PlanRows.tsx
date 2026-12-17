@@ -4,7 +4,8 @@
  * changes with one tap (or, for a typed value, when the field is left).
  *
  * The rows are the plan's form (pages/amc/StudyPlan.tsx PlanForm) taken apart:
- * the contest, exam date, goal, hours, the weekdays studied, and the answers
+ * the contest, exam date, goal, hours, the weekdays studied, how many topics
+ * a week and whether sets are focused or mixed, and the answers
  * about the student the plan and the coach read. Each change is saved through
  * PUT /api/amc/plan with the rest of the plan as it is, so the weeks are
  * rebuilt from today, and the days already ticked and the sets already moved
@@ -245,8 +246,8 @@ export function usePlanRows({ prefs, busy, flash, fail, savePref }: {
     {
       id: 'plan-days',
       label: 'Study days',
-      hint: `The days you study${days.length ? ` (${days.length} a week)` : ''}. The rest are rest days; a single `
-        + 'day can still be changed on the Study Plan page.',
+      hint: `The days you study${days.length ? ` (${days.length} a week)` : ''}. The others are break days; a single `
+        + 'day can still be switched on the Study Plan page.',
       wide: true,
       control: (
         <div className="st-plan-chips" role="group" aria-label="Study days">
@@ -263,6 +264,28 @@ export function usePlanRows({ prefs, busy, flash, fail, savePref }: {
             );
           })}
         </div>
+      ),
+    },
+    {
+      id: 'plan-topics',
+      label: 'Topics per week',
+      hint: 'How many focus topics each week of the plan takes on.',
+      wide: true,
+      control: (
+        <Segmented value={String(details.topics_per_week ?? 2)} busy={busyAll} label="Topics per week"
+                   options={['1', '2', '3', '4'].map((n) => ({ value: n, label: n }))}
+                   onPick={(v) => setDetail('Topics per week', { topics_per_week: Number(v) })} />
+      ),
+    },
+    {
+      id: 'plan-drills',
+      label: 'Drills',
+      hint: "Focused: each set is one topic. Mixed: each set shuffles the week's topics together, names hidden.",
+      wide: true,
+      control: (
+        <Segmented value={details.drill_style ?? 'focused'} busy={busyAll} label="Drills"
+                   options={[{ value: 'focused', label: 'Focused' }, { value: 'mixed', label: 'Mixed' }]}
+                   onPick={(v) => setDetail('Drills', { drill_style: v as 'focused' | 'mixed' })} />
       ),
     },
     {

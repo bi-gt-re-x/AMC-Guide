@@ -14,6 +14,9 @@
  * these problems and the answers given in this set, not the set the picker
  * would deal now (it deals others once these are answered) nor any problem's
  * lifetime status. A set in progress lists the problems it was dealt, too.
+ *
+ * A mixed drill (`/practice/mix~a~b`, from a study plan that asked for mixed
+ * drills) is one set from several topics, shuffled together, names hidden.
  */
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -53,6 +56,10 @@ export default function PracticeSet() {
 
   // A position drill (backend/amc/drills.py): no kinds of set to switch between, back to Topics.
   const drill = data.drill ?? null;
+  // A mixed drill: the week's topics in one set, no kinds of set to switch between, back to the plan.
+  const mixed = data.mixed ?? null;
+  const mixedNames = mixed ? mixed.topics.map((t) => t.name) : [];
+  const mixedList = mixedNames.length > 1 ? `${mixedNames.slice(0, -1).join(', ')} and ${mixedNames[mixedNames.length - 1]}` : mixedNames[0];
   const answeredIds = new Set(going?.answered ?? []);
   // How each dealt problem went in this set, once there is a stored set to say.
   const results = new Map<string, SetResult>((report?.problems ?? []).map((r) => [r.id, r.result]));
@@ -116,9 +123,10 @@ export default function PracticeSet() {
       <nav className="am-muted" style={{ fontSize: 13, marginBottom: 12 }}>
         {drill
           ? <Link to="/topics" className="am-link">← Topics</Link>
+          : mixed ? <Link to="/study-plan" className="am-link">← Study Plan</Link>
           : <Link to={`/topics/${data.topic.id}`} className="am-link">← {data.hide_topic ? 'Back to the topic' : data.topic.name}</Link>}
       </nav>
-      <PageHeader kicker={drill ? `${data.level} · position drill` : data.hide_topic ? data.level : `${data.level} · ${data.topic.name}`}
+      <PageHeader kicker={drill ? `${data.level} · position drill` : mixed ? `${data.level} · ${mixedNames.length} topics` : data.hide_topic ? data.level : `${data.level} · ${data.topic.name}`}
                   title={data.title}
                   actions={going ? (
                     <>
@@ -145,7 +153,7 @@ export default function PracticeSet() {
           <div><dt>Contest pace</dt><dd>{drill.contest_minutes} min</dd></div>
           <div><dt>Expect</dt><dd>~{Math.round(drill.expected)} right</dd></div>
         </dl>
-      ) : (
+      ) : data.modes.length > 0 && (
         <>
           <div className="am-seg am-set-modes" role="group" aria-label="Kind of set">
             {data.modes.map((m) => (
@@ -234,6 +242,7 @@ export default function PracticeSet() {
             <h2>
               {drill
                 ? `${data.problems.length} problems from #${drill.from}–${drill.to} of real papers`
+                : mixed ? `${data.problems.length} problems from ${mixedList}, names hidden`
                 : `${data.problems.length} problems, all ${data.hide_topic ? 'from this topic (names hidden)' : data.topic.name}`}
             </h2>
             {!drill && <MixBar mix={data.mix} labels={false} />}
